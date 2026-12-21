@@ -269,6 +269,17 @@ def run_native_upstream_adapters(report, joined, split):
             source["integrationStatus"]="adapter_execution_timeout"
     return results
 
+def promotion_gate(train, test, ci, independent_datasets=1):
+    reasons=[]
+    if int(test.get("bets",test.get("n",0)) or 0)<500:reasons.append("test sample below 500 bets")
+    if train.get("roi") is None or train.get("roi")<=0:reasons.append("train ROI is not positive")
+    if test.get("roi") is None or test.get("roi")<=0:reasons.append("test ROI is not positive")
+    if not ci or ci.get("low") is None or ci.get("low")<=0:reasons.append("95% bootstrap lower bound is not above zero")
+    if test.get("max_drawdown_units",0)>25:reasons.append("test maximum drawdown exceeds 25 units (25% of 100-unit reference bank)")
+    if independent_datasets<2:reasons.append("requires at least two independent historical datasets")
+    return {"eligible":False if reasons else True,"status":"blocked" if reasons else "candidate_for_manual_paper_review",
+            "reasons":reasons,"policy":"QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"}
+
 def main():
     report={"schemaVersion":"1.0","runnerVersion":MANIFEST["runnerVersion"],"runAt":dt.datetime.now(dt.timezone.utc).isoformat(),
             "pythonVersion":platform.python_version(),"mode":"paper_research_only","executionEnabled":False,"realMoneyExecution":False,
@@ -298,11 +309,19 @@ def main():
             "test":{"footInsights":forecast_metrics(test,"p","pick"),"market":forecast_metrics(test,"market_p","market_pick")}}
         specs=[("market_favorite",0),("footinsights_favorite",0),("value_edge_2pct",.02),("value_edge_5pct",.05),("value_edge_10pct",.10),("underdog_value",0)]
         for name,threshold in specs:
-            report["strategies"][name]={"train":run_bets(train,name,threshold),"test":run_bets(test,name,threshold),
-                "testBootstrap95":bootstrap_ci(test,name,threshold),"threshold":threshold,
+            train_metrics=run_bets(train,name,threshold)
+            test_metrics=run_bets(test,name,threshold)
+            ci=bootstrap_ci(test,name,threshold)
+            report["strategies"][name]={"train":train_metrics,"test":test_metrics,
+                "testBootstrap95":ci,"threshold":threshold,
+                "promotionGate":promotion_gate(train_metrics,test_metrics,ci),
                 "method":"one fixed 1-unit selection per event at most; best-soft price reduced by 50 bps; 2% commission on net winnings"}
         if not joined:report["data"]["status"]="no_exact_overlap"
         report["upstreamEngineResults"]=run_native_upstream_adapters(report,joined,cut)
+        for engine_result in report["upstreamEngineResults"].values():
+            engine_result["promotionGate"]=promotion_gate(engine_result["train"],engine_result["test"],engine_result["test"].get("bootstrap95"))
+        report["shield"]={"status":"blocked","executionEnabled":False,"realMoneyExecution":False,
+            "reason":"No engine currently passes the QBA sample, train/test, uncertainty, drawdown and independent-dataset research gate."}
         for source in report["sources"]:
             source.pop("_venvPath",None)
             source.pop("dependenciesInstalled",None)
