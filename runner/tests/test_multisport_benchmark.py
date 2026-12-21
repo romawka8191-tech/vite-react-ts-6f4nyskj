@@ -1,5 +1,6 @@
 import csv
 import gzip
+import hashlib
 import importlib.util
 import pathlib
 import tempfile
@@ -71,6 +72,23 @@ class MultiSportBenchmarkTests(unittest.TestCase):
         self.assertIn("logLoss", sport["test"])
         self.assertNotIn("roi", sport["test"])
 
+    def test_rejects_unpinned_checksum(self):
+        rows = [row(1, "2026-01-01T12:00:00Z")]
+        fields = list(rows[0].keys())
+        with tempfile.TemporaryDirectory() as temp:
+            path = pathlib.Path(temp) / "dataset.csv.gz"
+            with gzip.open(path, "wt", encoding="utf-8", newline="") as output:
+                writer = csv.DictWriter(output, fieldnames=fields)
+                writer.writeheader()
+                writer.writerows(rows)
+            original_expected = MOD.EXPECTED_SHA256
+            MOD.EXPECTED_SHA256 = "0" * 64
+            try:
+                with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                    MOD.run(path)
+            finally:
+                MOD.EXPECTED_SHA256 = original_expected
+
     def test_reads_compressed_dataset_and_records_sha256(self):
         rows = []
         fields = list(row(0, "2026-01-01T12:00:00Z").keys())
@@ -85,7 +103,12 @@ class MultiSportBenchmarkTests(unittest.TestCase):
                 writer = csv.DictWriter(output, fieldnames=fields)
                 writer.writeheader()
                 writer.writerows(rows)
-            result = MOD.run(path)
+            original_expected = MOD.EXPECTED_SHA256
+            MOD.EXPECTED_SHA256 = hashlib.sha256(path.read_bytes()).hexdigest()
+            try:
+                result = MOD.run(path)
+            finally:
+                MOD.EXPECTED_SHA256 = original_expected
         self.assertEqual(result["status"], "evaluated")
         self.assertEqual(result["audit"]["eligibleRows"], 25)
         self.assertEqual(len(result["fileSha256"]), 64)
