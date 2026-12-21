@@ -42,4 +42,4 @@ Every imported engine must:
 5. Produce reproducible output with source commit, license, dependency lock and input-data hash.
 6. Remain marked research-only until the QBA minimum out-of-sample sample gate is met.
 
-This audit records an import decision; it does not claim the upstream repositories have already been vendored or that their Python engines are running in production.
+This audit records the import decision and the source-vendoring policy. The Python Runner workflow packages the seven full MIT source trees plus the licensed documentation/examples snapshot on a separate upstream-sources branch, retaining license files and excluding third-party data, model binaries, caches and Git metadata. The unlicensed repositories remain excluded. Vendoring does not mean all eight sources are executable engines or that any strategy is profitable; only explicit native_library_executed_on_qba_fixtures results count as an executed adapter.
