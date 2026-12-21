@@ -427,7 +427,7 @@ function renderPythonRunner(root,runner){
  card.append(agentGrid);
  if(coord.reason){const why=document.createElement("p");why.className="meta";why.textContent=coord.reason;card.append(why);}
  const d=runner.data||{};const data=document.createElement("p");data.className="note";
- data.textContent="Данные: "+(d.status||"—")+" · FootInsights 1X2 до kickoff "+(d.footInsightsEligiblePreKickoff1x2??"—")+" · TipsAudit с котировками "+(d.tipsAuditEventsWithOddsAndProbabilities??"—")+" · точные общие матчи "+(d.matchedSameFixtures??"—")+" · train/test "+(d.train??"—")+"/"+(d.test??"—")+".";
+ data.textContent="Данные: "+(d.status||"—")+" · FootInsights 1X2 до kickoff "+(d.footInsightsEligiblePreKickoff1x2??"—")+" · дубликатов прогнозов на матч удалено "+(d.footInsightsAudit?.duplicateFixtureRowsDropped??"ожидается новый отчёт")+" · уникальных матчей после очистки "+(d.footInsightsAudit?.uniqueFixturesAfterDeduplication??"—")+" · TipsAudit с котировками "+(d.tipsAuditEventsWithOddsAndProbabilities??"—")+" · точные общие матчи "+(d.matchedSameFixtures??"—")+" · train/test "+(d.train??"—")+"/"+(d.test??"—")+".";
  card.append(data);
  if(runner.shield){const sh=document.createElement("p");sh.className="note";sh.textContent="Shield: "+runner.shield.status+" · "+(runner.shield.reason||"Допуск заблокирован до прохождения исследовательских критериев.");card.append(sh);}
  const fmt=(v,n=2)=>v==null?"—":(Number(v)*100).toFixed(n)+"%";
