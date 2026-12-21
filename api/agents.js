@@ -3,15 +3,15 @@ const PATH="quantum-betting-analytics/agents-state.json";
 const BASE="https://api.the-odds-api.com/v4";
 const DAILY_CAP=12;
 const day=()=>new Date().toISOString().slice(0,10);
-const fresh=()=>({version:1,catalog:null,cursor:0,daily:{day:day(),calls:0},runs:[],candidates:[],rejected:[],lastRun:null,lastError:null});
+const fresh=()=>({version:2,catalog:null,cursor:0,daily:{day:day(),calls:0},runs:[],candidates:[],rejected:[],results:{},scoreChecks:{},lastRun:null,lastError:null});
 const token=()=>process.env.BLOB_READ_WRITE_TOKEN;
 async function read(){
-  try{const b=await get(PATH,{access:"private",token:token()});if(!b)return fresh();const x=JSON.parse(await new Response(b.stream).text());return {...fresh(),...x,daily:x.daily||{day:day(),calls:0}}}
+  try{const b=await get(PATH,{access:"private",token:token()});if(!b)return fresh();const x=JSON.parse(await new Response(b.stream).text());return {...fresh(),...x,daily:x.daily||{day:day(),calls:0},results:x.results||{},scoreChecks:x.scoreChecks||{}}}
   catch(e){if(/not found|does not exist|404/i.test(String(e?.message||e)))return fresh();throw e}
 }
 async function write(s){s.updatedAt=new Date().toISOString();await put(PATH,JSON.stringify(s),{access:"private",token:token(),addRandomSuffix:false,allowOverwrite:true,contentType:"application/json"})}
 function reset(s){if(s.daily.day!==day()){s.daily={day:day(),calls:0};s.quotaStop=false}}
-async function odds(s,url){
+async function api(s,url){
   reset(s);if(s.daily.calls>=DAILY_CAP)throw Error("Защитный лимит The Odds API: 12 запросов за UTC-день.");
   const key=process.env.ODDS_API_KEY;if(!key)throw Error("ODDS_API_KEY не настроен.");
   const u=new URL(url);u.searchParams.set("apiKey",key);
@@ -30,31 +30,65 @@ function analyse(e,at){
     return {eventId:e.id,sportKey:e.sport_key,sportTitle:e.sport_title,event:e.home_team+" — "+e.away_team,home:e.home_team,away:e.away_team,commenceTime:e.commence_time,market:"h2h",selection:name,bestOdds:best.price,bookmaker:best.book,quoteUpdatedAt:best.updatedAt,consensusProbability:p,edgeVsConsensus:p?best.price*p-1:null,booksCompared:prices.length,checkedAt:at,interpretation:"Сравнение с консенсусом букмекеров, не независимый прогноз."};
   }).filter(Boolean)
 }
-function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,daily:s.daily,catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalRejected:s.rejected?.length||0,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30),recentRejected:(s.rejected||[]).slice(0,30)}}
+function attachOutcome(c,result){
+  if(!result||!result.completed||!Array.isArray(result.scores))return c;
+  const score=result.scores.find(x=>x.name===c.selection);
+  if(!score)return {...c,resultStatus:"completed_no_selection_score",resultCheckedAt:result.checkedAt};
+  const own=Number(score.score);
+  const other=result.scores.filter(x=>x.name!==c.selection).map(x=>Number(x.score));
+  if(!Number.isFinite(own)||!other.length||other.some(x=>!Number.isFinite(x)))return {...c,resultStatus:"completed_unreadable_score",resultCheckedAt:result.checkedAt};
+  const max=Math.max(...other);
+  return {...c,resultStatus:"settled",selectionScore:own,opponentMaxScore:max,outcome:own>max?"win":own<max?"loss":"draw",resultSource:result.source,resultCheckedAt:result.checkedAt};
+}
+function labReport(s){
+  const rows=(s.candidates||[]).map(c=>attachOutcome(c,s.results?.[c.eventId]));
+  const settled=rows.filter(c=>c.resultStatus==="settled");
+  const wins=settled.filter(c=>c.outcome==="win").length,losses=settled.filter(c=>c.outcome==="loss").length,draws=settled.filter(c=>c.outcome==="draw").length;
+  const unique=new Set(settled.map(c=>c.eventId)).size;
+  return {status:"data_collection",observations:rows.length,settledSelections:settled.length,uniqueSettledEvents:unique,wins,losses,draws,hitRate:settled.length?(wins+draws*.5)/settled.length:null,unsettled:rows.filter(c=>!c.resultStatus).length,note:"Это описательная статистика зарегистрированных рыночных кандидатов, а не подтверждение прибыльной стратегии. Повторные котировки одного исхода не являются независимыми ставками."};
+}
+function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,daily:s.daily,catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalRejected:s.rejected?.length||0,lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentRejected:(s.rejected||[]).slice(0,30)}}
+async function collectOneResultSet(s,run){
+  const now=Date.now();
+  const pending=(s.candidates||[]).filter(c=>Date.parse(c.commenceTime)<=now&&!s.results?.[c.eventId]);
+  const sports=[...new Set(pending.map(c=>c.sportKey).filter(Boolean))].sort((a,b)=>(Date.parse(s.scoreChecks?.[a]||"1970-01-01")-Date.parse(s.scoreChecks?.[b]||"1970-01-01")));
+  const sport=sports.find(k=>!s.scoreChecks?.[k]||now-Date.parse(s.scoreChecks[k])>=2*60*60*1000);
+  if(!sport||s.daily.calls>=DAILY_CAP||s.quotaStop){run.agents.ResultCollector={status:sport?"waiting_quota":"waiting_events",pendingEvents:new Set(pending.map(c=>c.eventId)).size,note:sport?"Ожидает свободной API-квоты.":"Нет начавшихся матчей с незаполненным результатом."};return}
+  const q=await api(s,BASE+"/sports/"+encodeURIComponent(sport)+"/scores/?daysFrom=3&dateFormat=iso");
+  const checkedAt=new Date().toISOString();s.scoreChecks[sport]=checkedAt;
+  let saved=0;
+  for(const e of q.data||[]){
+    if(e.completed&&Array.isArray(e.scores)&&e.id){s.results[e.id]={eventId:e.id,sportKey:sport,home:e.home_team,away:e.away_team,commenceTime:e.commence_time,completed:true,scores:e.scores,source:"The Odds API Scores",checkedAt};saved++}
+  }
+  run.apiRemainingAfterScores=q.remaining;
+  run.agents.ResultCollector={status:"completed",sport,eventsReturned:(q.data||[]).length,finalResultsSaved:saved,checkedAt,source:"The Odds API Scores"};
+}
 async function execute(trigger){
  const s=await read();reset(s);const run={id:"run_"+Date.now(),trigger,startedAt:new Date().toISOString(),status:"running",agents:{},eventCount:0,candidateCount:0,approvedCount:0,rejectedCount:0};
  if(s.daily.calls>=DAILY_CAP||s.quotaStop){run.status="paused_quota";run.error="Защитная пауза: дневной лимит или остаток API-квоты достигнут.";run.finishedAt=new Date().toISOString();s.lastRun=run;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)}}
  try{
   if(!s.catalog||Date.now()-Date.parse(s.catalog.checkedAt)>86400000){
-   const c=await odds(s,BASE+"/sports/");s.catalog={checkedAt:new Date().toISOString(),sports:(c.data||[]).filter(x=>x.active&&!x.has_outrights).map(x=>({key:x.key,title:x.title,group:x.group}))};run.catalogRefreshed=true;run.apiRemaining=c.remaining;
+   const c=await api(s,BASE+"/sports/");s.catalog={checkedAt:new Date().toISOString(),sports:(c.data||[]).filter(x=>x.active&&!x.has_outrights).map(x=>({key:x.key,title:x.title,group:x.group}))};run.catalogRefreshed=true;run.apiRemaining=c.remaining;
   }
   run.agents.Scout={status:"completed",catalogCount:s.catalog.sports.length};
   if(!s.catalog.sports.length)throw Error("Нет активных рынков в каталоге.");
-  if(s.quotaStop)throw Error("Остаток квоты The Odds API достиг защитного порога (3 запроса).");
+  if(s.quotaStop)throw Error("Остаток квоты The Odds API достиг защитного порога.");
   const sport=s.catalog.sports[s.cursor%s.catalog.sports.length];s.cursor=(s.cursor+1)%s.catalog.sports.length;run.scannedSport=sport;
-  const q=await odds(s,BASE+"/sports/"+encodeURIComponent(sport.key)+"/odds/?regions=eu,uk,us&markets=h2h&oddsFormat=decimal&dateFormat=iso");run.apiRemaining=q.remaining;
+  const q=await api(s,BASE+"/sports/"+encodeURIComponent(sport.key)+"/odds/?regions=eu,uk,us&markets=h2h&oddsFormat=decimal&dateFormat=iso");run.apiRemaining=q.remaining;
   const at=new Date().toISOString();const upcoming=(q.data||[]).filter(e=>Date.parse(e.commence_time)>Date.now());run.eventCount=upcoming.length;
   run.agents.Scout={status:"completed",sport:sport.title,events:upcoming.length,source:"The Odds API",checkedAt:at};
   const candidates=upcoming.flatMap(e=>analyse(e,at));run.candidateCount=candidates.length;
   run.agents.Analyst={status:"completed",candidates:candidates.length,note:"Лучшие цены сопоставлены с нормализованным консенсусом букмекеров; собственная вероятность не заявляется."};
-  const lab={status:"insufficient_labeled_history",observations:0,note:"Истории с результатами и историческими ценами пока недостаточно для честного бэктеста."};run.agents.Lab=lab;
-  const rejected=candidates.map(c=>({c,reasons:[...(Date.parse(c.commenceTime)<=Date.now()?["Событие уже началось."]:[]),...(!(c.bestOdds>1)?["Некорректный коэффициент."]:[]),...(!c.bookmaker||!c.checkedAt?["Нет источника/времени котировки."]:[]), "Lab не подтвердил стратегию на исторической выборке; автодопуск закрыт."]}));
+  const rejected=candidates.map(c=>({c,reasons:[...(Date.parse(c.commenceTime)<=Date.now()?["Событие уже началось."]:[]),...(!(c.bestOdds>1)?["Некорректный коэффициент."]:[]),...(!c.bookmaker||!c.checkedAt?["Нет источника/времени котировки."]:[]),"Lab собирает историю; стратегия ещё не подтверждена."]}));
   run.approvedCount=0;run.rejectedCount=rejected.length;
+  run.agents.Lab={...labReport(s),status:"data_collection",note:"Собираются исторические котировки и подтверждённые результаты. Прибыльность стратегии пока не подтверждена."};
   run.agents.Shield={status:"blocked",approved:0,rejected:rejected.length,note:"Без пройденного бэктеста купоны не регистрируются. Реальные ставки отключены."};
-  s.candidates=[...candidates.map(c=>({...c,decision:"rejected",runId:run.id,rejectionReasons:rejected.find(x=>x.c===c)?.reasons||[]})),...(s.candidates||[])].slice(0,500);
-  s.rejected=[...rejected.map(x=>({event:x.c.event,selection:x.c.selection,reason:x.reasons.join(" "),checkedAt:at,runId:run.id})),...(s.rejected||[])].slice(0,1000);
+  s.candidates=[...candidates.map(c=>({...c,decision:"rejected",runId:run.id,rejectionReasons:rejected.find(x=>x.c===c)?.reasons||[]})),...(s.candidates||[])].slice(0,3000);
+  s.rejected=[...rejected.map(x=>({event:x.c.event,selection:x.c.selection,reason:x.reasons.join(" "),checkedAt:at,runId:run.id})),...(s.rejected||[])].slice(0,3000);
   run.agents.Journal={status:"completed",candidatesLogged:candidates.length,rejectedLogged:rejected.length};
-  run.agents.Coordinator={status:"completed",sequence:["Scout","Analyst","Lab","Shield","Journal"],note:"Все этапы цикла завершены; автодопуск купона закрыт до подтверждённого бэктеста."};
+  await collectOneResultSet(s,run);
+  run.agents.Lab={...labReport(s),status:"data_collection",note:"Сбор и сверка результатов выполняются автоматически. Показатели описательные; решение о стратегии и допуске не принимается."};
+  run.agents.Coordinator={status:"completed",sequence:["Scout","Analyst","ResultCollector","Lab","Shield","Journal"],note:"Рыночные снимки и результаты сохраняются; Shield остаётся заблокированным."};
   run.status="completed";run.finishedAt=new Date().toISOString();s.lastRun=run;s.lastError=null;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)};
  }catch(e){run.status="error";run.error=String(e?.message||e);run.finishedAt=new Date().toISOString();run.agents.Coordinator={status:"error",note:"Остановлено безопасно; причина записана."};s.lastRun=run;s.lastError={message:run.error,at:run.finishedAt};s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:false,run,state:pub(s)}}
 }
