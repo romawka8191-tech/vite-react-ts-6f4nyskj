@@ -22,8 +22,9 @@
       "branch": "main",
       "license": "MIT",
       "role": "agent orchestration and provider integration",
-      "probe": "compile",
-      "commit": "77e8d0da4bac53aa398a15d40f4330f8403f4fdd"
+      "probe": "install_test",
+      "commit": "77e8d0da4bac53aa398a15d40f4330f8403f4fdd",
+      "installExtra": "dev"
     },
     {
       "id": "odds_harvester",
@@ -32,7 +33,7 @@
       "branch": "master",
       "license": "MIT",
       "role": "odds ingestion",
-      "probe": "compile",
+      "probe": "install_test",
       "restriction": "No OddsPortal scraping; only authorized data sources.",
       "commit": "9ce345646026a0c1f0fd2d71f4b2396c4b107aca"
     },
