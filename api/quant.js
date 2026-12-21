@@ -158,11 +158,15 @@ export function runStrategyLab(candidates,results,options={}){
   const opts={stake:1,commissionPct:2,slippageBps:50,startingBank:100,...options};
   const grouped=new Map();
   for(const c of candidates||[]){
-    if(c.completeMarket!==true||!Number.isFinite(Number(c.bestOdds))||Number(c.bestOdds)<=1||!Number.isFinite(Number(c.consensusProbability)))continue;
+    const first=c.quoteHistory?.[0]||{};
+    const complete=first.completeMarket??c.completeMarket;
+    const odds=Number(c.firstOdds||first.odds||c.bestOdds);
+    const probability=Number(first.consensusProbability??c.consensusProbability);
+    if(complete!==true||!(odds>1)||!Number.isFinite(probability))continue;
     const won=resultForSelection(c,results?.[c.eventId]);if(won===null)continue;
-    const p=Number(c.consensusProbability),edge=Number(c.edgeVsConsensus),time=Date.parse(c.commenceTime||"");
+    const p=probability,edge=Number(first.edgeVsConsensus??c.edgeVsConsensus),time=Date.parse(c.commenceTime||"");
     if(!(p>0&&p<1&&Number.isFinite(time)))continue;
-    const row={eventId:c.eventId,commenceTime:c.commenceTime,selection:c.selection,odds:Number(c.firstOdds||c.bestOdds),probability:p,edge:Number.isFinite(edge)?edge:null,won};
+    const row={eventId:c.eventId,commenceTime:c.commenceTime,selection:c.selection,odds,probability:p,edge:Number.isFinite(edge)?edge:null,won};
     if(!(row.odds>1))continue;
     if(!grouped.has(c.eventId))grouped.set(c.eventId,[]);
     grouped.get(c.eventId).push(row);
