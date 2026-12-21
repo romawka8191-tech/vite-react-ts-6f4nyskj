@@ -113,12 +113,18 @@ async function loadMultiSportModel(){
   return {...model,reportUrl:MULTISPORT_MODEL_URL};
  }catch(e){return {status:"unavailable",error:String(e?.message||e),executionEnabled:false,realMoneyExecution:false};}
 }
+function runnerVersionSupported(value){
+ const parts=String(value||"").split(".").map(Number),minimum=[0,2,2];
+ if(parts.length!==3||parts.some(x=>!Number.isInteger(x)||x<0))return false;
+ for(let i=0;i<3;i++){if(parts[i]>minimum[i])return true;if(parts[i]<minimum[i])return false;}
+ return true;
+}
 async function loadPythonRunner(){
  try{
   const response=await fetch(PYTHON_RUNNER_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"}});
   if(!response.ok)return {available:false,status:"waiting_for_first_run",httpStatus:response.status};
   const report=await response.json();
-  if(report.schemaVersion!=="1.0"||report.mode!=="paper_research_only"||report.realMoneyExecution!==false||report.executionEnabled!==false)throw Error("Python Runner report failed safety contract validation.");
+  if(report.schemaVersion!=="1.0"||!runnerVersionSupported(report.runnerVersion)||report.mode!=="paper_research_only"||report.realMoneyExecution!==false||report.executionEnabled!==false)throw Error("Python Runner report is stale or failed safety contract validation.");
   return {available:true,status:"report_available",reportUrl:PYTHON_RUNNER_URL,...report};
  }catch(e){return {available:false,status:"unavailable",error:String(e?.message||e)};}
 }
