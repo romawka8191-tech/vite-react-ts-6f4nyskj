@@ -368,6 +368,24 @@ function renderPythonRunner(root,runner){
   const nw=document.createElement("div");nw.className="tablewrap";const ntable=document.createElement("table");const nh=document.createElement("tr");["Библиотека","Период","Ставок","Проходимость","ROI","Прибыль","Max DD","Brier","LogLoss","Bootstrap 95%","Shield"].forEach(v=>{const th=document.createElement("th");th.textContent=v;nh.append(th)});ntable.append(nh);
   nativeKeys.forEach(k=>{const v=native[k];const variants=k==="quantbet_neural"&&v.profiles?Object.entries(v.profiles).map(([profile,data])=>({label:"QuantBet Neural / "+profile.toUpperCase(),data})): [{label:v.engine||k,data:v}];variants.forEach(({label,data})=>{["train","test"].forEach(period=>{const m=data[period]||{};const tr=document.createElement("tr");const vals=[label,period,m.bets??0,fmtPct(m.hitRate),fmtPct(m.roi),fmtUnit(m.profitUnits),fmtUnit(m.maxDrawdownUnits),fmtMetric(m.brierScore),fmtMetric(m.logLoss),m.bootstrap95?fmtPct(m.bootstrap95.low)+" … "+fmtPct(m.bootstrap95.high):"—",data.promotionGate?.status||v.promotionGate?.status||"ожидается"];vals.forEach(a=>{const td=document.createElement("td");td.textContent=String(a);tr.append(td)});ntable.append(tr)});});const note=document.createElement("p");note.className="meta";note.textContent=(v.costsApplied||v.test?.costsApplied||"")+(v.calibrationMethod?" · Calibration: "+v.calibrationMethod+" ("+(v.calibrationSamples??0)+" rows)":"")+(v.walkForwardFoldsPassed?" · Walk-forward folds: "+v.walkForwardFoldsPassed:"")+(v.baseModel?" · "+v.baseModel:"")+(v.modelInputLimitation||v.test?.modelInputLimitation?" · "+(v.modelInputLimitation||v.test?.modelInputLimitation):"")+(v.leakageControls?" · "+v.leakageControls:"")+(v.limitations?" · "+v.limitations:"")+(v.test?.staking?" · "+v.test.staking:"")+(v.test?.policyLimitations?" · "+v.test.policyLimitations:"")+(v.test?.sourceCaveat?" · "+v.test.sourceCaveat:"")+(v.resultEncoding?" · "+v.resultEncoding:"");if(note.textContent)card.append(note);});nw.append(ntable);card.append(nw);
  }
+ const neural=native.quantbet_neural;
+ if(neural){
+  const nbox=document.createElement("div");nbox.className="history";
+  const nh=document.createElement("b");nh.textContent="QuantBet SuperSoccerNet · покрытие модели и контроль утечки";nbox.append(nh);
+  const hold=neural.trainingModelHoldout||{},cal=hold.test_calibrated||hold.test_raw||{};
+  const scored=neural.qbaScoredFixtures||{},rejected=neural.rejectedFixtures||{};
+  const stat=document.createElement("p");stat.className="note";
+  stat.textContent="Обучение: "+(neural.trainingRows??"—")+" матчей · период "+(neural.trainingDateRange||[]).join(" — ")+" · holdout "+(cal.n??"—")+" матчей · Log Loss "+fmtMetric(cal.log_loss)+" против baseline "+fmtMetric(hold.baseline_log_loss)+". QBA после временного cutoff: train "+(scored.train??0)+" / test "+(scored.test??0)+" матчей.";
+  nbox.append(stat);
+  const rejectedText=(part)=>Object.entries(part||{}).map(([k,v])=>k+": "+v).join(", ")||"нет";
+  const rej=document.createElement("p");rej.className="meta";
+  rej.textContent="Отклонено по причинам · train: "+rejectedText(rejected.train)+" · test: "+rejectedText(rejected.test)+".";
+  nbox.append(rej);
+  const leak=document.createElement("p");leak.className="meta";
+  leak.textContent=(neural.leakageControls||"")+(neural.limitations?" · "+neural.limitations:"");
+  nbox.append(leak);
+  card.append(nbox);
+ }
  if(keys.length){
   const st=document.createElement("p");st.className="note";st.textContent="Бумажный replay на совпавших футбольных матчах · фиксированная ставка 1 unit · комиссия 2% · проскальзывание 50 bps:";card.append(st);
   const tw=document.createElement("div");tw.className="tablewrap";const t=document.createElement("table");const th=document.createElement("tr");["Стратегия","Test ставок","Hit","ROI","Прибыль","Max DD","Bootstrap 95%","Shield"].forEach(v=>{const x=document.createElement("th");x.textContent=v;th.append(x)});t.append(th);
