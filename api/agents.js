@@ -173,9 +173,10 @@ async function runScraperHub(s,run){
 }
 async function execute(trigger){
  const s=await read();reset(s);const run={id:"run_"+Date.now(),trigger,startedAt:new Date().toISOString(),status:"running",agents:{},eventCount:0,candidateCount:0,approvedCount:0,rejectedCount:0};
- if(s.daily.calls>=DAILY_CAP||s.quotaStop){run.status="paused_quota";run.error="Защитная пауза: дневной лимит или остаток API-квоты достигнут.";run.finishedAt=new Date().toISOString();s.lastRun=run;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)}}
+ if(s.daily.calls>=DAILY_CAP||s.quotaStop){await runScraperHub(s,run);run.agents.Coordinator={status:"completed",sequence:["ScraperHub","Scout","Analyst","ResultCollector","Lab","Shield","Journal"],note:"Сборщик открытых датасетов работает независимо от квоты The Odds API; сканирование котировок поставлено на паузу."};run.status="paused_quota";run.error="Защитная пауза The Odds API; ScraperHub выполнен независимо.";run.finishedAt=new Date().toISOString();s.lastRun=run;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)}}
  try{
   const at=new Date().toISOString();
+  await runScraperHub(s,run);
   let scanned=[];
   if(s.daily.calls<8&&!s.quotaStop){
    if(!s.catalog||Date.now()-Date.parse(s.catalog.checkedAt)>86400000){
