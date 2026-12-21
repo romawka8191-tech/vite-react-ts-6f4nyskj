@@ -1,5 +1,5 @@
 import unittest
-from multisport_train import transform, loss
+from runner.multisport_train import transform, loss
 
 class TemperatureCalibrationTests(unittest.TestCase):
     def test_probabilities_sum_to_one(self):
