@@ -2,7 +2,7 @@ import { get, put } from "@vercel/blob";
 import { runStrategyLab } from "./quant.js";
 import { buildHistoricalSample } from "./historical-sample.js";
 const PATH="quantum-betting-analytics/agents-state.json";
-const HIST_PATH="quantum-betting-analytics/historical-sharpapi-2026.json";
+const HIST_PATH="quantum-betting-analytics/historical-sharpapi-2026-v2.json";
 const HIST_URL="https://raw.githubusercontent.com/Sharp-API/SharpAPI-Sample-Data/main/data/worldcup_2026_odds_snapshot.csv";
 async function read(){
   const b=await get(PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});
