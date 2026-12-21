@@ -290,6 +290,29 @@ document.getElementById("runAgents").onclick=async()=>{
  catch(e){box.textContent="Цикл не завершён: "+e.message+"\\nПроверьте ODDS_API_KEY и квоту поставщика."}
  finally{b.disabled=false;b.textContent="Запустить команду"}
 };
+async function renderOlympusJournal(root){
+ const card=document.createElement("div");card.className="history";
+ const title=document.createElement("b");title.textContent="Второй внешний журнал — Olympus Bets Analytics";card.append(title);
+ const status=document.createElement("p");status.className="note";status.textContent="Загружаю опубликованный журнал и проверяю вероятности…";card.append(status);root.append(card);
+ try{
+  const response=await fetch("/api/olympus-benchmark",{cache:"no-store"}),json=await response.json();
+  if(!response.ok||!json.ok)throw Error(json.error||"Источник временно недоступен");
+  const x=json.report;status.textContent="Источник: "+x.source+" · "+x.license+" · CSV строк: "+x.rawRows+" · пригодных прогнозов: "+x.eligibleRows+" · исключено: "+x.excludedRows+" · период: "+(x.dateFrom||"—")+" — "+(x.dateTo||"—")+" · train/test: "+x.split.train+"/"+x.split.test+".";
+  const meta=document.createElement("p");meta.className="meta";meta.textContent=x.attribution+" · "+x.methodology;card.append(meta);
+  const metrics=document.createElement("div");metrics.className="grid";
+  const fmt=(v,d=3)=>v==null?"—":Number(v).toFixed(d);
+  [["Hit rate",x.overall.hitRate==null?"—":(x.overall.hitRate*100).toFixed(2)+"%"],["Brier (ниже лучше)",fmt(x.overall.brier)],["Log Loss (ниже лучше)",fmt(x.overall.logLoss)],["ECE (ниже лучше)",fmt(x.overall.ece)],["Test hit rate",x.test.hitRate==null?"—":(x.test.hitRate*100).toFixed(2)+"%"],["Test Brier",fmt(x.test.brier)],["Test Log Loss",fmt(x.test.logLoss)],["Прогнозов test",String(x.test.n)]].forEach(([label,value])=>{const el=document.createElement("div");el.className="kpi";const small=document.createElement("small");small.textContent=label;const strong=document.createElement("strong");strong.textContent=value;el.append(small,strong);metrics.append(el)});card.append(metrics);
+  const split=document.createElement("p");split.className="note";split.textContent="Хронологическая проверка: train "+x.train.n+" прогнозов (Brier "+fmt(x.train.brier)+", Log Loss "+fmt(x.train.logLoss)+") · test "+x.test.n+" (Brier "+fmt(x.test.brier)+", Log Loss "+fmt(x.test.logLoss)+"). Это оценка вероятностей, а не доходности.";card.append(split);
+  const groups=(label,items)=>{const p=document.createElement("p");p.className="note";p.textContent=label;card.append(p);const wrap=document.createElement("div");wrap.className="tablewrap";const table=document.createElement("table");const h=document.createElement("tr");["Сегмент","Прогнозов","Hit rate","Brier","Log Loss","ECE"].forEach(v=>{const th=document.createElement("th");th.textContent=v;h.append(th)});table.append(h);(items||[]).forEach(v=>{const tr=document.createElement("tr");[v.name,v.n,v.hitRate==null?"—":(v.hitRate*100).toFixed(1)+"%",fmt(v.brier),fmt(v.logLoss),fmt(v.ece)].forEach(a=>{const td=document.createElement("td");td.textContent=String(a);tr.append(td)});table.append(tr)});wrap.append(table);card.append(wrap)};
+  groups("Разбивка по видам спорта / лигам",x.bySport);groups("Разбивка по рынкам",x.byMarket);groups("Разбивка по версиям модели",x.byModelVersion);
+  const recentTitle=document.createElement("p");recentTitle.className="note";recentTitle.textContent="Последние 60 записей внешнего журнала:";card.append(recentTitle);
+  const wrap=document.createElement("div");wrap.className="tablewrap";const table=document.createElement("table");const h=document.createElement("tr");["Дата","Спорт/лига","Событие","Рынок","Выбор","Коэфф.","Вероятность модели","Результат","Версия"].forEach(v=>{const th=document.createElement("th");th.textContent=v;h.append(th)});table.append(h);
+  (x.recentPredictions||[]).forEach(v=>{const tr=document.createElement("tr");const vals=[v.date,v.league,v.matchup,v.market,v.pick,v.oddsAmerican==null?"—":v.oddsAmerican,(v.modelProbability*100).toFixed(1)+"%",v.result,v.modelVersion];vals.forEach(a=>{const td=document.createElement("td");td.textContent=String(a);tr.append(td)});table.append(tr)});wrap.append(table);card.append(wrap);
+  const note=document.createElement("p");note.className="note";note.textContent="Сравнение с TipsAudit: это второй, независимый внешний журнал с модельными вероятностями и широким набором видов спорта. Прямое сравнение на одних и тех же матчах с текущими прогнозами QBA пока не заявляется без точного совпадения событий. ROI не рассчитывается, пока не подтверждена семантика units_won.";card.append(note);
+  (x.caveats||[]).forEach(v=>{const p=document.createElement("p");p.className="meta";p.textContent="• "+v;card.append(p)});
+ }catch(e){status.textContent="Не удалось загрузить внешний журнал: "+e.message;}
+}
+
 async function runStrategyLabUI(){
  const button=document.getElementById("runStrategyLab"),status=document.getElementById("strategyStatus"),root=document.getElementById("strategyResults"),summary=document.getElementById("strategySummary");
  button.disabled=true;button.textContent="Тестирую…";status.textContent="Получаю подтверждённые исторические данные…";root.replaceChildren();summary.replaceChildren();
@@ -440,6 +463,7 @@ async function runStrategyLabUI(){
    const warning=document.createElement("p");warning.className="note";warning.textContent=strategy.warning;card.append(warning);root.append(card);
   });
   const blockers=document.createElement("div");blockers.className="history";const h=document.createElement("b");h.textContent="Ограничения и запреты";blockers.append(h);report.blockers.forEach(x=>{const p=document.createElement("p");p.className="note";p.textContent="• "+x;blockers.append(p)});root.append(blockers);
+  await renderOlympusJournal(root);
   status.textContent="Тест завершён · QBA: "+(hist.events?.length||0)+" архивных матчей · внешний benchmark: "+(ext?.eligibleRows||0)+" рассчитанных ставок · Shield не менялся.";
  }catch(e){status.textContent="Ошибка тестера: "+e.message}
  finally{button.disabled=false;button.textContent="Запустить математический тест"}
