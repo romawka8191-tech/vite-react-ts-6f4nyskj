@@ -40,6 +40,8 @@ export function runTipsAuditBenchmark(csvText){
   const cutoff=clean.length?Date.parse(clean[Math.floor(clean.length*.7)].kickoff_utc):null;
   const train=cutoff===null?[]:clean.filter(r=>Date.parse(r.kickoff_utc)<cutoff);
   const test=cutoff===null?[]:clean.filter(r=>Date.parse(r.kickoff_utc)>=cutoff);
+  const singleRows=clean.filter(r=>r.prediction_pick.length===1);
+  const doubleRows=clean.filter(r=>r.prediction_pick.length===2);
   const strategies=[
     {id:"all_picks",name:"Все зарегистрированные прогнозы",description:"Все одиночные исходы и двойные шансы из внешнего публичного журнала.",test:()=>true},
     {id:"single_1x2",name:"Только 1 / X / 2",description:"Одиночные исходы без двойного шанса.",test:r=>r.prediction_pick.length===1},
@@ -73,6 +75,10 @@ export function runTipsAuditBenchmark(csvText){
       externalJournal:{all:metric(clean),train:metric(train),test:metric(test)},
       qbaMarketFavorite:{all:baselineMetric(clean),train:baselineMetric(train),test:baselineMetric(test)},
       pickAgreement:{n:clean.length,exactSinglePicks:clean.filter(r=>r.prediction_pick.length===1&&r.prediction_pick===qbaMarketFavorite(r).pick).length,externalPickIncludesFavorite:clean.filter(r=>{const f=qbaMarketFavorite(r);return !!f.pick&&r.prediction_pick.includes(f.pick)}).length},
+      byPickType:{
+        singles:{externalJournal:{all:metric(singleRows),train:metric(train.filter(r=>r.prediction_pick.length===1)),test:metric(test.filter(r=>r.prediction_pick.length===1))},qbaMarketFavorite:{all:baselineMetric(singleRows),train:baselineMetric(train.filter(r=>r.prediction_pick.length===1)),test:baselineMetric(test.filter(r=>r.prediction_pick.length===1))}},
+        doubleChance:{externalJournal:{all:metric(doubleRows),train:metric(train.filter(r=>r.prediction_pick.length===2)),test:metric(test.filter(r=>r.prediction_pick.length===2))},qbaMarketFavorite:{all:baselineMetric(doubleRows),train:baselineMetric(train.filter(r=>r.prediction_pick.length===2)),test:baselineMetric(test.filter(r=>r.prediction_pick.length===2))}}
+      },
       externalWinsVsBaseline:clean.filter(r=>didWin(r)&&!qbaMarketFavorite(r).won).length,
       baselineWinsVsExternal:clean.filter(r=>!didWin(r)&&qbaMarketFavorite(r).won).length
     },
