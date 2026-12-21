@@ -1,5 +1,5 @@
 {
-  "runnerVersion": "0.2.1",
+  "runnerVersion": "0.2.2",
   "schedule": "0 */6 * * *",
   "mode": "paper_research_only",
   "executionEnabled": false,
@@ -141,5 +141,10 @@
       "restriction": "Closing consensus probabilities only. No per-quote timestamps, bookmaker-specific executable prices, or complete market settlement rules; no betting ROI, CLV, or strategy edge claims. Kept separate from the eight upstream engines and QBA user journal.",
       "revision": "ee2dd5c"
     }
-  ]
+  ],
+  "replayIntegrity": {
+    "fixtureDeduplication": "One latest pre-kickoff forecast per normalized home/away/league/UTC date; duplicates counted in footInsightsAudit.",
+    "publicationGuard": "Only the latest main-branch commit may publish runner-results/latest.json.",
+    "pytorchRuntime": "CPU-only PyTorch wheels for QuantBet."
+  }
 }
