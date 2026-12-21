@@ -73,17 +73,25 @@ async function execute(trigger){
  const s=await read();reset(s);const run={id:"run_"+Date.now(),trigger,startedAt:new Date().toISOString(),status:"running",agents:{},eventCount:0,candidateCount:0,approvedCount:0,rejectedCount:0};
  if(s.daily.calls>=DAILY_CAP||s.quotaStop){run.status="paused_quota";run.error="Защитная пауза: дневной лимит или остаток API-квоты достигнут.";run.finishedAt=new Date().toISOString();s.lastRun=run;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)}}
  try{
-  if(!s.catalog||Date.now()-Date.parse(s.catalog.checkedAt)>86400000){
-   const c=await api(s,BASE+"/sports/");s.catalog={checkedAt:new Date().toISOString(),sports:(c.data||[]).filter(x=>x.active&&!x.has_outrights).map(x=>({key:x.key,title:x.title,group:x.group}))};run.catalogRefreshed=true;run.apiRemaining=c.remaining;
+  let scanned=[];
+  if(s.daily.calls<8&&!s.quotaStop){
+   if(!s.catalog||Date.now()-Date.parse(s.catalog.checkedAt)>86400000){
+    const catalogResponse=await api(s,BASE+"/sports/","scout");s.catalog={checkedAt:new Date().toISOString(),sports:(catalogResponse.data||[]).filter(x=>x.active&&!x.has_outrights).map(x=>({key:x.key,title:x.title,group:x.group}))};run.catalogRefreshed=true;run.apiRemaining=catalogResponse.remaining;
+   }
+   if(!s.catalog.sports.length)throw Error("Нет активных рынков в каталоге.");
+   if(s.daily.calls<8){
+    const sport=s.catalog.sports[s.cursor%s.catalog.sports.length];s.cursor=(s.cursor+1)%s.catalog.sports.length;run.scannedSport=sport;
+    const q=await api(s,BASE+"/sports/"+encodeURIComponent(sport.key)+"/odds/?regions=eu,uk,us&markets=h2h&oddsFormat=decimal&dateFormat=iso","scout");run.apiRemaining=q.remaining;
+    const at=new Date().toISOString();const upcoming=(q.data||[]).filter(e=>Date.parse(e.commence_time)>Date.now());run.eventCount=upcoming.length;
+    run.agents.Scout={status:"completed",sport:sport.title,events:upcoming.length,source:"The Odds API",checkedAt:at};
+    scanned=upcoming.flatMap(e=>analyse(e,at));
+   }else{
+    run.agents.Scout={status:"paused_quota",catalogCount:s.catalog.sports.length,note:"Лимит сканирования на сегодня достигнут; запросы зарезервированы для получения результатов."};
+   }
+  }else{
+   run.agents.Scout={status:"paused_quota",catalogCount:s.catalog?.sports?.length||0,note:"Сканирование приостановлено, чтобы сохранить дневной резерв для получения результатов."};
   }
-  run.agents.Scout={status:"completed",catalogCount:s.catalog.sports.length};
-  if(!s.catalog.sports.length)throw Error("Нет активных рынков в каталоге.");
-  if(s.quotaStop)throw Error("Остаток квоты The Odds API достиг защитного порога.");
-  const sport=s.catalog.sports[s.cursor%s.catalog.sports.length];s.cursor=(s.cursor+1)%s.catalog.sports.length;run.scannedSport=sport;
-  const q=await api(s,BASE+"/sports/"+encodeURIComponent(sport.key)+"/odds/?regions=eu,uk,us&markets=h2h&oddsFormat=decimal&dateFormat=iso");run.apiRemaining=q.remaining;
-  const at=new Date().toISOString();const upcoming=(q.data||[]).filter(e=>Date.parse(e.commence_time)>Date.now());run.eventCount=upcoming.length;
-  run.agents.Scout={status:"completed",sport:sport.title,events:upcoming.length,source:"The Odds API",checkedAt:at};
-  const scanned=upcoming.flatMap(e=>analyse(e,at));
+  if(!run.agents.Scout.status)run.agents.Scout={status:"paused_quota",note:"Сканирование временно приостановлено."};
   const candidates=[];
   for(const item of scanned){
     const key=item.eventId+"|"+item.market+"|"+item.selection;
