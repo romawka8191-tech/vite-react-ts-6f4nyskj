@@ -109,7 +109,12 @@ async function refreshAgentStatus(){
  "Ожидают результатов: "+(s.lab?.unsettledEvents??0)+" матчей · API сегодня: "+(s.daily?.calls??0)+" / 12
  ];
  if(run.agents)for(const [name,a] of Object.entries(run.agents))lines.push(name+": "+a.status+(a.note?" — "+a.note:""));
- try{const rr=await fetch("/api/research",{cache:"no-store"});const rj=await rr.json();if(rr.ok&&rj.ok){const q=rj.report;lines.push("Исследовательский контур: "+q.status+" · калибровочных матчей: "+q.settledCalibrationEvents+" · бэктест: "+q.backtestStatus);lines.push("Walk-forward: train "+q.chronologicalEvaluation.trainEvents+" / test "+q.chronologicalEvaluation.testEvents+" · CLV/fixture resolver подготовлены, но пока не подтверждены на достаточной выборке.");lines.push(...q.blockers.map(x=>"Lab gate: "+x));}}catch(_e){lines.push("Исследовательский отчёт пока недоступен.")}
+ try{const rr=await fetch("/api/research",{cache:"no-store"});const rj=await rr.json();if(rr.ok&&rj.ok){const q=rj.report;lines.push("Исследовательский контур: "+q.status+" · калибровочных матчей: "+q.settledCalibrationEvents+" · бэктест: "+q.backtestStatus);lines.push("Walk-forward: train "+q.chronologicalEvaluation.trainEvents+" / test "+q.chronologicalEvaluation.testEvents+" · CLV/fixture resolver подготовлены, но пока не подтверждены на достаточной выборке.");
+lines.push("Модель футбола: "+(q.modelResearch?.readyFixtures??0)+" / "+(q.modelResearch?.fixturesChecked??0)+" матчей имеют минимальную историю; это экспериментальная Poisson/DC, не допуск.");
+lines.push("Сравнение стратегий (исторические исходы): "+(q.strategyBacktests||[]).map(x=>x.strategy+": n="+x.n+", ROI="+(x.roi==null?"—":(x.roi*100).toFixed(1)+"%")+", test="+x.walkForward.test).join(" | "));
+lines.push("CLV: подтверждённых снимков за 30 минут до начала — "+(q.clv?.verifiedNearKickoffSnapshots??0)+"; без них CLV не публикуется.");
+lines.push("Экспресс 6 событий: "+(q.couponRisk?.gate?.reason||"Shield закрыт; корреляции не проверены."));
+lines.push(...q.blockers.map(x=>"Lab gate: "+x));}}catch(_e){lines.push("Исследовательский отчёт пока недоступен.")}
  (s.recentRejected||[]).slice(0,5).forEach(x=>lines.push("Отклонено: "+x.event+" / "+x.selection+" — "+x.reason));
  box.textContent=lines.join("\n");
  }catch(e){box.textContent="Не удалось прочитать состояние: "+e.message}
