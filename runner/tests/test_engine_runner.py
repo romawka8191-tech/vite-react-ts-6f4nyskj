@@ -64,6 +64,8 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(by_id["quantbet"]["probe"],"install_test")
         self.assertEqual(by_id["quantbet"]["installExtra"],"dev")
         self.assertIn("full upstream pytorch package",by_id["quantbet"]["restriction"].lower())
+        self.assertIn("--extra-index-url",by_id["quantbet"]["preInstall"])
+        self.assertIn("https://download.pytorch.org/whl/cpu",by_id["quantbet"]["preInstall"])
 
     def test_adapter_and_packager_compile_and_keep_model_assets(self):
         adapter=ROOT/"upstream_adapter.py"
