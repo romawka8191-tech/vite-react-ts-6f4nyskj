@@ -1,5 +1,5 @@
 // QBA quantitative utilities. Market-derived probabilities are never labelled independent model forecasts.
-import { calibrationSummary, sequentialRiskMetrics, oddsStressTest, closingValueSummary } from "./research-toolkit.js";
+import { calibrationSummary, sequentialRiskMetrics, oddsStressTest, closingValueSummary } from "../lib/research-toolkit.js";
 export function median(values){
   const a=(values||[]).filter(Number.isFinite).sort((x,y)=>x-y);
   if(!a.length)return null;
