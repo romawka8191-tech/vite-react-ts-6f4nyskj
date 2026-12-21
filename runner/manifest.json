@@ -77,9 +77,27 @@
       "branch": "main",
       "license": "MIT",
       "role": "probabilistic forecasting and calibration",
-      "probe": "source_only",
-      "restriction": "Source checkout and compile only; full ML stack is not installed until its model data and CPU/RAM budget are provisioned.",
-      "commit": "2f1328b1f7a0927da66883a43cd4a9b07368a056"
+      "probe": "source_test_only",
+      "restriction": "Only native calibration, walk-forward and edge-selection modules are tested/replayed. The full XGBoost/CatBoost/LightGBM feature pipeline and model training are not run; matched input contains only external pre-kickoff probability vectors.",
+      "commit": "2f1328b1f7a0927da66883a43cd4a9b07368a056",
+      "pythonPath": "src",
+      "extraPip": [
+        "numpy>=2.2,<3",
+        "scipy>=1.15,<2",
+        "scikit-learn==1.8.0",
+        "structlog==25.5.0",
+        "pydantic==2.13.3",
+        "joblib>=1.4.0",
+        "catboost==1.2.10",
+        "lightgbm==4.6.0",
+        "xgboost==3.2.0"
+      ],
+      "testFiles": [
+        "tests/test_calibration.py",
+        "tests/test_walkforward.py",
+        "tests/test_backtest_simulate_pick.py",
+        "tests/test_backtest_clv.py"
+      ]
     },
     {
       "id": "multi_sport_odds",
