@@ -226,7 +226,7 @@ def source_checkout_probe():
                             sources.append(item)
                             continue
                     package_arg=str(project_root)+("[dev]" if spec.get("installExtra")=="dev" else "")
-                    install_args=(["pytest"] if spec["probe"]=="source_test_only" else
+                    install_args=(["pytest",*spec.get("extraPip",[])] if spec["probe"]=="source_test_only" else
                                   ["-e",package_arg,"pytest","pytest-asyncio",*spec.get("extraPip",[])])
                     install=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check",*install_args],capture_output=True,text=True,timeout=600)
                     if install.returncode!=0:
@@ -240,7 +240,7 @@ def source_checkout_probe():
                             targets=[str(project_root/x) for x in spec.get("testFiles",[])] or [str(tests)]
                             test_env=os.environ.copy()
                             if spec["probe"]=="source_test_only":
-                                test_env["PYTHONPATH"]=str(target)+os.pathsep+test_env.get("PYTHONPATH","")
+                                test_env["PYTHONPATH"]=str(target/spec.get("pythonPath",""))+os.pathsep+test_env.get("PYTHONPATH","")
                             run=subprocess.run([str(py),"-m","pytest","-q",*spec.get("pytestArgs",[]),*targets],capture_output=True,text=True,timeout=600,cwd=str(project_root),env=test_env)
                             item["testStatus"]="upstream_tests_passed" if run.returncode==0 else "upstream_tests_failed"
                             item["notes"].append((run.stdout+"\\n"+run.stderr)[-3000:])
@@ -262,18 +262,24 @@ def run_native_upstream_adapters(report, joined, split):
     results={}
     for source in report["sources"]:
         source_id=source["id"]
-        if source_id not in ("smart_odds","backtestbuddy","betting_backtester","quantbet"):
+        if source_id not in ("smart_odds","backtestbuddy","betting_backtester","quantbet","forecasting_platform"):
             continue
-        if source_id!="quantbet" and not source.get("dependenciesInstalled"):
+        if source_id not in ("quantbet",) and not source.get("dependenciesInstalled"):
             continue
         if source_id=="quantbet" and not source.get("_sourcePath"):
             continue
         py=(Path(sys.executable) if source_id=="quantbet" else
             Path(source["_venvPath"])/("Scripts/python.exe" if os.name=="nt" else "bin/python"))
         run_env=os.environ.copy()
+        if source.get("_sourcePath"):
+            source_path=Path(source["_sourcePath"])/source.get("pythonPath","")
+            run_env["PYTHONPATH"]=str(source_path)+os.pathsep+run_env.get("PYTHONPATH","")
         if source_id=="quantbet":
-            run_env["PYTHONPATH"]=source["_sourcePath"]+os.pathsep+run_env.get("PYTHONPATH","")
-        engines=["quantbet_safe","quantbet_value"] if source_id=="quantbet" else [source_id]
+            engines=["quantbet_safe","quantbet_value"]
+        elif source_id=="forecasting_platform":
+            engines=["forecasting_calibration"]
+        else:
+            engines=[source_id]
         source_ok=True
         for engine in engines:
             output=Path("/tmp")/("qba-"+engine+"-result.json")
