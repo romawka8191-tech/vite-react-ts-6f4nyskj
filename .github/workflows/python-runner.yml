@@ -75,7 +75,7 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "Vendor pinned, license-reviewed upstream sources"
-            git push origin HEAD:upstream-sources
+            git push --force origin HEAD:upstream-sources
           fi
           git checkout main
       - name: Publish latest report to isolated branch
