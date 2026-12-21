@@ -87,7 +87,7 @@ async function execute(trigger){
   const candidates=[];
   for(const item of scanned){
     const key=item.eventId+"|"+item.market+"|"+item.selection;
-    const existing=(s.candidates||[]).find(x=>x.candidateKey===key);
+    const existing=(s.candidates||[]).find(x=>(x.candidateKey||[x.eventId,x.market,x.selection].join("|"))===key);
     if(existing){
       existing.lastOdds=item.bestOdds;existing.lastBookmaker=item.bookmaker;existing.lastQuoteUpdatedAt=item.quoteUpdatedAt;existing.lastCheckedAt=at;
       existing.quoteHistory=[...(existing.quoteHistory||[{odds:existing.bestOdds,bookmaker:existing.bookmaker,checkedAt:existing.checkedAt,quoteUpdatedAt:existing.quoteUpdatedAt}]),{odds:item.bestOdds,bookmaker:item.bookmaker,checkedAt:at,quoteUpdatedAt:item.quoteUpdatedAt}].slice(-30);
