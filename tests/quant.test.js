@@ -121,3 +121,21 @@ test("strategy rules filter selections before one-pick-per-match deduplication",
   assert.equal(report.strategies.find(x=>x.id==="favourites").all.wins,1);
   assert.equal(report.strategies.find(x=>x.id==="value_5pct").all.wins,0);
 });
+
+import { calibrationSummary, sequentialRiskMetrics, oddsStressTest, closingValueSummary } from "../api/research-toolkit.js";
+test("research toolkit computes reliability calibration bins",()=>{
+ const r=calibrationSummary([{probability:.8,won:true},{probability:.7,won:false},{probability:.2,won:false},{probability:.3,won:false}],4);
+ assert.equal(r.n,4);assert.ok(r.ece>=0&&r.ece<=1);assert.equal(r.bins.length,4);
+});
+test("sequential risk engine enforces per-bet stake cap and tracks drawdown",()=>{
+ const r=sequentialRiskMetrics([{eventId:"a",commenceTime:"2026-01-01",odds:2,won:false},{eventId:"b",commenceTime:"2026-01-02",odds:2,won:true}],{stake:10,startingBank:100,maxStakePct:2,maxDailyLossPct:50});
+ assert.equal(r.curve[0].stake,2);assert.equal(r.maxLosingStreak,1);assert.equal(r.n,2);
+});
+test("odds stress test worsens ROI as offered prices deteriorate",()=>{
+ const r=oddsStressTest([{odds:2,won:true},{odds:2,won:false}],{stake:1,commissionPct:0,slippageBps:0});
+ assert.equal(r.length,4);assert.ok(r[3].roi<r[0].roi);
+});
+test("CLV is explicitly unavailable without verified closing prices",()=>{
+ assert.equal(closingValueSummary([{odds:2,won:true}]).available,false);
+ const r=closingValueSummary([{odds:2,closingOdds:1.9}]);assert.equal(r.n,1);assert.ok(r.mean>0);
+});
