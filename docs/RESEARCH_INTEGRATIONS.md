@@ -15,6 +15,20 @@ This is an implementation map, not a bundle of third-party repositories. QBA doe
 | [soccer-betting-strategy](https://github.com/thewongdirection/soccer-betting-strategy) | Historical football odds/results normalization | Candidate adapter only; data licensing and compatible pre-match snapshots must be checked before ingestion. |
 | [quantbet](https://github.com/aykan2004/quantbet) | Negative-result reporting, leakage controls and calibration failure transparency | QBA reports negative and inconclusive results without tuning away losses or claiming profitability. |
 
+
+## ScraperHub data ingestion
+
+The scheduled agent loop now runs a separate ScraperHub ingestion step (no additional The Odds API quota is consumed):
+
+- SharpAPI World Cup 2026 CSV, CC BY 4.0: imported into the isolated historical pilot store; source row counts, eligible rows, event count, check time and SHA-256 digest are recorded.
+- TipsAudit public track-record CSV, CC BY 4.0: imported and checked as an external benchmark only; it is never merged into QBA's own prediction history or used to approve a strategy.
+- Both public datasets are cached in private Vercel Blob storage and refreshed at most once per 24 hours. Errors are reported per source so one source failure does not hide the other.
+- Source provenance, license, attribution, import status and data hashes are exposed in the agent telemetry.
+
+### Deliberately disabled scraper
+
+OddsHarvester is not run against OddsPortal. OddsPortal's published terms prohibit automated requests and scraping/aggregation of its content without express consent. The repository's MIT license does not override the target website's terms. The adapter idea is retained, but a live OddsPortal connector requires written permission or an authorized feed. The Odds API remains the live odds provider currently connected.
+
 ## Newly implemented research toolkit
 
 - Sequential bankroll simulation with commission, slippage, per-bet stake cap and daily-loss pause.
