@@ -12,8 +12,9 @@
       "branch": "main",
       "license": "MIT",
       "role": "market normalization and value research",
-      "probe": "compile",
-      "commit": "fd11a51a7599417b2299a3dea050cdd6f3308514"
+      "probe": "install_test",
+      "commit": "fd11a51a7599417b2299a3dea050cdd6f3308514",
+      "projectDir": "backend"
     },
     {
       "id": "sportsdata_agents",
