@@ -87,8 +87,11 @@ export function fitFootballModel(history,fixture){
   for(const t of teams){
     const h=valid.filter(x=>x.home===t),a=valid.filter(x=>x.away===t);
     homeGames[t]=h.length;awayGames[t]=a.length;
-    attack[t]=((avg(h,"homeGoals")/(homeAvg||1))*(h.length/(h.length+8))+(avg(a,"awayGoals")/(awayAvg||1))*(a.length/(a.length+8)))/Math.max(.0001,(h.length/(h.length+8)+a.length/(a.length+8)));
-    defence[t]=((avg(h,"awayGoals")/(awayAvg||1))*(h.length/(h.length+8))+(avg(a,"homeGoals")/(homeAvg||1))*(a.length/(a.length+8)))/Math.max(.0001,(h.length/(h.length+8)+a.length/(a.length+8)));
+    const wh=h.length/(h.length+8),wa=a.length/(a.length+8),den=Math.max(.0001,wh+wa);
+    const homeAttack=h.length?avg(h,"homeGoals")/(homeAvg||1):0,awayAttack=a.length?avg(a,"awayGoals")/(awayAvg||1):0;
+    const homeDefence=h.length?avg(h,"awayGoals")/(awayAvg||1):0,awayDefence=a.length?avg(a,"homeGoals")/(homeAvg||1):0;
+    attack[t]=(homeAttack*wh+awayAttack*wa)/den;
+    defence[t]=(homeDefence*wh+awayDefence*wa)/den;
   }
   if(!attack[fixture.home]||!attack[fixture.away])return {status:"unseen_team",matches:valid.length,reason:"Одна из команд отсутствует в проверенной исторической выборке."};
   const lambdaHome=homeAvg*attack[fixture.home]*defence[fixture.away];
@@ -130,15 +133,15 @@ export function simulateStrategy(candidates,results,strategy){
   }
   const all=[...byEvent.values()].flat();
   const filters={
-    "market_favourite":x=>x.probability>=.5,
-    "market_underdog":x=>x.probability<=.33,
-    "market_edge_2pct":x=>x.edge>=.02,
-    "market_edge_5pct":x=>x.edge>=.05,
-    "market_edge_10pct":x=>x.edge>=.10
+    "market_favourite":{test:x=>x.probability>=.5,rank:(a,b)=>b.probability-a.probability},
+    "market_underdog":{test:x=>x.probability<=.33,rank:(a,b)=>a.probability-b.probability},
+    "market_edge_2pct":{test:x=>x.edge>=.02,rank:(a,b)=>b.edge-a.edge},
+    "market_edge_5pct":{test:x=>x.edge>=.05,rank:(a,b)=>b.edge-a.edge},
+    "market_edge_10pct":{test:x=>x.edge>=.10,rank:(a,b)=>b.edge-a.edge}
   };
   const out=[];
-  for(const [name,fn] of Object.entries(filters)){
-    const selected=all.filter(fn).sort((a,b)=>Date.parse(a.commenceTime)-Date.parse(b.commenceTime));
+  for(const [name,rule] of Object.entries(filters)){
+    const selected=[...new Map([...all.filter(rule.test)].sort(rule.rank).map(x=>[x.eventId,x])).values()].sort((a,b)=>Date.parse(a.commenceTime)-Date.parse(b.commenceTime));
     let bank=0,peak=0,maxDD=0,wins=0;
     const returns=[];
     for(const x of selected){const pnl=x.won?x.odds-1:-1;bank+=pnl;peak=Math.max(peak,bank);maxDD=Math.max(maxDD,peak-bank);if(x.won)wins++;returns.push(pnl)}
