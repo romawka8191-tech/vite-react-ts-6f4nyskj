@@ -100,6 +100,21 @@ def valid_tips(rows):
             "odds":dict(zip(("home","draw","away"),odds))})
     return grouped
 
+def dedupe_foot_fixtures(foot):
+    """Keep one pre-kickoff prediction per fixture, preferring the latest publication."""
+    selected = {}
+    for row in foot:
+        key = (row["home"], row["away"], str(row.get("league", "")).strip().lower(),
+               row["kickoff"].date().isoformat())
+        previous = selected.get(key)
+        published = parse_time(row.get("published_at", ""))
+        previous_published = parse_time(previous.get("published_at", "")) if previous else None
+        if previous is None or (published and (previous_published is None or published > previous_published)):
+            selected[key] = row
+    unique = sorted(selected.values(), key=lambda x: x["kickoff"])
+    return unique, len(foot) - len(unique)
+
+
 def join_same_fixtures(foot, tips):
     joined=[]
     for f in foot:
@@ -378,6 +393,9 @@ def main():
         foot_raw,foot_csv=fetch_csv(FOOT_URL)
         tips_raw,tips_csv=fetch_csv(TIPS_URL)
         foot,foot_audit=valid_foot(foot_raw)
+        foot,duplicate_foot_rows=dedupe_foot_fixtures(foot)
+        foot_audit["duplicateFixtureRowsDropped"]=duplicate_foot_rows
+        foot_audit["uniqueFixturesAfterDeduplication"]=len(foot)
         tips=valid_tips(tips_raw)
         joined=join_same_fixtures(foot,tips)
         cut=int(len(joined)*.7); train,test=joined[:cut],joined[cut:]
