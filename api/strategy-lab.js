@@ -134,7 +134,7 @@ export default async function handler(req,res){
       runnerConfigured:pythonRunner.available,
       dataset:adapter.summary,
       excludedSources,
-      note:"Python Runner работает через изолированные GitHub Actions jobs и публикует неизменяемый отчёт. Восемь upstream-репозиториев проходят checkout/compile probe; только результаты, которые явно помечены как executed, считаются исполнением движка. Денежное исполнение отключено."
+      note:"Python Runner работает через изолированные GitHub Actions jobs и публикует неизменяемый отчёт. Восемь источников имеют разные роли: только интеграции с явным native_library_executed_on_qba_fixtures считаются запущенными backtest-движками; ingestion/orchestration, ML source-only и docs-only статусы не выдаются за торговую стратегию. Денежное исполнение отключено."
     };
     report.engineRegistry=engineRegistry.map(x=>{const source=pythonRunner.sources?.find(v=>v.id===x.id);return {...x,executionStatus:source?.integrationStatus||source?.status||"awaiting_first_runner",sourceCommit:source?.commit||null,pythonFiles:source?.pythonFiles??null,compileOk:source?.compileOk??null,testStatus:source?.testStatus||"not_run"};});
     report.dataSources={
