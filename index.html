@@ -36,12 +36,12 @@ const initial={version:2,bank:100,stake:1,history:[
 {event:"PSG — Roma",pick:"PSG",odds:1.49,result:"loss"},
 {event:"Club Brugge — Liverpool",pick:"Liverpool",odds:1.70,result:"win"}],note:"Подтверждённая регистрация и результаты предоставлены пользователем."},
 {id:21,registeredAt:"2026-12-18T01:50:00.000Z",status:"pending",source:"SoccerBets; лучшие цены разных букмекеров",totalOdds:14.5372,stake:1,payout:null,legs:[
-{event:"Pyramids — Al Hilal Omdurman",pick:"Pyramids",odds:1.29,book:"888sport",result:"pending"},
-{event:"Kasimpasa — Fenerbahçe",pick:"Fenerbahçe",odds:1.51,book:"BetInAsia",result:"pending"},
-{event:"Frosinone — Lazio",pick:"Lazio",odds:2.22,book:"1xBet",result:"pending"},
-{event:"Telstar — Willem II",pick:"Telstar",odds:1.82,book:"BetInAsia",result:"pending"},
-{event:"Bayern — Werder Bremen",pick:"Bayern Munich",odds:1.41,book:"1xBet",result:"pending"},
-{event:"Lecce — Inter",pick:"Inter",odds:1.31,book:"1xBet",result:"pending"}],note:"Первоначальные цены и шесть событий сохранены. Итог требует повторной проверки первичных протоколов."}
+{event:"Pyramids — соперник не подтверждён",pick:"Pyramids",odds:1.29,book:"888sport",result:"pending"},
+{event:"Fenerbahçe — соперник не подтверждён",pick:"Fenerbahçe",odds:1.51,book:"BetInAsia",result:"pending"},
+{event:"Lazio — соперник не подтверждён",pick:"Lazio",odds:2.22,book:"1xBet",result:"pending"},
+{event:"Telstar — соперник не подтверждён",pick:"Telstar",odds:1.82,book:"BetInAsia",result:"pending"},
+{event:"Bayern Munich — соперник не подтверждён",pick:"Bayern Munich",odds:1.41,book:"1xBet",result:"pending"},
+{event:"Inter — соперник не подтверждён",pick:"Inter",odds:1.31,book:"1xBet",result:"pending"}],note:"Первоначальные цены сохранены. Соперники и первичные протоколы не подтверждены; автоматический расчёт запрещён до сверки."}
 ],gaps:Array.from({length:19},(_,i)=>i+2),rejected:[],sources:[]};
 let db;try{db=JSON.parse(localStorage.getItem(KEY))||initial}catch{db=initial}
 if(!db.history.some(x=>x.id===1))db.history.unshift(initial.history[0]);
