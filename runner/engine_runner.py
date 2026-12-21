@@ -312,6 +312,55 @@ def promotion_gate(train, test, ci, independent_datasets=1):
     return {"eligible":False if reasons else True,"status":"blocked" if reasons else "candidate_for_manual_paper_review",
             "reasons":reasons,"policy":"QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"}
 
+def build_quantum_master_model(joined, split, engine_results):
+    """Equal-weight blend of genuinely separate pre-match forecasts; no learned meta-weights."""
+    neural = engine_results.get("quantbet_neural", {})
+    prediction_sets = neural.get("predictions", {})
+    def evaluate(rows, predictions, phase):
+        by_key = {x.get("fixtureKey"): x.get("probabilities") for x in predictions if x.get("fixtureKey")}
+        blended = []
+        for row in rows:
+            key = row["home"] + "|" + row["away"] + "|" + row["kickoff"].isoformat()
+            q = by_key.get(key)
+            if not isinstance(q, dict) or any(not isinstance(q.get(k), (int, float)) for k in ("home", "draw", "away")):
+                continue
+            probs = {k: (float(row["p"][k]) + float(q[k])) / 2.0 for k in ("home", "draw", "away")}
+            total = sum(probs.values())
+            if not math.isfinite(total) or total <= 0:
+                continue
+            probs = {k: v / total for k, v in probs.items()}
+            item = {**row, "p": probs}
+            item["master_pick"] = max(("home", "draw", "away"), key=lambda k: probs[k])
+            blended.append(item)
+        forecast = forecast_metrics(blended, "p", "master_pick")
+        strategy = run_bets(blended, "value_edge_2pct", .02)
+        ci = bootstrap_ci(blended, "value_edge_2pct", .02, samples=2000)
+        return {"phase": phase, "matchedForecasts": len(blended), "forecast": forecast,
+                "strategy": strategy, "bootstrap95": ci,
+                "footInsightsBaseline": forecast_metrics(blended, "p_foot", "foot_pick") if blended else None}
+    # Keep the original FootInsights probabilities for same-fixture baseline comparison.
+    train_rows = [{**x, "p_foot": x["p"], "foot_pick": x["pick"]} for x in joined[:split]]
+    test_rows = [{**x, "p_foot": x["p"], "foot_pick": x["pick"]} for x in joined[split:]]
+    train = evaluate(train_rows, prediction_sets.get("train", []), "chronological_train_overlap")
+    test = evaluate(test_rows, prediction_sets.get("test", []), "untouched_chronological_test")
+    gate = promotion_gate(train["strategy"], test["strategy"], test["bootstrap95"], independent_datasets=2)
+    status = "evaluated_insufficient_sample" if test["matchedForecasts"] else "waiting_for_independent_forecast_overlap"
+    return {
+        "name": "Quantum Master Model",
+        "status": status,
+        "method": "equal-weight blend of FootInsights pre-kickoff probabilities and native QuantBet SuperSoccerNet probabilities",
+        "metaLearner": "not trained; fixed 50/50 blend prevents fitting weights on the small overlap",
+        "independentForecastSources": ["FootInsights", "QuantBet SuperSoccerNet"],
+        "train": train, "test": test, "promotionGate": gate,
+        "limitations": [
+            "Only fixtures scored by both forecast sources are included; unsupported QuantBet fixtures abstain.",
+            "The overlap is too small for a reliable profitability claim or production promotion.",
+            "OddsQuant and backtest libraries are execution/research agents, not independent probability forecasts.",
+            "The calibration adapter reuses FootInsights probabilities and is not counted as an independent model.",
+        ],
+        "executionEnabled": False, "realMoneyExecution": False,
+    }
+
 def main():
     report={"schemaVersion":"1.0","runnerVersion":MANIFEST["runnerVersion"],"runAt":dt.datetime.now(dt.timezone.utc).isoformat(),
             "pythonVersion":platform.python_version(),"mode":"paper_research_only","executionEnabled":False,"realMoneyExecution":False,
@@ -350,6 +399,7 @@ def main():
                 "method":"one fixed 1-unit selection per event at most; best-soft price reduced by 50 bps; 2% commission on net winnings"}
         if not joined:report["data"]["status"]="no_exact_overlap"
         report["upstreamEngineResults"]=run_native_upstream_adapters(report,joined,cut)
+        report["quantumMasterModel"]=build_quantum_master_model(joined,cut,report["upstreamEngineResults"])
         for engine_result in report["upstreamEngineResults"].values():
             if engine_result.get("profiles"):
                 for profile_result in engine_result["profiles"].values():
@@ -366,7 +416,7 @@ def main():
     except Exception as exc:
         report["data"]={"status":"unavailable","error":str(exc)[:500]}
         report["warnings"].append("External dataset fetch or schema validation failed; no backtest metrics are claimed.")
-    report["engineAgentTeam"]=build_agent_team(report["sources"],report.get("upstreamEngineResults",{}),report["data"].get("status"))
+    report["engineAgentTeam"]=build_agent_team(report["sources"],report.get("upstreamEngineResults",{}),report["data"].get("status"),report.get("quantumMasterModel"))
     # Separate multi-sport market calibration dataset. This is deliberately not
     # counted as one of the eight upstream engines and cannot unlock Shield.
     try:
