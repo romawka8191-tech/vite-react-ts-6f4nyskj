@@ -222,7 +222,7 @@ def source_checkout_probe():
                         item["dependenciesInstalled"]=True
                         tests=project_root/"tests"
                         if tests.exists():
-                            run=subprocess.run([str(py),"-m","pytest","-q",str(tests)],capture_output=True,text=True,timeout=600)
+                            run=subprocess.run([str(py),"-m","pytest","-q",*spec.get("pytestArgs",[]),str(tests)],capture_output=True,text=True,timeout=600)
                             item["testStatus"]="upstream_tests_passed" if run.returncode==0 else "upstream_tests_failed"
                             item["notes"].append((run.stdout+"\\n"+run.stderr)[-3000:])
                         else:
