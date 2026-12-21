@@ -286,7 +286,7 @@ async function refreshAgentStatus(){
  try{const r=await fetch("/api/agents?status=1",{cache:"no-store"});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||"Status API error");
  const s=j.state||{},run=s.lastRun||{};
  renderLiveAgents(s);
- try{const er=await fetch("/api/engine-agents",{cache:"no-store"});const ej=await er.json();if(er.ok&&ej.ok)renderEngineAgentTeam(ej);else renderEngineAgentTeam({runAt:null,engineAgentTeam:null});}catch(_e){renderEngineAgentTeam({runAt:null,engineAgentTeam:null});}
+ renderEngineAgentTeam({runAt:s.pythonRunnerAt,engineAgentTeam:s.engineAgentTeam,quantumMasterModel:s.quantumMasterModel});
  const lines=[
  "Последнее обновление: "+(s.updatedAt?msk(s.updatedAt)+" МСК":"ещё не запускались"),
  "Сканирований API сегодня (UTC): "+(s.daily?.calls??0)+" / 12",
