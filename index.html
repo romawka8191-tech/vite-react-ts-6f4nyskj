@@ -342,6 +342,19 @@ async function runStrategyLabUI(){
     extTable.append(tr);
    });
    extTableWrap.append(extTable);extCard.append(extTableWrap);
+   if(ext.recentPredictions?.length){
+    const recentTitle=document.createElement("p");recentTitle.className="note";recentTitle.textContent="Последние 60 подтверждённых прогнозов из подключённого журнала (по времени матча):";extCard.append(recentTitle);
+    const recentWrap=document.createElement("div");recentWrap.className="tablewrap";const recentTable=document.createElement("table");
+    const rh=document.createElement("tr");["Дата","Матч","Выбор","Коэффициент","Вероятность","Результат","CLV"].forEach(x=>{const th=document.createElement("th");th.textContent=x;rh.append(th)});recentTable.append(rh);
+    ext.recentPredictions.forEach(x=>{
+     const tr=document.createElement("tr");
+     const pick=x.pick==="1"?"П1":x.pick==="X"?"Х":x.pick==="2"?"П2":x.pick;
+     const actual=x.result==="1"?"П1":x.result==="X"?"Х":"П2";
+     const vals=[new Date(x.kickoff).toLocaleString("ru-RU"),x.home+" — "+x.away,pick,Number(x.odds).toFixed(3),(x.probability*100).toFixed(1)+"%",actual+" · "+(x.won?"выигрыш":"проигрыш"),x.clvPct==null?"—":Number(x.clvPct).toFixed(2)+"%"];
+     vals.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td)});recentTable.append(tr);
+    });
+    recentWrap.append(recentTable);extCard.append(recentWrap);
+   }
    (ext.caveats||[]).forEach(w=>{const p=document.createElement("p");p.className="note";p.textContent="• "+w;extCard.append(p)});
    root.append(extCard);
   }
@@ -360,7 +373,7 @@ async function runStrategyLabUI(){
     const pct=x=>x==null||!Number.isFinite(x)?"—":(x*100).toFixed(1)+"%";
     cmp.comparisons.forEach(x=>{
      const tr=document.createElement("tr");
-     const vals=[x.event+" · "+new Date(x.kickoff).toLocaleDateString("ru-RU"),x.externalPick,pct(x.externalPickProbability),x.qbaTopPick||"—",pct(x.qbaTopProbability),x.sameTopPick?"Да":"Нет",x.qbaResult?(x.qbaResult===x.externalResult?"Сверен":"Проверить ориентацию"):"Ожидает результата"];
+     const vals=[x.event+" · "+new Date(x.kickoff).toLocaleDateString("ru-RU"),x.externalPick,pct(x.externalPickProbability),x.qbaTopPick||"—",pct(x.qbaTopProbability),x.sameTopPick?"Да":"Нет",x.qbaResult?(x.resultAgreement?"Совпадает":"Не совпадает"):"Ожидает результата"];
      vals.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td)});table.append(tr);
     });
     wrap.append(table);cmpCard.append(wrap);
