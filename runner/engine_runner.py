@@ -4,9 +4,11 @@ from __future__ import annotations
 import csv, datetime as dt, json, math, os, platform, random, re, subprocess, sys, time, unicodedata
 from pathlib import Path
 from urllib.request import Request, urlopen
-from agent_team import build_agent_team
 
 ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from agent_team import build_agent_team
 MANIFEST = json.loads((ROOT / "manifest.json").read_text())
 TIPS_URL = "https://raw.githubusercontent.com/tipsaudit/track-record-public/main/datasets/tipsaudit-predictions-all.csv"
 FOOT_URL = "https://footinsights.com/data/predictions.csv"
