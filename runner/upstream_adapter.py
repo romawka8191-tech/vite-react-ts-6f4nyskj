@@ -320,7 +320,7 @@ def run_quantbet_neural(train_rows, test_rows):
         def team_key(value):
             value = unicodedata.normalize("NFKD", str(value or "").lower())
             value = "".join(ch for ch in value if not unicodedata.combining(ch))
-            value = re.sub(r"\\b(fc|afc|cf|sc|club|football club)\\b", " ", value)
+            value = re.sub(r"\b(fc|afc|cf|sc|club|football club)\b", " ", value)
             return " ".join(re.sub(r"[^a-z0-9]+", " ", value).split())
         lookup = {}
         ambiguous = set()
