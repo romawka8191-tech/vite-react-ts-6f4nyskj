@@ -363,6 +363,15 @@ def main():
     except Exception as exc:
         report["data"]={"status":"unavailable","error":str(exc)[:500]}
         report["warnings"].append("External dataset fetch or schema validation failed; no backtest metrics are claimed.")
+    # Separate multi-sport market calibration dataset. This is deliberately not
+    # counted as one of the eight upstream engines and cannot unlock Shield.
+    try:
+        from multisport_benchmark import run as run_multisport_benchmark
+        report["multiSportMarketCalibration"]=run_multisport_benchmark()
+    except Exception as exc:
+        report["multiSportMarketCalibration"]={"status":"unavailable","error":str(exc)[:600],
+            "executionEnabled":False,"realMoneyExecution":False}
+        report["warnings"].append("Live2Sport multi-sport research dataset unavailable; no multi-sport calibration metrics are claimed.")
     OUT.parent.mkdir(parents=True,exist_ok=True)
     OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
     print(json.dumps({"output":str(OUT),"data":report["data"],"sourceStatuses":[{"id":x["id"],"status":x["status"],"commit":x["commit"]} for x in report["sources"]],"strategies":report["strategies"]},ensure_ascii=False))
