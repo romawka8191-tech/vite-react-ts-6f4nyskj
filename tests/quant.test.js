@@ -61,7 +61,7 @@ test("football model returns normalized non-negative probabilities on valid leag
 test("football model excludes matches on or after fixture kickoff",()=>{
   const base=Array.from({length:60},(_,i)=>({home:i%2?"A":"B",away:i%2?"B":"A",homeGoals:1,awayGoals:0,commenceTime:new Date(Date.UTC(2025,0,1+i)).toISOString(),league:"soccer_test"}));
   const later={home:"A",away:"B",homeGoals:9,awayGoals:0,commenceTime:"2026-01-01T00:00:00Z",league:"soccer_test"};
-  const m=fitFootballModel([...base,later],{home:"A",away:"B",league:"soccer_test",commenceTime:"2025-03-15T00:00:00Z"});
+  const m=fitFootballModel([...base,later],{home:"A",away:"B",league:"soccer_test",commenceTime:"2025-02-01T00:00:00Z"});
   assert.equal(m.status,"insufficient_history");
-  assert.equal(m.matches,60);
+  assert.equal(m.matches,31);
 });
