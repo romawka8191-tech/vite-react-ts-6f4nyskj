@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: qba-python-runner
+  group: qba-python-runner-v2
   cancel-in-progress: false
 jobs:
   run-engines:
