@@ -106,8 +106,40 @@ def run_betting_backtester(part, name):
     m["costsApplied"]="50 bps haircut in odds snapshot; 2% commission per market"
     return m
 
+def run_oddsquant(part, name):
+    from app.quant.odds import expected_value, probability_edge
+    from app.signals.policy import MINIMUM_VALUE_EXPECTED_VALUE, MINIMUM_VALUE_EDGE
+    ledger=[]
+    for r in part:
+        eligible=[]
+        for outcome in ("home","draw","away"):
+            adjusted_odds=float(r["odds"][outcome])*(1-.005)
+            if adjusted_odds<=1.0:continue
+            ev=expected_value(float(r["p"][outcome]),adjusted_odds)
+            edge=probability_edge(float(r["p"][outcome]),float(r["market_p"][outcome]))
+            if ev>=MINIMUM_VALUE_EXPECTED_VALUE and edge>=MINIMUM_VALUE_EDGE:
+                eligible.append((ev,outcome,adjusted_odds))
+        if not eligible:continue
+        _,chosen,odds=max(eligible,key=lambda x:x[0])
+        if chosen==r["actual"]:
+            gross=odds-1.0
+            pnl=gross-gross*.02
+            won=True
+        else:
+            pnl=-1.0
+            won=False
+        ledger.append({"stake":1.0,"profit":pnl,"won":won})
+    m=metrics_from_ledger(ledger)
+    from importlib.metadata import version
+    m["library"]="OddsQuant"
+    m["libraryVersion"]=version("oddsquant")
+    m["costsApplied"]="50 bps odds haircut; 2% commission on positive winnings; one selection per event"
+    m["sourcePolicyThresholds"]={"minimumExpectedValue":MINIMUM_VALUE_EXPECTED_VALUE,"minimumProbabilityEdge":MINIMUM_VALUE_EDGE}
+    m["policyLimitations"]="Core EV/edge thresholds only. Full signal classifier not used because per-team sample, model calibration, and live freshness inputs are not present in the joined historical CSV."
+    return m
+
 def main():
-    runner=run_backtestbuddy if engine=="backtestbuddy" else run_betting_backtester
+    runner={"backtestbuddy":run_backtestbuddy,"betting_backtester":run_betting_backtester,"smart_odds":run_oddsquant}[engine]
     result={"engine":engine,"status":"executed","train":runner(train,"train"),"test":runner(test,"test"),
             "sourceDataset":"FootInsights pre-kickoff 1X2 probabilities joined to TipsAudit best-soft prices/results",
             "selection":"One bet per match maximum; train/test chronologically separated; paper only"}
