@@ -1,0 +1,64 @@
+name: QBA Live2Sport Multi-Sport Import
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "runner/multisport_benchmark.py"
+      - "runner/tests/test_multisport_benchmark.py"
+      - ".github/workflows/multisport-data.yml"
+permissions:
+  contents: write
+concurrency:
+  group: qba-live2sport-import
+  cancel-in-progress: false
+jobs:
+  import-and-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout QBA
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test import and validation logic
+        run: python -m unittest runner.tests.test_multisport_benchmark -v
+      - name: Download, checksum, validate and benchmark Live2Sport
+        run: python runner/multisport_benchmark.py > /tmp/live2sport-report.json
+      - name: Enforce source and safety contract
+        run: |
+          python - <<'PY'
+          import json
+          p=json.load(open("/tmp/live2sport-report.json", encoding="utf-8"))
+          assert p.get("status") == "evaluated", p
+          assert p.get("sourceChecksumVerified") is True, p
+          assert p.get("executionEnabled") is False
+          assert p.get("realMoneyExecution") is False
+          assert p.get("publisherDeclaredMatches") == 331831
+          assert p.get("publisherDeclaredSports") == 26
+          assert p.get("publisherDeclaredCompetitions") == 2559
+          assert p.get("audit", {}).get("sourceRows") == 331831, p.get("audit")
+          assert p.get("audit", {}).get("sports") == 26, p.get("audit")
+          assert p.get("audit", {}).get("competitions") == 2559, p.get("audit")
+          print("Live2Sport rows, coverage, checksum and safety contract verified.")
+          PY
+      - name: Upload immutable dataset audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: qba-live2sport-multisport-report
+          path: /tmp/live2sport-report.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish report to isolated branch
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan multisport-results
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/live2sport-report.json multisport.json
+          git add multisport.json
+          git commit -m "Publish verified Live2Sport multi-sport benchmark"
+          git push origin HEAD:multisport-results --force
