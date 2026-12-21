@@ -80,7 +80,7 @@ export function buildHistoricalSample(csvText){
     const checkedAt=stamps.length?new Date(median(stamps)).toISOString():null;
     if(!Number.isFinite(start)||!checkedAt)continue;
     const selections=[meta.home,"Draw",meta.away],keys=["home","draw","away"];
-    const consensus=keys.map((_,i)=>median(books.map(b=>b.probabilities[i])));
+    const medianProbabilities=keys.map((_,i)=>median(books.map(b=>b.probabilities[i]))),probabilitySum=medianProbabilities.reduce((a,b)=>a+b,0);\n    const consensus=probabilitySum>0?medianProbabilities.map(p=>p/probabilitySum):medianProbabilities;
     const best=keys.map(k=>books.reduce((acc,b)=>b.odds[k]>acc.odds?{odds:b.odds[k],bookmaker:b.bookmaker}:acc,{odds:0,bookmaker:null}));
     const event=eventId.replace(/_/g," ");
     for(let i=0;i<3;i++){
