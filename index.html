@@ -21,7 +21,7 @@
 <div class="section card"><div class="row"><h2>Кандидаты на экспресс</h2><b id="pickCount">0 / 6</b></div><p class="note">Выбери ровно один исход в каждом из шести разных событий. Цены и букмекеры фиксируются при регистрации. Никаких ставок без шести событий.</p><div id="selected"></div><div class="row"><span id="candidateSummary" class="note">Не зарегистрирован</span><button class="primary" id="register" disabled>Зарегистрировать виртуальный экспресс</button></div></div>
 </section>
 <section id="journal" class="hidden"><div class="row"><h2>Единый журнал</h2><div class="controls"><button id="checkResults">Проверить расчёты</button><button id="export">Экспорт JSON</button><button id="importBtn">Импорт JSON</button><input id="importFile" type="file" accept="application/json" class="hidden"></div></div><p class="note">Существующие прогнозы и коэффициенты после регистрации не изменяются. Исторические пробелы не заполняются догадками.</p><div id="history"></div><div class="card section"><h2>Отвергнутые кандидаты</h2><div id="rejected" class="note">Пока нет записей.</div></div><div class="card section"><h2>Журнал источников и времени проверки</h2><div id="sourceLog" class="note">Источники появятся после обновления линии.</div></div></section>
-<section id="agents" class="hidden"><h2>Пять рабочих инструкций</h2><p class="note">Каждый модуль выполняет одну роль. Встроенная система сейчас использует правила и источники данных; подключённого платного AI API нет.</p><div id="agentDetails"></div></section>
+<section id="agents" class="hidden"><h2>Пять рабочих агентов</h2><p class="note">Сейчас это автономные программные агенты с проверяемыми правилами, а не LLM-агенты. Внешний AI API не подключён. Реальные ставки отключены.</p><div class="card section"><div class="row"><div><h2>Координатор — цикл агентов</h2><div class="note">Автоматический запуск каждые 15 минут; ручной запуск доступен здесь.</div></div><button class="primary" id="runAgents">Запустить команду</button></div><div id="agentStatus" class="agentprompt">Загружаю состояние агентов…</div></div><div id="agentDetails"></div></section>
 <section id="settings" class="hidden"><div class="card"><h2>Настройки журнала</h2><div class="grid"><div><small class="muted">Начальный банк (€)</small><input id="cfgBank" type="number" value="100" disabled></div><div><small class="muted">Ставка (€)</small><input id="cfgStake" type="number" value="1" disabled></div><div><small class="muted">Событий в экспрессе</small><input type="number" value="6" disabled></div><div><small class="muted">Часовой пояс</small><input value="Europe/Moscow" disabled></div></div><p class="note">Стиль: aggressive. Только виртуальные записи. Нельзя размещать реальные ставки. Исходные данные купона после фиксации неизменяемы.</p></div><div class="card section"><h2>Резервная копия</h2><p class="note">Журнал синхронизируется с закрытым Vercel Blob и дополнительно хранится в этом браузере. Экспорт JSON оставлен как независимая резервная копия.</p><button id="export2">Скачать резервную копию</button></div><div class="card section"><h2>Поставщики данных</h2><p class="note">The Odds API — активные виды спорта, прематчевые коэффициенты и доступные результаты. Бесплатная квота и региональная доступность зависят от ключа. ESPN/прочие источники не считаются автоматически подключёнными, пока их endpoint не проверен.</p><p><a href="https://the-odds-api.com/" target="_blank" rel="noreferrer">The Odds API</a> · <a href="https://www.thesportsdb.com/" target="_blank" rel="noreferrer">TheSportsDB (расписание/справочник)</a></p></div></section>
 <div class="foot">Quantum Betting Analytics · Только симуляция · Никаких реальных ставок · Источники и время проверки сохраняются в журнале.</div>
 </main>
@@ -56,7 +56,7 @@ function render(){
  let peak=100,maxdd=0,bal=100;closed.sort((a,b)=>a.id-b.id).forEach(x=>{bal+=(x.payout||0)-x.stake;peak=Math.max(peak,bal);maxdd=Math.max(maxdd,(peak-bal)/100*100)});
  document.getElementById("bank").textContent=fmt(bank);document.getElementById("free").textContent=fmt(free);document.getElementById("roi").textContent=roi.toFixed(1).replace(".",",")+"%";document.getElementById("roi").className=roi<0?"bad":"good";document.getElementById("dd").textContent=maxdd.toFixed(2).replace(".",",")+"%";document.getElementById("closed").textContent=closed.length;document.getElementById("pass").textContent=(decided?wins/decided*100:0).toFixed(1).replace(".",",")+"%";document.getElementById("pending").textContent=pending.length;document.getElementById("progress").textContent=db.history.length+" / 100";
  const agentNames=["Scout","Analyst","Lab","Shield","Journal"],desc=["Каталог всех доступных видов спорта и котировки выбранного рынка.","Сопоставление коэффициента, implied probability и доступных фактов.","Проверка результатов и статистики; нет доказанной доходности до выборки.","Контроль банка, ровно 6 событий, запрет реальных ставок.","Неизменяемые купоны, расчёты и список пропусков."];
- document.getElementById("agentMini").innerHTML=agentNames.map((n,i)=>'<div class="agent"><span class="state">● МОДУЛЬ ГОТОВ</span><b>'+n+'</b><small>'+desc[i]+'</small></div>').join("");
+ document.getElementById("agentMini").innerHTML=agentNames.map((n,i)=>'<div class="agent"><span class="state">● ПРОГРАММНЫЙ МОДУЛЬ</span><b>'+n+'</b><small>'+desc[i]+'</small></div>').join("");
  document.getElementById("recent").innerHTML=db.history.slice().sort((a,b)=>b.id-a.id).slice(0,4).map(x=>'<div class="history"><b>#'+String(x.id).padStart(3,"0")+'</b> · '+(x.status==="lost"?"Проигрыш":x.status==="won"?"Выигрыш":"Ожидает проверки/расчёта")+' · '+x.legs.length+'/6 · кф '+x.totalOdds+'</div>').join("");
  document.getElementById("history").innerHTML=db.history.slice().sort((a,b)=>a.id-b.id).map(x=>'<div class="history"><div class="row"><b>#'+String(x.id).padStart(3,"0")+'</b><b class="'+(x.status==="lost"?"bad":x.status==="won"?"good":"warn")+'">'+(x.status==="lost"?"ПРОИГРАН":x.status==="won"?"ВЫИГРАЛ":x.status==="void"?"ВОЗВРАТ":"ОЖИДАЕТ РАСЧЁТА")+'</b></div><div class="meta">Регистрация: '+msk(x.registeredAt)+' МСК · '+x.source+' · коэффициент '+x.totalOdds+'</div><div class="tablewrap"><table><tr><th>Событие</th><th>Прогноз</th><th>Коэфф.</th><th>Букмекер</th><th>Исход</th><th>Время фиксации</th></tr>'+x.legs.map(l=>'<tr><td>'+l.event+'</td><td>'+l.pick+'</td><td>'+l.odds+'</td><td>'+(l.book||"—")+'</td><td>'+({win:"Выигрыш",loss:"Проигрыш",void:"Возврат",pending:"Ожидает"}[l.result]||"Ожидает")+'</td></tr>').join("")+'</table></div><div class="meta">'+(x.note||"")+' · Ставка '+x.stake+' € · Выплата '+(x.payout===null?"ожидается":fmt(x.payout))+'</div></div>').join("")+'<div class="history"><b>Исторические пробелы:</b> '+db.gaps.map(n=>"#"+String(n).padStart(3,"0")).join(", ")+' — не восстановлены, первичные купоны не найдены.</div>';
  document.getElementById("rejected").innerHTML=db.rejected.length?db.rejected.slice(-100).reverse().map(x=>`<div class="meta">${x.event} · ${x.reason} · ${msk(x.checkedAt)} МСК</div>`).join(""):"Пока нет записей.";document.getElementById("sourceLog").innerHTML=db.sources.length?db.sources.slice(0,20).map(x=>`<div class="meta">${x.source} · <a href="${x.url}" target="_blank" rel="noreferrer">источник</a> · ${msk(x.checkedAt)} МСК · остаток API: ${x.remaining??"не указан"}</div>`).join(""):"Источники появятся после обновления линии."
@@ -86,5 +86,30 @@ const prompts=[
 ];
 document.getElementById("agentDetails").innerHTML=prompts.map((p,i)=>'<div class="card section"><div class="row"><h2>'+(i+1)+'. '+p[0]+'</h2><button data-copy="'+i+'">Копировать инструкцию</button></div><div class="agentprompt">'+p[1]+'</div></div>').join("");
 document.getElementById("agentDetails").onclick=e=>{const b=e.target.closest("[data-copy]");if(b)navigator.clipboard.writeText(prompts[Number(b.dataset.copy)][1]).then(()=>b.textContent="Скопировано")};
+
+async function refreshAgentStatus(){
+ const box=document.getElementById("agentStatus");if(!box)return;
+ try{const r=await fetch("/api/agents?status=1",{cache:"no-store"});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||"Status API error");
+ const s=j.state||{},run=s.lastRun||{};
+ const lines=[
+ "Последнее обновление: "+(s.updatedAt?msk(s.updatedAt)+" МСК":"ещё не запускались"),
+ "Сканирований API сегодня (UTC): "+(s.daily?.calls??0)+" / 12",
+ "Активных рынков в каталоге: "+(s.catalogCount??0),
+ "Кандидатов сохранено: "+(s.totalCandidates??0)+" · отклонено: "+(s.totalRejected??0),
+ "Последний цикл: "+(run.status||"нет")+" · "+(run.scannedSport?.title||run.scannedSport?.key||"рынок не выбран"),
+ "Событий: "+(run.eventCount??0)+" · кандидатов: "+(run.candidateCount??0)+" · допущено: "+(run.approvedCount??0),
+ "Ошибки: "+(s.lastError?.message||"нет")
+ ];
+ if(run.agents)for(const [name,a] of Object.entries(run.agents))lines.push(name+": "+a.status+(a.note?" — "+a.note:""));
+ box.textContent=lines.join("\n");
+ }catch(e){box.textContent="Не удалось прочитать состояние: "+e.message}
+}
+document.getElementById("runAgents").onclick=async()=>{
+ const b=document.getElementById("runAgents"),box=document.getElementById("agentStatus");b.disabled=true;b.textContent="Команда работает…";
+ try{const r=await fetch("/api/agents",{method:"POST",headers:{"Content-Type":"application/json"}});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.run?.error||j.error||"Agent run failed");await refreshAgentStatus();box.textContent="Цикл завершён.\\n"+box.textContent}
+ catch(e){box.textContent="Цикл не завершён: "+e.message+"\\nПроверьте ODDS_API_KEY и квоту поставщика."}
+ finally{b.disabled=false;b.textContent="Запустить команду"}
+};
+refreshAgentStatus();
 render();loadCloud();
 </script></body></html>
