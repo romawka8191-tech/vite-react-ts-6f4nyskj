@@ -344,6 +344,31 @@ function renderFootInsights(root,x,importError){
  root.append(card);
 }
 
+function renderPythonRunner(root,runner){
+ const card=document.createElement("div");card.className="history";
+ const title=document.createElement("b");title.textContent="Python Runner · восемь upstream-проектов";card.append(title);
+ const p=document.createElement("p");p.className="note";
+ if(!runner?.available){p.textContent="Runner ещё не опубликовал первый отчёт: "+(runner?.status||"ожидание")+" "+(runner?.error||"");card.append(p);root.append(card);return;}
+ p.textContent="Последний цикл: "+new Date(runner.runAt).toLocaleString("ru-RU")+" · Python "+runner.pythonVersion+" · режим "+runner.mode+" · денежное исполнение отключено.";
+ card.append(p);
+ const d=runner.data||{};const data=document.createElement("p");data.className="note";
+ data.textContent="Данные: "+(d.status||"—")+" · FootInsights 1X2 до kickoff "+(d.footInsightsEligiblePreKickoff1x2??"—")+" · TipsAudit с котировками "+(d.tipsAuditEventsWithOddsAndProbabilities??"—")+" · точные общие матчи "+(d.matchedSameFixtures??"—")+" · train/test "+(d.train??"—")+"/"+(d.test??"—")+".";
+ card.append(data);
+ const fmt=(v,n=2)=>v==null?"—":(Number(v)*100).toFixed(n)+"%";
+ const tableWrap=document.createElement("div");tableWrap.className="tablewrap";const table=document.createElement("table");
+ const h=document.createElement("tr");["Проект","Статус проверки","Python-файлы","Compile","Commit"].forEach(v=>{const th=document.createElement("th");th.textContent=v;h.append(th)});table.append(h);
+ (runner.sources||[]).forEach(v=>{const tr=document.createElement("tr");const vals=[v.name,v.status,v.pythonFiles??"—",v.compileOk===true?"OK":v.compileOk===false?"Ошибка":"—",v.commit?v.commit.slice(0,8):"—"];vals.forEach(a=>{const td=document.createElement("td");td.textContent=String(a);tr.append(td)});table.append(tr)});tableWrap.append(table);card.append(tableWrap);
+ const strategies=runner.strategies||{};const keys=Object.keys(strategies);
+ if(keys.length){
+  const st=document.createElement("p");st.className="note";st.textContent="Бумажный replay на совпавших футбольных матчах · фиксированная ставка 1 unit · комиссия 2% · проскальзывание 50 bps:";card.append(st);
+  const tw=document.createElement("div");tw.className="tablewrap";const t=document.createElement("table");const th=document.createElement("tr");["Стратегия","Test ставок","Hit","ROI","Прибыль","Max DD","Bootstrap 95%"].forEach(v=>{const x=document.createElement("th");x.textContent=v;th.append(x)});t.append(th);
+  keys.forEach(k=>{const v=strategies[k],m=v.test||{},ci=v.testBootstrap95;const tr=document.createElement("tr");const vals=[k,m.bets??0,fmt(m.hit_rate),fmt(m.roi),m.profit_units??"—",m.max_drawdown_units??"—",ci?fmt(ci.low)+" … "+fmt(ci.high):"—"];vals.forEach(a=>{const td=document.createElement("td");td.textContent=String(a);tr.append(td)});t.append(tr)});tw.append(t);card.append(tw);
+ }
+ (runner.warnings||[]).forEach(v=>{const n=document.createElement("p");n.className="meta";n.textContent="• "+v;card.append(n)});
+ const caveat=document.createElement("p");caveat.className="note";caveat.textContent="Важно: исходники репозиториев скачаны и проверены на синтаксическую компиляцию. Это ещё не означает, что все восемь upstream-движков подключены к QBA и исполняют собственные стратегии. В таблице отдельно показан статус проверки исходников; результаты replay — наши адаптерные стратегии, не результаты чужих библиотек.";card.append(caveat);
+ root.append(card);
+}
+
 async function runStrategyLabUI(){
  const button=document.getElementById("runStrategyLab"),status=document.getElementById("strategyStatus"),root=document.getElementById("strategyResults"),summary=document.getElementById("strategySummary");
  button.disabled=true;button.textContent="Тестирую…";status.textContent="Получаю подтверждённые исторические данные…";root.replaceChildren();summary.replaceChildren();
@@ -372,7 +397,7 @@ async function runStrategyLabUI(){
    adapterMeta.textContent="Снимок данных: "+(ds.snapshotId||"—")+" · событий: "+(ds.eventCount??0)+" · исходов: "+(ds.selectionCount??0)+" · завершённых событий: "+(ds.settledEventCount??0)+".";
    adapterCard.append(adapterMeta);
    const runner=document.createElement("p");runner.className="note";
-   runner.textContent="Python Runner: "+(adapter.runnerConfigured?"переменные подключения заданы, но запуск ещё не проверен":"не подключён")+" · внешние движки: "+(adapter.engines||[]).length+" · исполнение: "+(adapter.executionEnabled?"разрешено":"отключено")+".";
+   runner.textContent="Python Runner: "+(adapter.runnerConfigured?"отчёт получен от изолированного Python Runner":"ожидается первый отчёт")+" · внешние движки: "+(adapter.engines||[]).length+" · реальные ордера: отключены.";
    adapterCard.append(runner);
    const hash=document.createElement("p");hash.className="meta";hash.textContent="SHA-256 снимка фиксирует идентичный набор входных данных для будущего сравнения движков. Реальные ставки отключены.";
    adapterCard.append(hash);
@@ -496,6 +521,7 @@ async function runStrategyLabUI(){
   const blockers=document.createElement("div");blockers.className="history";const h=document.createElement("b");h.textContent="Ограничения и запреты";blockers.append(h);report.blockers.forEach(x=>{const p=document.createElement("p");p.className="note";p.textContent="• "+x;blockers.append(p)});root.append(blockers);
   renderOlympusJournal(root,report.olympusJournal);
   renderFootInsights(root,report.footInsights,report.footInsightsImportError);
+  renderPythonRunner(root,report.pythonRunner);
   status.textContent="Тест завершён · QBA: "+(hist.events?.length||0)+" архивных матчей · внешний benchmark: "+(ext?.eligibleRows||0)+" рассчитанных ставок · Shield не менялся.";
  }catch(e){status.textContent="Ошибка тестера: "+e.message}
  finally{button.disabled=false;button.textContent="Запустить математический тест"}
