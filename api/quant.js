@@ -1,4 +1,4 @@
-// QBA quantitative utilities. Market-derived probabilities are never labelled independent model forecasts.
+// QBA quantitative utilities. Market-derived probabilities are never labelled independent model forecasts.\nimport { calibrationSummary, sequentialRiskMetrics, oddsStressTest, closingValueSummary } from "./research-toolkit.js";
 export function median(values){
   const a=(values||[]).filter(Number.isFinite).sort((x,y)=>x-y);
   if(!a.length)return null;
@@ -152,7 +152,10 @@ function strategyMetrics(rows,{stake=1,commissionPct=2,slippageBps=50,startingBa
     ev+=p*(effectiveOdds-1)*(1-commission)-(1-p);
   }
   const n=rows.length,ci=bootstrapMeanCI(returns,2000);
-  return {n,wins,losses:n-wins,hitRate:n?wins/n:null,profitUnits:profit,roi:totalStake?profit/totalStake:null,yield:totalStake?profit/totalStake:null,averageOdds:n?odds.reduce((a,b)=>a+b,0)/n:null,averageExpectedValue:n?ev/n:null,brier:n?brier/n:null,logLoss:n?logLoss/n:null,maxDrawdownUnits:maxDD,maxDrawdownPct:startingBank?maxDD/startingBank:null,endingBank:bank,meanReturnCI:ci,commissionPct,slippageBps};
+  const calibration=calibrationSummary(rows),risk=sequentialRiskMetrics(rows,{stake,commissionPct,slippageBps,startingBank,maxStakePct:1,maxDailyLossPct:5});
+  const stress=oddsStressTest(rows,{stake,commissionPct,slippageBps});
+  const closingValue=closingValueSummary(rows);
+  return {n,wins,losses:n-wins,hitRate:n?wins/n:null,profitUnits:profit,roi:totalStake?profit/totalStake:null,yield:totalStake?profit/totalStake:null,averageOdds:n?odds.reduce((a,b)=>a+b,0)/n:null,averageExpectedValue:n?ev/n:null,brier:n?brier/n:null,logLoss:n?logLoss/n:null,maxDrawdownUnits:maxDD,maxDrawdownPct:startingBank?maxDD/startingBank:null,endingBank:bank,meanReturnCI:ci,commissionPct,slippageBps,calibration:{ece:calibration.ece,mce:calibration.mce,n:calibration.n},risk:{maxLosingStreak:risk.maxLosingStreak,sharpeLike:risk.sharpeLike,sortinoLike:risk.sortinoLike,skippedByRiskControls:risk.skippedByRiskControls},stressTest:stress,clv:closingValue};
 }
 export function runStrategyLab(candidates,results,options={}){
   const opts={stake:1,commissionPct:2,slippageBps:50,startingBank:100,...options};
