@@ -56,7 +56,7 @@ function report(s){
     oldestSnapshot:validTimes.length?validTimes.sort()[0]:null,
     chronologicalEvaluation:{trainEvents:split.train.length,testEvents:split.test.length,cutoff:split.cutoff,leakageSafe:split.leakageSafe},
     clvFunctionAvailable:true,fixtureResolverAvailable:true,
-    modelResearch:{footballModel:"experimental Poisson + approximate Dixon-Coles low-score correction; requires 30 prior verified matches",fixturesChecked:modelCoverage.length,readyFixtures:modelCoverage.filter(x=>x.modelStatus==="experimental").length,coverage:modelCoverage},
+    modelResearch:{footballModel:"experimental regularized Poisson + fixed-parameter Dixon-Coles-style low-score correction; requires 30 prior verified matches",fixturesChecked:modelCoverage.length,readyFixtures:modelCoverage.filter(x=>x.modelStatus==="experimental").length,coverage:modelCoverage},
     strategyBacktests,clv:{verifiedNearKickoffSnapshots:priceMovement.length,meanCloseLineValue:priceMovement.length?priceMovement.reduce((n,x)=>n+x.closeLineValue,0)/priceMovement.length:null,observedPriceMovements:rows.length,warning:"CLV counted only where a final snapshot was captured within 30 minutes before kickoff; this is a strict proxy, not a fully sourced bookmaker closing line."},
     couponRisk:{sixLegRule:true,gate:couponGate,dependencyModel:"not_available",realExecution:false},
     backtestStatus:strategyBacktests.some(x=>x.n>=100&&x.walkForward.test>=30)?"exploratory_only":"insufficient_sample",
