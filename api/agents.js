@@ -112,9 +112,9 @@ async function execute(trigger){
     const existing=(s.candidates||[]).find(x=>(x.candidateKey||[x.eventId,x.market,x.selection].join("|"))===key);
     if(existing){
       existing.lastOdds=item.bestOdds;existing.lastBookmaker=item.bookmaker;existing.lastQuoteUpdatedAt=item.quoteUpdatedAt;existing.lastCheckedAt=at;
-      existing.quoteHistory=[...(existing.quoteHistory||[{odds:existing.bestOdds,bookmaker:existing.bookmaker,checkedAt:existing.checkedAt,quoteUpdatedAt:existing.quoteUpdatedAt}]),{odds:item.bestOdds,bookmaker:item.bookmaker,checkedAt:at,quoteUpdatedAt:item.quoteUpdatedAt}].slice(-30);
+      existing.quoteHistory=[...(existing.quoteHistory||[{odds:existing.bestOdds,bookmaker:existing.bookmaker,checkedAt:existing.checkedAt,quoteUpdatedAt:existing.quoteUpdatedAt,consensusProbability:existing.consensusProbability,powerConsensusProbability:existing.powerConsensusProbability,edgeVsConsensus:existing.edgeVsConsensus,completeMarket:existing.completeMarket,quoteSet:existing.quoteSet}]),{odds:item.bestOdds,bookmaker:item.bookmaker,checkedAt:at,quoteUpdatedAt:item.quoteUpdatedAt,consensusProbability:item.consensusProbability,powerConsensusProbability:item.powerConsensusProbability,edgeVsConsensus:item.edgeVsConsensus,completeMarket:item.completeMarket,quoteSet:item.quoteSet}].slice(-30);
     }else{
-      const freshCandidate={...item,candidateKey:key,firstOdds:item.bestOdds,firstBookmaker:item.bookmaker,firstCheckedAt:at,lastOdds:item.bestOdds,lastBookmaker:item.bookmaker,lastCheckedAt:at,quoteHistory:[{odds:item.bestOdds,bookmaker:item.bookmaker,checkedAt:at,quoteUpdatedAt:item.quoteUpdatedAt}]};
+      const freshCandidate={...item,candidateKey:key,firstOdds:item.bestOdds,firstBookmaker:item.bookmaker,firstCheckedAt:at,lastOdds:item.bestOdds,lastBookmaker:item.bookmaker,lastCheckedAt:at,quoteHistory:[{odds:item.bestOdds,bookmaker:item.bookmaker,checkedAt:at,quoteUpdatedAt:item.quoteUpdatedAt,consensusProbability:item.consensusProbability,powerConsensusProbability:item.powerConsensusProbability,edgeVsConsensus:item.edgeVsConsensus,completeMarket:item.completeMarket,quoteSet:item.quoteSet}]};
       candidates.push(freshCandidate);
     }
   }
