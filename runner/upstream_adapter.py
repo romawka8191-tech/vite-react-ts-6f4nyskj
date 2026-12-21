@@ -291,13 +291,6 @@ def run_quantbet_neural(train_rows, test_rows):
     source_df = pd.read_csv(TRAINING_CSV)
     source_df["date"] = pd.to_datetime(source_df["date"], utc=True)
     training_end = source_df["date"].max().to_pydatetime()
-    history_by_league = {}
-    for league_id, group in source_df.sort_values("date").groupby("league_id"):
-        history_by_league[int(league_id)] = [
-            (row.date.to_pydatetime(), canon(row.home_team), canon(row.away_team),
-             int(row.home_goals), int(row.away_goals))
-            for row in group.itertuples()
-        ]
 
     def map_league(value):
         s = str(value or "").lower()
@@ -321,6 +314,42 @@ def run_quantbet_neural(train_rows, test_rows):
         mappings = Mappings.load(mappings_path)
         net = load_model(weights, mappings)
 
+        # Resolve external fixture team labels against the model's exact vocabulary.
+        # Ambiguous normalized labels are deliberately rejected rather than guessed.
+        import re, unicodedata
+        def team_key(value):
+            value = unicodedata.normalize("NFKD", str(value or "").lower())
+            value = "".join(ch for ch in value if not unicodedata.combining(ch))
+            value = re.sub(r"\\b(fc|afc|cf|sc|club|football club)\\b", " ", value)
+            return " ".join(re.sub(r"[^a-z0-9]+", " ", value).split())
+        lookup = {}
+        ambiguous = set()
+        for name in mappings.teams:
+            if name == "<UNK>":
+                continue
+            key = team_key(name)
+            if key in lookup and lookup[key] != name:
+                ambiguous.add(key)
+            else:
+                lookup[key] = name
+        for key in ambiguous:
+            lookup.pop(key, None)
+        def resolve_team(value):
+            key = team_key(canon(str(value or "")))
+            return lookup.get(key)
+
+        history_by_league = {}
+        for league_id, group in source_df.sort_values("date").groupby("league_id"):
+            history = []
+            for row in group.itertuples():
+                home_name = resolve_team(row.home_team)
+                away_name = resolve_team(row.away_team)
+                if not home_name or not away_name:
+                    continue
+                history.append((row.date.to_pydatetime(), home_name, away_name,
+                                int(row.home_goals), int(row.away_goals)))
+            history_by_league[int(league_id)] = history
+
         def score_rows(rows):
             scored, rejected = [], {}
             for row in rows:
@@ -334,7 +363,7 @@ def run_quantbet_neural(train_rows, test_rows):
                 if league_id is None or league_id not in mappings.leagues:
                     rejected["unsupported_competition"] = rejected.get("unsupported_competition", 0) + 1
                     continue
-                home, away = canon(row.get("home_raw", "")), canon(row.get("away_raw", ""))
+                home, away = resolve_team(row.get("home_raw", "")), resolve_team(row.get("away_raw", ""))
                 if not mappings.supported(home) or not mappings.supported(away):
                     rejected["unsupported_team"] = rejected.get("unsupported_team", 0) + 1
                     continue
