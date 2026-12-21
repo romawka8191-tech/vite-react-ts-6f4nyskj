@@ -95,9 +95,18 @@ def audit_rows(rows):
     rejected = Counter()
     by_sport = defaultdict(list)
     league_counts = Counter()
+    source_sport_counts = Counter()
+    source_competitions = set()
     accepted = 0
 
     for row in rows:
+        raw_sport = str(row.get("sport", "")).strip().lower()
+        raw_league = str(row.get("league", "")).strip()
+        if raw_sport:
+            source_sport_counts[raw_sport] += 1
+        if raw_sport and raw_league:
+            source_competitions.add((raw_sport, raw_league))
+
         match_id = str(row.get("match_id", "")).strip()
         if not match_id:
             rejected["missing_match_id"] += 1
@@ -163,9 +172,15 @@ def audit_rows(rows):
         "eligibleRows": accepted,
         "uniqueMatchIds": len(seen),
         "rejectedRows": dict(sorted(rejected.items())),
-        "sports": len(by_sport),
-        "competitions": len(league_counts),
-        "sportCounts": {key: len(value) for key, value in sorted(by_sport.items())},
+        "sports": len(source_sport_counts),
+        "competitions": len(source_competitions),
+        "sourceSports": len(source_sport_counts),
+        "sourceCompetitions": len(source_competitions),
+        "eligibleSports": len(by_sport),
+        "eligibleCompetitions": len(league_counts),
+        "sportCounts": dict(sorted(source_sport_counts.items())),
+        "eligibleSportCounts": {key: len(value) for key, value in sorted(by_sport.items())},
+        "sportsWithoutEligibleMarkets": sorted(set(source_sport_counts) - set(by_sport)),
     }
 
 
