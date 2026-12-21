@@ -4,8 +4,8 @@ import { runFootInsightsJournal } from "../lib/footinsights-journal.js";
 
 test("scores 1X2 probability triples and compares exact fixtures with TipsAudit",()=>{
  const rows=[
-  {market:"1x2",kickoff_utc:"2026-09-01T18:00:00Z",league:"Premier League",home_team:"Arsenal FC",away_team:"Chelsea FC",predicted:"home",actual:"home",p_home:"0.6",p_draw:"0.2",p_away:"0.2",confidence:"0.6",model_version:"v3.1"},
-  {market:"1x2",kickoff_utc:"2026-09-02T18:00:00Z",league:"Premier League",home_team:"Liverpool FC",away_team:"Everton FC",predicted:"draw",actual:"away",p_home:"0.3",p_draw:"0.4",p_away:"0.3",confidence:"0.4",model_version:"v3.1"},
+  {market:"1x2",kickoff_utc:"2026-09-01T18:00:00Z",league:"Premier League",home_team:"Arsenal FC",away_team:"Chelsea FC",predicted:"home",actual:"home",p_home:"0.6",p_draw:"0.2",p_away:"0.2",confidence:"0.6",model_version:"v3.1",published_at:"2026-08-31T12:00:00Z",correct:"true"},
+  {market:"1x2",kickoff_utc:"2026-09-02T18:00:00Z",league:"Premier League",home_team:"Liverpool FC",away_team:"Everton FC",predicted:"draw",actual:"away",p_home:"0.3",p_draw:"0.4",p_away:"0.3",confidence:"0.4",model_version:"v3.1",published_at:"2026-09-01T12:00:00Z",correct:"false"},
   {market:"btts",kickoff_utc:"2026-09-02T18:00:00Z",league:"Premier League",home_team:"Liverpool FC",away_team:"Everton FC",predicted:"yes",actual:"no"}
  ];
  const tips=[
