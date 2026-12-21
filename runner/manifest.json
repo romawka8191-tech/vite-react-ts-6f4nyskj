@@ -77,7 +77,8 @@
       "license": "MIT documentation/examples only",
       "role": "historical odds data reference",
       "probe": "docs_only",
-      "restriction": "Apify Actor and underlying data are not licensed by this repository license; no actor code is copied or executed."
+      "restriction": "Apify Actor and underlying data are not licensed by this repository license; no actor code is copied or executed.",
+      "commit": "132f17224995b5f3b468199d8a804e88495fd197"
     },
     {
       "id": "quantbet",
