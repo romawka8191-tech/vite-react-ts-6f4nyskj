@@ -1,0 +1,53 @@
+name: QBA Live2Sport Model Training
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "runner/multisport_model.py"
+      - "runner/multisport_benchmark.py"
+      - "runner/tests/test_multisport_model.py"
+      - ".github/workflows/multisport-model-training.yml"
+permissions:
+  contents: write
+concurrency:
+  group: qba-live2sport-model-training
+  cancel-in-progress: false
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test trainer
+        run: |
+          python -m unittest runner.tests.test_multisport_benchmark runner.tests.test_multisport_model -v
+      - name: Download and verify pinned archive
+        run: QBA_MULTISPORT_CACHE=/tmp/live2sport.csv.gz python runner/multisport_benchmark.py > /tmp/benchmark.json
+      - name: Fit per-sport calibration on chronological training partitions
+        run: QBA_MULTISPORT_CACHE=/tmp/live2sport.csv.gz python runner/multisport_model.py > /tmp/model.json
+      - name: Enforce model safety and provenance
+        run: |
+          python - <<'PY'
+          import json
+          p=json.load(open('/tmp/model.json'))
+          assert p['status']=='trained' and p['checksumVerified'] is True
+          assert p['executionEnabled'] is False and p['realMoneyExecution'] is False
+          assert p['trainMatches']>0 and p['testMatches']>0
+          assert p['fileSha256']==json.load(open('/tmp/benchmark.json'))['fileSha256']
+          print('Model provenance, holdout and paper-only contract verified.')
+          PY
+      - name: Publish trained model report
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan multisport-model-results
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/model.json multisport-model.json
+          git add multisport-model.json
+          git commit -m "Publish leakage-safe Live2Sport calibration model report"
+          git push origin HEAD:multisport-model-results --force
