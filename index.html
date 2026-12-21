@@ -98,7 +98,10 @@ async function refreshAgentStatus(){
  "Кандидатов сохранено: "+(s.totalCandidates??0)+" · отклонено: "+(s.totalRejected??0),
  "Последний цикл: "+(run.status||"нет")+" · "+(run.scannedSport?.title||run.scannedSport?.key||"рынок не выбран"),
  "Событий: "+(run.eventCount??0)+" · кандидатов: "+(run.candidateCount??0)+" · допущено: "+(run.approvedCount??0),
- "Ошибки: "+(s.lastError?.message||"нет")
+ "Ошибки: "+(s.lastError?.message||"нет"),
+ "Lab: "+(s.lab?.status||"нет данных")+" · подтверждённых выборов: "+(s.lab?.settledSelections??0)+" · уникальных матчей: "+(s.lab?.uniqueSettledEvents??0),
+ "Результаты: "+(s.resultEvents??0)+" матчей сохранено · победы: "+(s.lab?.wins??0)+" · поражения: "+(s.lab?.losses??0)+" · ничьи: "+(s.lab?.draws??0),
+ "Незавершённых наблюдений: "+(s.lab?.unsettled??0)+" · частота исходов: "+(s.lab?.hitRate==null?"пока не рассчитана":(s.lab.hitRate*100).toFixed(1)+"%")
  ];
  if(run.agents)for(const [name,a] of Object.entries(run.agents))lines.push(name+": "+a.status+(a.note?" — "+a.note:""));
  (s.recentRejected||[]).slice(0,5).forEach(x=>lines.push("Отклонено: "+x.event+" / "+x.selection+" — "+x.reason));
