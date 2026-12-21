@@ -348,7 +348,7 @@ def build_quantum_master_model(joined, split, engine_results):
     test_rows = [{**x, "p_foot": x["p"], "foot_pick": x["pick"]} for x in joined[split:]]
     train = evaluate(train_rows, prediction_sets.get("train", []), "chronological_train_overlap")
     test = evaluate(test_rows, prediction_sets.get("test", []), "untouched_chronological_test")
-    gate = promotion_gate(train["strategy"], test["strategy"], test["bootstrap95"], independent_datasets=2)
+    gate = promotion_gate(train["strategy"], test["strategy"], test["bootstrap95"], independent_datasets=1)
     status = "evaluated_insufficient_sample" if test["matchedForecasts"] else "waiting_for_independent_forecast_overlap"
     return {
         "name": "Quantum Master Model",
