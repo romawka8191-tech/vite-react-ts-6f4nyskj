@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""Paper-only QBA Python Runner. No order placement or live execution."""
+from __future__ import annotations
+import csv, datetime as dt, json, math, os, platform, random, re, subprocess, sys, time
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parent
+MANIFEST = json.loads((ROOT / "manifest.json").read_text())
+TIPS_URL = "https://raw.githubusercontent.com/tipsaudit/track-record-public/main/datasets/tipsaudit-predictions-all.csv"
+FOOT_URL = "https://footinsights.com/data/predictions.csv"
+UA = "Quantum-Betting-Analytics-Python-Runner/0.1.0"
+COSTS = {"stake": 1.0, "commission_pct": 2.0, "slippage_bps": 50}
+OUT = Path(os.environ.get("QBA_RUNNER_OUTPUT", ROOT / "latest.json"))
+
+def fetch_csv(url: str) -> tuple[list[dict], str]:
+    req = Request(url, headers={"User-Agent": UA})
+    with urlopen(req, timeout=40) as response:
+        raw = response.read().decode("utf-8-sig")
+    rows = list(csv.DictReader(raw.splitlines()))
+    return rows, raw
+
+def parse_time(value: str):
+    try:
+        v = value.strip().replace("Z", "+00:00")
+        x = dt.datetime.fromisoformat(v)
+        if x.tzinfo is None:
+            x = x.replace(tzinfo=dt.timezone.utc)
+        return x.astimezone(dt.timezone.utc)
+    except Exception:
+        return None
+
+def number(value):
+    try:
+        x = float(str(value).strip())
+        return x if math.isfinite(x) else None
+    except Exception:
+        return None
+
+def norm_team(value):
+    value = str(value or "").lower()
+    value = re.sub(r"\b(fc|afc|cf|sc|club|football club)\b", " ", value)
+    value = re.sub(r"[^a-z0-9]+", " ", value)
+    return " ".join(value.split())
+
+def pick(value):
+    value = str(value or "").strip().lower()
+    return {"1":"home","home":"home","x":"draw","draw":"draw","2":"away","away":"away"}.get(value)
+
+def valid_foot(rows):
+    out, audit = [], {"rows":len(rows),"not_1x2":0,"missing_or_invalid":0,"published_not_before_kickoff":0,"correct_flag_mismatch":0}
+    for r in rows:
+        if str(r.get("market","")).lower() != "1x2":
+            audit["not_1x2"] += 1
+            continue
+        ko, pub = parse_time(r.get("kickoff_utc","")), parse_time(r.get("published_at",""))
+        probs = [number(r.get(k)) for k in ("p_home","p_draw","p_away")]
+        predicted, actual = pick(r.get("predicted")), pick(r.get("actual"))
+        correct = str(r.get("correct","")).strip().lower()
+        if not ko or not pub or not r.get("home_team") or not r.get("away_team") or not predicted or not actual or any(p is None or p < 0 or p > 1 for p in probs) or abs(sum(probs)-1) > .02:
+            audit["missing_or_invalid"] += 1
+            continue
+        if pub >= ko:
+            audit["published_not_before_kickoff"] += 1
+            continue
+        if correct in ("true","1","yes") and predicted != actual or correct in ("false","0","no") and predicted == actual:
+            audit["correct_flag_mismatch"] += 1
+            continue
+        out.append({"kickoff":ko,"home":norm_team(r["home_team"]),"away":norm_team(r["away_team"]),
+                    "home_raw":r["home_team"],"away_raw":r["away_team"],"league":r.get("league",""),
+                    "pick":predicted,"actual":actual,"p":dict(zip(("home","draw","away"),probs)),
+                    "published_at":pub.isoformat(),"version":r.get("model_version","")})
+    return out, audit
+
+def valid_tips(rows):
+    grouped = {}
+    for r in rows:
+        ko = parse_time(r.get("kickoff_utc",""))
+        if not ko or pick(r.get("result")) is None:
+            continue
+        if str(r.get("teams_reversed_after_logging","")).strip().lower() in ("1","true","yes"):
+            continue
+        home, away = norm_team(r.get("home")), norm_team(r.get("away"))
+        if not home or not away:
+            continue
+        probs = [number(r.get(k)) for k in ("fair_prob_home","fair_prob_draw","fair_prob_away")]
+        odds = [number(r.get(k)) for k in ("best_soft_home","best_soft_draw","best_soft_away")]
+        if any(x is None or x <= 0 for x in probs) or any(x is None or x <= 1 for x in odds):
+            continue
+        total = sum(probs)
+        if total <= 0:
+            continue
+        key = (home,away)
+        grouped.setdefault(key,[]).append({"kickoff":ko,"actual":pick(r.get("result")),
+            "p":dict(zip(("home","draw","away"),[x/total for x in probs])),
+            "odds":dict(zip(("home","draw","away"),odds))})
+    return grouped
+
+def join_same_fixtures(foot, tips):
+    joined=[]
+    for f in foot:
+        candidates=tips.get((f["home"],f["away"]),[])
+        matches=[t for t in candidates if abs((t["kickoff"]-f["kickoff"]).total_seconds())<=6*3600]
+        if not matches:
+            continue
+        t=min(matches,key=lambda x:abs((x["kickoff"]-f["kickoff"]).total_seconds()))
+        if f["actual"] != t["actual"]:
+            continue
+        joined.append({**f,"market_p":t["p"],"odds":t["odds"],"tips_kickoff":t["kickoff"].isoformat()})
+    return sorted(joined,key=lambda x:x["kickoff"])
+
+def brier(rows, field):
+    if not rows:return None
+    total=0
+    for r in rows:
+        p=r[field]
+        total += sum((p[k]-(1.0 if k==r["actual"] else 0.0))**2 for k in ("home","draw","away"))
+    return total/len(rows)
+
+def logloss(rows, field):
+    if not rows:return None
+    return sum(-math.log(max(1e-12,min(1-1e-12,r[field][r["actual"]]))) for r in rows)/len(rows)
+
+def forecast_metrics(rows, field, pick_field):
+    if not rows:return {"n":0,"hit_rate":None,"brier":None,"log_loss":None}
+    return {"n":len(rows),"hit_rate":sum(r[pick_field]==r["actual"] for r in rows)/len(rows),
+            "brier":brier(rows,field),"log_loss":logloss(rows,field)}
+
+def strategy_pick(row, name, threshold=0.0):
+    outcomes=("home","draw","away")
+    if name=="market_favorite":
+        return max(outcomes,key=lambda k:row["market_p"][k])
+    if name=="footinsights_favorite":
+        return max(outcomes,key=lambda k:row["p"][k])
+    if name=="underdog_value":
+        eligible=[k for k in outcomes if row["p"][k] <= .35 and row["p"][k]*row["odds"][k]-1 >= .03]
+    else:
+        eligible=[k for k in outcomes if row["p"][k]*row["odds"][k]-1 >= threshold]
+    if name=="model_value" or name.startswith("value_edge") or name=="underdog_value":
+        return max(eligible,key=lambda k:row["p"][k]*row["odds"][k]-1) if eligible else None
+    return None
+
+def run_bets(rows, name, threshold=0.0):
+    bankroll=100.0; peak=bankroll; max_dd=0.0; profit=0.0; wins=0; losses=0; bets=0
+    commission=COSTS["commission_pct"]/100
+    slippage=COSTS["slippage_bps"]/10000
+    for row in rows:
+        chosen=strategy_pick(row,name,threshold)
+        if not chosen:continue
+        bets+=1
+        odds=row["odds"][chosen]*(1-slippage)
+        if chosen==row["actual"]:
+            wins+=1
+            delta=COSTS["stake"]*(odds-1)*(1-commission)
+        else:
+            losses+=1
+            delta=-COSTS["stake"]
+        profit+=delta; bankroll+=delta; peak=max(peak,bankroll)
+        max_dd=max(max_dd,peak-bankroll)
+    return {"bets":bets,"wins":wins,"losses":losses,"hit_rate":wins/bets if bets else None,
+            "profit_units":round(profit,6),"roi":profit/(bets*COSTS["stake"]) if bets else None,
+            "max_drawdown_units":round(max_dd,6),"ending_bankroll":round(bankroll,6)}
+
+def bootstrap_ci(rows, name, threshold=0.0, samples=1000):
+    if len(rows)<2:return None
+    rng=random.Random(7319); vals=[]
+    for _ in range(samples):
+        sample=[rows[rng.randrange(len(rows))] for _ in rows]
+        m=run_bets(sample,name,threshold)
+        if m["roi"] is not None:vals.append(m["roi"])
+    vals.sort()
+    return {"low":vals[int(.025*(len(vals)-1))],"high":vals[int(.975*(len(vals)-1))]} if vals else None
+
+def source_checkout_probe():
+    sources=[]
+    base=Path(os.environ.get("QBA_UPSTREAM_DIR","/tmp/qba-upstreams"))
+    base.mkdir(parents=True,exist_ok=True)
+    for spec in MANIFEST["sources"]:
+        item={"id":spec["id"],"name":spec["name"],"repository":spec["repo"],"licenseDeclared":spec["license"],"role":spec["role"],"probe":spec["probe"],"status":"not_started","commit":None,"pythonFiles":0,"licenseFile":False,"compileOk":None,"testStatus":"not_run","notes":[]}
+        if spec["probe"]=="docs_only":
+            item["status"]="docs_only_not_executable"
+            item["notes"].append(spec.get("restriction",""))
+            sources.append(item); continue
+        target=base/spec["id"]
+        try:
+            if not target.exists():
+                subprocess.run(["git","clone","--depth","1",f"https://github.com/{spec['repo']}.git",str(target)],check=True,timeout=180,capture_output=True,text=True)
+            commit=subprocess.check_output(["git","-C",str(target),"rev-parse","HEAD"],text=True).strip()
+            item["commit"]=commit
+            license_paths=[target/x for x in ("LICENSE","LICENSE.md","LICENSE.txt","COPYING")]
+            item["licenseFile"]=any(p.exists() for p in license_paths)
+            pyfiles=[p for p in target.rglob("*.py") if ".git" not in p.parts and ".venv" not in p.parts and "venv" not in p.parts]
+            item["pythonFiles"]=len(pyfiles)
+            if pyfiles:
+                import compileall
+                item["compileOk"]=compileall.compile_dir(str(target),quiet=2,rx=r"/(\.git|\.venv|venv)/")
+            else:
+                item["compileOk"]=True
+            item["status"]="source_checkout_compiled" if item["compileOk"] else "source_compile_failed"
+            if spec.get("restriction"):item["notes"].append(spec["restriction"])
+            if not item["licenseFile"]:item["notes"].append("LICENSE file not found at repository root; manual license review required.")
+            if spec["probe"]=="install_test":
+                item["testStatus"]="source_compiled_tests_not_yet_adapted"
+                item["notes"].append("Upstream tests are not treated as QBA backtests; a pinned adapter and fixture mapping are required before execution.")
+        except Exception as exc:
+            item["status"]="source_checkout_or_compile_failed"
+            item["notes"].append(str(exc)[:400])
+        sources.append(item)
+    return sources
+
+def main():
+    report={"schemaVersion":"1.0","runnerVersion":MANIFEST["runnerVersion"],"runAt":dt.datetime.now(dt.timezone.utc).isoformat(),
+            "pythonVersion":platform.python_version(),"mode":"paper_research_only","executionEnabled":False,"realMoneyExecution":False,
+            "costs":COSTS,"sources":[],"data":{"status":"not_loaded"},"forecastComparison":{},"strategies":{},
+            "warnings":["These are open-source research projects, not eight proven profitable systems.",
+                        "Source compilation is not the same as a successful QBA integration or a profitable backtest.",
+                        "No live orders, real-money execution, or automatic approval are enabled."]}
+    report["sources"]=source_checkout_probe()
+    try:
+        foot_raw,foot_csv=fetch_csv(FOOT_URL)
+        tips_raw,tips_csv=fetch_csv(TIPS_URL)
+        foot,foot_audit=valid_foot(foot_raw)
+        tips=valid_tips(tips_raw)
+        joined=join_same_fixtures(foot,tips)
+        cut=int(len(joined)*.7); train,test=joined[:cut],joined[cut:]
+        report["data"]={"status":"loaded","footInsightsRows":len(foot_raw),"tipsAuditRows":len(tips_raw),
+            "footInsightsEligiblePreKickoff1x2":len(foot),"tipsAuditEventsWithOddsAndProbabilities":sum(len(v) for v in tips.values()),
+            "matchedSameFixtures":len(joined),"train":len(train),"test":len(test),
+            "testCutoff":test[0]["kickoff"].isoformat() if test else None,"footInsightsAudit":foot_audit,
+            "joinRule":"normalized home/away names, same orientation, kickoff within six hours; settled outcomes must agree",
+            "sourceUrls":{"footInsights":FOOT_URL,"tipsAudit":TIPS_URL}}
+        report["forecastComparison"]={"train":{"footInsights":forecast_metrics(train,"p","pick"),"market":forecast_metrics(train,"market_p","market_pick") if False else None},
+            "test":{"footInsights":forecast_metrics(test,"p","pick"),"market":forecast_metrics(test,"market_p","market_pick") if False else None}}
+        # Market forecast pick is derived from the same fair-probability snapshot.
+        for r in joined:r["market_pick"]=max(("home","draw","away"),key=lambda k:r["market_p"][k])
+        report["forecastComparison"]={"train":{"footInsights":forecast_metrics(train,"p","pick"),"market":forecast_metrics(train,"market_p","market_pick")},
+            "test":{"footInsights":forecast_metrics(test,"p","pick"),"market":forecast_metrics(test,"market_p","market_pick")}}
+        specs=[("market_favorite",0),("footinsights_favorite",0),("value_edge_2pct",.02),("value_edge_5pct",.05),("value_edge_10pct",.10),("underdog_value",0)]
+        for name,threshold in specs:
+            report["strategies"][name]={"train":run_bets(train,name,threshold),"test":run_bets(test,name,threshold),
+                "testBootstrap95":bootstrap_ci(test,name,threshold),"threshold":threshold,
+                "method":"one fixed 1-unit selection per event at most; best-soft price reduced by 50 bps; 2% commission on net winnings"}
+        if not joined:report["data"]["status"]="no_exact_overlap"
+    except Exception as exc:
+        report["data"]={"status":"unavailable","error":str(exc)[:500]}
+        report["warnings"].append("External dataset fetch or schema validation failed; no backtest metrics are claimed.")
+    OUT.parent.mkdir(parents=True,exist_ok=True)
+    OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
+    print(json.dumps({"output":str(OUT),"data":report["data"],"sourceStatuses":[{"id":x["id"],"status":x["status"],"commit":x["commit"]} for x in report["sources"]],"strategies":report["strategies"]},ensure_ascii=False))
+if __name__=="__main__":
+    main()
