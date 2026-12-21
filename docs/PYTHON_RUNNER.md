@@ -15,33 +15,37 @@ Inputs:
 - Train/test is chronological 70/30; the test set is never used to choose the edge threshold.
 
 Cost model for the QBA replay:
-- Fixed stake: 1 unit.
-- Commission: 2% of positive net winnings.
+- Fixed stake: 1 unit, except QuantBet profiles which use their native fractional-Kelly sizing and hard caps.
+- Commission: 2% of positive net winnings / per-market commission as applied by each adapter.
 - Slippage: 50 bps against the quoted price.
 - At most one selection per event.
 - No parlay correlation assumptions.
 - No order placement.
 
-## Upstream repositories
+## Eight pinned upstream sources
 
-The source manifest pins exact commits. The runner clones sources in an isolated CI workspace; it does not silently copy unlicensed source into the QBA application.
+The source manifest pins exact commits. The runner clones sources in an isolated CI workspace. Seven repositories have a full MIT source license and are packaged as full source snapshots with their license files. The multi-sport odds repository is limited to licensed documentation/examples because its actor and underlying data have separate terms. Two unlicensed candidate repositories remain excluded.
 
-- smart-odds: market normalization/value research.
-- sportsdata-agents: agent and provider orchestration; provider/model credentials are not supplied.
-- OddsHarvester: ingestion only; restricted scraping targets remain disabled.
-- BacktestBuddy: native Python package; adapter uses a fixed-stake probability pick and applies QBA costs.
-- betting-backtester: native event-driven 1X2 backtester; adapter applies a 50 bps haircut and 2% market commission.
-- sports-forecasting-platform: forecasting/calibration source; full ML dependency stack and data seeding are not installed in the first runner pass.
-- nba-nfl-mlb-nhl-odds-api: documentation/examples only; Apify Actor and underlying data are separately licensed.
-- QuantBet: source probe only in the first runner pass; preserve its documented negative paper result.
+- smart-odds / OddsQuant: native EV and probability-edge functions plus source policy thresholds are executed. The full signal classifier is not used because the joined fixture data lacks its per-team sample, calibration and live freshness inputs.
+- sportsdata-agents: agent/provider orchestration, not a standalone betting strategy. Source compile and offline unit/contract tests only; no provider credentials or LLM key.
+- OddsHarvester: odds ingestion, not a standalone betting strategy. Source compile only in the current runner profile; no unauthorized website scraping.
+- BacktestBuddy: native Python backtest API and fixed-stake replay adapter; upstream tests are run.
+- betting-backtester: native event-driven 1X2 backtester with a QBA adapter strategy; upstream tests are run. Minimal synthetic score tuples encode only verified 1X2 outcomes and are not real match scores.
+- sports-forecasting-platform: source compile only. Full ML dependencies, model data and native forecast pipeline are not yet provisioned.
+- nba-nfl-mlb-nhl-odds-api: licensed documentation/examples only; actor code and underlying data are not copied or executed.
+- QuantBet: native SAFE/VALUE selection and fractional-Kelly functions are replayed. Its neural model and feature pipeline are not run because the matched data lacks the required team/player feature matrix. Its published negative paper-trading finding remains visible.
 
-The runner does not claim that syntax compilation means a strategy is profitable or that a repository is fully integrated. A source may be source_checkout_compiled, upstream_tests_passed, or native_library_executed_on_qba_fixtures; these are distinct states.
+These are eight upstream projects, not eight proven profitable strategies. Backtest libraries receive QBA's external pre-kickoff probabilities as input; they do not thereby become independent forecasting models. A source may be source_checkout_compiled, upstream_tests_passed, native_library_executed_on_qba_fixtures, source_only_no_dependencies, or docs_only_source_pinned; these are distinct states.
+
+## Source snapshots
+
+After a successful runner cycle, the workflow packages pinned source trees and publishes them on the separate Git branch upstream-sources under vendor/upstream/. The package excludes Git metadata, virtual environments, caches, third-party data files and model binaries. The multi-sport repository is copied only as documentation/examples. This branch is separate from main so the large source snapshots do not enter the Vercel production build.
 
 ## Output and UI
 
 The workflow writes one JSON report to the isolated runner-results branch. Vercel reads that report for the Strategy Lab dashboard. The report includes source commits, source probe results, same-fixture sample sizes, chronological metrics, costs, and confidence intervals.
 
-The branch is not used as a deployment source and does not trigger a production deployment.
+The runner-results and upstream-sources branches are not used as deployment sources and do not trigger a production deployment.
 
 ## Profitability promotion gate
 
@@ -53,7 +57,7 @@ The QBA internal research gate requires all of the following before an engine ca
 - At least two independent historical datasets must support the result.
 
 This is an internal QBA risk-control policy, not a rule from School Stavok. Passing it would still not automatically unlock Shield or permit real-money execution.
- 
+
 ## Safety gates
 
 - Paper/research mode only.
