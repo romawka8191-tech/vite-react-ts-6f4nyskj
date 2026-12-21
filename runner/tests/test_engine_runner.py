@@ -45,7 +45,7 @@ class RunnerTests(unittest.TestCase):
         package_source=packager.read_text(encoding="utf-8")
         compile(package_source,str(packager),"exec")
         self.assertIn("quantbet_neural",adapter.read_text(encoding="utf-8"))
-        self.assertNotIn('"".pth""',package_source)
+        self.assertNotIn('".pth"',package_source)
         self.assertIn("Keep every tracked source/data/model artifact",package_source)
 
 if __name__=="__main__":
