@@ -1,9 +1,13 @@
 import { get, put } from "@vercel/blob";
 import { runStrategyLab } from "./quant.js";
 import { buildHistoricalSample } from "./historical-sample.js";
+import { runTipsAuditBenchmark } from "./external-benchmark.js";
 const PATH="quantum-betting-analytics/agents-state.json";
 const HIST_PATH="quantum-betting-analytics/historical-sharpapi-2026-v2.json";
 const HIST_URL="https://raw.githubusercontent.com/Sharp-API/SharpAPI-Sample-Data/main/data/worldcup_2026_odds_snapshot.csv";
+const TIPS_CSV_PATH="quantum-betting-analytics/tipsaudit-predictions-all.csv";
+const TIPS_REPORT_PATH="quantum-betting-analytics/tipsaudit-benchmark-report.json";
+const TIPS_URL="https://raw.githubusercontent.com/tipsaudit/track-record-public/main/datasets/tipsaudit-predictions-all.csv";
 async function read(){
   const b=await get(PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});
   if(!b)return {candidates:[],results:{}};
@@ -23,12 +27,32 @@ async function loadHistorical(){
   await put(HIST_PATH,JSON.stringify(sample),{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN,addRandomSuffix:false,allowOverwrite:true,contentType:"application/json"});
   return sample;
 }
+async function loadTipsAudit(refresh=false){
+  if(!refresh){
+    const cached=await get(TIPS_REPORT_PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});
+    if(cached)return JSON.parse(await new Response(cached.stream).text());
+  }
+  let csv="";
+  if(!refresh){
+    const stored=await get(TIPS_CSV_PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});
+    if(stored)csv=await new Response(stored.stream).text();
+  }
+  if(!csv){
+    const response=await fetch(TIPS_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"}});
+    if(!response.ok)throw Error("Не удалось получить архив TipsAudit: HTTP "+response.status);
+    csv=await response.text();
+    await put(TIPS_CSV_PATH,csv,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN,addRandomSuffix:false,allowOverwrite:true,contentType:"text/csv"});
+  }
+  const report=runTipsAuditBenchmark(csv);
+  await put(TIPS_REPORT_PATH,JSON.stringify(report),{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN,addRandomSuffix:false,allowOverwrite:true,contentType:"application/json"});
+  return report;
+}
 const number=(v,d,min,max)=>{const n=Number(v);return Number.isFinite(n)?Math.max(min,Math.min(max,n)):d};
 export default async function handler(req,res){
   res.setHeader("Cache-Control","no-store");
   if(req.method!=="GET")return res.status(405).json({ok:false,error:"Method not allowed"});
   try{
-    const [s,historical]=await Promise.all([read(),loadHistorical()]);
+    const [s,historical,externalBenchmark]=await Promise.all([read(),loadHistorical(),loadTipsAudit(req.query?.refresh==="1")]);
     const options={
       stake:number(req.query?.stake,1,.01,1000),
       commissionPct:number(req.query?.commission,2,0,20),
@@ -38,6 +62,7 @@ export default async function handler(req,res){
     const candidates=[...(historical.candidates||[]),...(s.candidates||[])];
     const results={...(historical.results||{}),...(s.results||{})};
     const report=runStrategyLab(candidates,results,options);
+    report.externalBenchmark=externalBenchmark;
     report.dataSources={
       historical:{source:historical.source,sourceUrl:historical.sourceUrl,license:historical.license,attribution:historical.attribution,importedAt:historical.importedAt,sourceRows:historical.sourceRows,eligibleRows:historical.eligibleRows,events:historical.events,candidateRows:historical.candidates?.length||0},
       liveCollection:{observations:s.candidates?.length||0,uniqueEvents:new Set((s.candidates||[]).map(x=>x.eventId)).size,verifiedResults:Object.keys(s.results||{}).length}
@@ -47,7 +72,7 @@ export default async function handler(req,res){
       "Исторический файл — один предматчевый снимок котировок, а не временной ряд открытия/закрытия.",
       "В архивном пилоте тестируется только полный трёхисходный moneyline; прочие рынки не включены."
     ];
-    report.blockers.push("Для статистической оценки каждой стратегии требуется минимум 30 out-of-sample матчей; текущий лицензированный пилот существенно меньше.");
+    report.blockers.push("Для статистической оценки каждой стратегии QBA требуется минимум 30 out-of-sample матчей; текущий пилот QBA существенно меньше.");
     report.source="SharpAPI CC BY 4.0 World Cup sample + current QBA snapshots with verified settlements";
     return res.status(200).json({ok:true,report});
   }catch(e){return res.status(503).json({ok:false,error:String(e?.message||e)});}
