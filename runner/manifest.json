@@ -69,9 +69,14 @@
       "branch": "main",
       "license": "MIT",
       "role": "probabilistic forecasting and calibration",
-      "probe": "compile",
+      "probe": "install_test",
       "restriction": "Large ML dependencies and source data are not installed in the first runner pass.",
-      "commit": "2f1328b1f7a0927da66883a43cd4a9b07368a056"
+      "commit": "2f1328b1f7a0927da66883a43cd4a9b07368a056",
+      "installExtra": "dev",
+      "pytestArgs": [
+        "-m",
+        "not requires_data"
+      ]
     },
     {
       "id": "multi_sport_odds",
