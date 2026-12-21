@@ -20,7 +20,7 @@ AGENT_SPECS = [
      "Runs available native SAFE/VALUE/neural adapters; unavailable submodels remain explicit."),
 ]
 
-def build_agent_team(sources, engine_results, data_status):
+def build_agent_team(sources, engine_results, data_status, master_model=None):
     by_source = {x.get("id"): x for x in sources}
     agents = {}
     for source_id, name, task, result_key, limitation in AGENT_SPECS:
@@ -54,19 +54,16 @@ def build_agent_team(sources, engine_results, data_status):
     for agent in agents.values():
         counts[agent["status"]] = counts.get(agent["status"], 0) + 1
     executed = counts.get("executed", 0)
+    model_status = (master_model or {}).get("status", "not_started")
     coordinator = {
         "name": "Quantum Master Coordinator",
-        "status": "collecting_engine_outputs" if executed else "waiting_for_engine_outputs",
+        "status": "ensemble_evaluated" if model_status == "evaluated_insufficient_sample" else ("collecting_engine_outputs" if executed else "waiting_for_engine_outputs"),
         "agentsTotal": len(agents), "agentsExecuted": executed,
         "statusCounts": counts, "dataStatus": data_status,
-        "aggregationStatus": "not_started",
-        "reason": (
-            "Current adapters emit backtest/benchmark summaries, not a common per-event "
-            "probability vector. The predictive ensemble must abstain until forecast-capable "
-            "agents emit timestamped, fixture-keyed probabilities and the meta-model is "
-            "trained on time-ordered out-of-fold predictions."
-        ),
-        "nextGate": "common_prediction_contract_and_leakage_safe_out_of_fold_meta_training",
+        "aggregationStatus": model_status,
+        "model": "Quantum Master Model",
+        "reason": (master_model or {}).get("limitations", ["No validated ensemble output yet."])[0],
+        "nextGate": "expand_independent_forecast_overlap_and_pass_out_of_sample_promotion_gate",
         "executionEnabled": False, "realMoneyExecution": False,
     }
     return {"agents": agents, "coordinator": coordinator,
