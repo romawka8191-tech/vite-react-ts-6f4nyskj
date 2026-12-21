@@ -380,6 +380,7 @@ def run_quantbet_neural(train_rows, test_rows):
                                                feature["seq"], cont)
                 item = dict(row)
                 item["p"] = dict(zip(("home", "draw", "away"), [float(x) for x in probabilities]))
+                item["fixtureKey"] = row["home"] + "|" + row["away"] + "|" + kickoff.isoformat()
                 scored.append(item)
             return scored, rejected
 
@@ -407,6 +408,10 @@ def run_quantbet_neural(train_rows, test_rows):
             "qbaScoredFixtures": {"train": len(scored_train), "test": len(scored_test)},
             "rejectedFixtures": {"train": rejected_train, "test": rejected_test},
             "profiles": profiles,
+            "predictions": {
+                "train": [{"fixtureKey": r["fixtureKey"], "kickoff": r["kickoff"], "probabilities": r["p"]} for r in scored_train],
+                "test": [{"fixtureKey": r["fixtureKey"], "kickoff": r["kickoff"], "probabilities": r["p"]} for r in scored_test],
+            },
             "train": primary["train"],
             "test": primary["test"],
             "sourceDataset": "QuantBet's pinned historical match CSV for model training; QBA post-training fixtures for chronological paper evaluation",
