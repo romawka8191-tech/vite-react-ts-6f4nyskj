@@ -346,6 +346,15 @@ async function runStrategyLabUI(){
      }
     }
     h2hWrap.append(h2hTable);extCard.append(h2hWrap);
+    const agree=document.createElement("p");agree.className="note";agree.textContent="Структура выбора внешнего журнала: одиночных прогнозов "+h2h.pickAgreement.singlePickCount+", из них совпадают с фаворитом рынка "+h2h.pickAgreement.exactSinglePicks+" ("+(h2h.pickAgreement.singleExactFavoriteRate*100).toFixed(1)+"%); двойных шансов "+h2h.pickAgreement.doubleChanceCount+". Фаворит рынка включён в выбор во всех "+h2h.pickAgreement.externalPickIncludesFavorite+" записях.";extCard.append(agree);
+    const typeWrap=document.createElement("div");typeWrap.className="tablewrap";const typeTable=document.createElement("table");
+    const typeHead=document.createElement("tr");["Тип прогнозов · test 30%","Система","Ставок","Проходимость","ROI","Прибыль, ед."].forEach(x=>{const th=document.createElement("th");th.textContent=x;typeHead.append(th)});typeTable.append(typeHead);
+    for(const [type,label] of [["singles","Одиночные 1/X/2"],["doubleChance","Двойной шанс"]]){
+     for(const [name,obj] of [["TipsAudit",h2h.byPickType[type].externalJournal.test],["QBA Market Favorite",h2h.byPickType[type].qbaMarketFavorite.test]]){
+      const tr=document.createElement("tr");[label,name,obj.n,fmt(obj.hitRate),fmt(obj.roi),Number(obj.profitUnits||0).toFixed(2)].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td)});typeTable.append(tr);
+     }
+    }
+    typeWrap.append(typeTable);extCard.append(typeWrap);
     const warning=document.createElement("p");warning.className="note";warning.textContent="Важно: QBA Market Favorite — воспроизведённый рыночный baseline по максимальной вероятности Pinnacle из этого же внешнего набора, а не сохранённый прогноз нашего текущего агента. Он нужен для честного сравнения на одинаковых матчах.";extCard.append(warning);
    }
    const extTableWrap=document.createElement("div");extTableWrap.className="tablewrap";
