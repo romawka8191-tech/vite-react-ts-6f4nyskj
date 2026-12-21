@@ -177,7 +177,7 @@ def source_checkout_probe():
     base=Path(os.environ.get("QBA_UPSTREAM_DIR","/tmp/qba-upstreams"))
     base.mkdir(parents=True,exist_ok=True)
     for spec in MANIFEST["sources"]:
-        item={"id":spec["id"],"name":spec["name"],"repository":spec["repo"],"licenseDeclared":spec["license"],"role":spec["role"],"probe":spec["probe"],"status":"not_started","commit":None,"pythonFiles":0,"licenseFile":False,"compileOk":None,"testStatus":"not_run","notes":[]}
+        item={"id":spec["id"],"name":spec["name"],"repository":spec["repo"],"licenseDeclared":spec["license"],"role":spec["role"],"probe":spec["probe"],"pythonPath":spec.get("pythonPath",""),"status":"not_started","commit":None,"pythonFiles":0,"licenseFile":False,"compileOk":None,"testStatus":"not_run","notes":[]}
         docs_only=spec["probe"]=="docs_only"
         if docs_only:
             item["notes"].append(spec.get("restriction",""))
