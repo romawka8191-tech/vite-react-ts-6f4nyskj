@@ -138,7 +138,7 @@ def run_oddsquant(part, name):
     m["policyLimitations"]="Core EV/edge thresholds only. Full signal classifier not used because per-team sample, model calibration, and live freshness inputs are not present in the joined historical CSV."
     return m
 
-def run_quantbet(part, name, profile_name):
+def run_quantbet(part, name, profile_name, probability_source="FootInsights pre-kickoff probability vector"):
     from quantbet.strategy import SAFE, VALUE, expected_value, dedupe_by_match
     profile={"safe":SAFE,"value":VALUE}[profile_name]
     ledger=[]; bankroll=100.0
@@ -171,7 +171,8 @@ def run_quantbet(part, name, profile_name):
     m["profile"]=profile_name
     m["staking"]="Native fractional Kelly; profile hard cap applied to current bankroll"
     m["costsApplied"]="50 bps odds haircut; 2% commission on positive winnings"
-    m["modelInputLimitation"]="Uses FootInsights pre-kickoff probabilities as input; QuantBet's own trained neural model and feature pipeline are not run because the matched CSV does not contain its required team/player feature matrix."
+    m["probabilitySource"]=probability_source
+    m["modelInputLimitation"]=("Native QuantBet SuperSoccerNet probabilities trained on the repository's historical dataset." if probability_source=="QuantBet native SuperSoccerNet" else "Uses FootInsights pre-kickoff probabilities as input; this SAFE/VALUE replay does not run QuantBet's neural model.")
     m["sourceCaveat"]="QuantBet's published negative paper-trading result is preserved; this adapter is not a claim that the source model is profitable."
     return m
 
@@ -387,8 +388,8 @@ def run_quantbet_neural(train_rows, test_rows):
         profiles = {}
         for profile in ("safe", "value"):
             profiles[profile] = {
-                "train": run_quantbet(scored_train, "train", profile),
-                "test": run_quantbet(scored_test, "test", profile),
+                "train": run_quantbet(scored_train, "train", profile, probability_source="QuantBet native SuperSoccerNet"),
+                "test": run_quantbet(scored_test, "test", profile, probability_source="QuantBet native SuperSoccerNet"),
             }
         primary = profiles["safe"]
         return {
