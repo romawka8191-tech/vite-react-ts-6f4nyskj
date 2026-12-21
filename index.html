@@ -417,7 +417,7 @@ function renderPythonRunner(root,runner){
  }else if(runner.available){
   const mbox=document.createElement("div");mbox.className="history";
   const mh=document.createElement("b");mh.textContent="Мультиспорт · Live2Sport market calibration";mbox.append(mh);
-  const pending=document.createElement("p");pending.className="note";pending.textContent="Лицензированный источник зарегистрирован, модуль проверки и отдельный отчёт добавлены в Python Runner. Ожидается первый полный запуск; пока датасет не считается загруженным, проверенным или протестированным.";mbox.append(pending);
+  const pending=document.createElement("p");pending.className="note";pending.textContent="Live2Sport 2026 · заявлено издателем 331 831 завершённый матч · 26 видов спорта · 2 559 соревнований · лицензия CC BY 4.0. Файл закреплён по revision ee2dd5c и SHA-256. Модуль загрузки, проверки схемы, дедупликации и хронологического benchmark добавлен в Python Runner; ждём первый завершённый прогон. До публикации отчёта эти строки — паспорт источника, а не подтверждённое число импортированных QBA записей.";mbox.append(pending);
   const source=document.createElement("a");source.href="https://huggingface.co/datasets/live2sport/global_sports_matches_2026";source.target="_blank";source.rel="noopener noreferrer";source.textContent="Паспорт датасета и CC BY 4.0";mbox.append(source);
   card.append(mbox);
  }
