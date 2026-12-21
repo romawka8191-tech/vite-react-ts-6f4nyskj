@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: qba-python-runner-v3
+  group: qba-python-runner-v4
   cancel-in-progress: true
 jobs:
   run-engines:
@@ -54,6 +54,15 @@ jobs:
     steps:
       - name: Checkout QBA
         uses: actions/checkout@v4
+      - name: Skip stale runner publications
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          CURRENT_SHA="$(git rev-parse origin/main)"
+          if [ "$GITHUB_SHA" != "$CURRENT_SHA" ]; then
+            echo "Stale runner commit $GITHUB_SHA; current main is $CURRENT_SHA. Report will not overwrite newer results."
+            exit 0
+          fi
       - name: Download runner report
         uses: actions/download-artifact@v4
         with:
