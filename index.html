@@ -309,6 +309,21 @@ async function runStrategyLabUI(){
   const attribution=document.createElement("p");attribution.className="meta";attribution.textContent=hist.attribution||"";sourceCard.append(attribution);
   (report.sampleWarnings||[]).forEach(w=>{const p=document.createElement("p");p.className="note";p.textContent="• "+w;sourceCard.append(p)});
   summary.append(sourceCard);
+  const adapter=report.engineAdapter;
+  if(adapter){
+   const adapterCard=document.createElement("div");adapterCard.className="history";
+   const adapterTitle=document.createElement("b");adapterTitle.textContent="Единый адаптер движков · контракт "+adapter.contractVersion;adapterCard.append(adapterTitle);
+   const ds=adapter.dataset||{};
+   const adapterMeta=document.createElement("p");adapterMeta.className="note";
+   adapterMeta.textContent="Снимок данных: "+(ds.snapshotId||"—")+" · событий: "+(ds.eventCount??0)+" · исходов: "+(ds.selectionCount??0)+" · завершённых событий: "+(ds.settledEventCount??0)+".";
+   adapterCard.append(adapterMeta);
+   const runner=document.createElement("p");runner.className="note";
+   runner.textContent="Python Runner: "+(adapter.runnerConfigured?"переменные подключения заданы, но запуск ещё не проверен":"не подключён")+" · внешние движки: "+(adapter.engines||[]).length+" · исполнение: "+(adapter.executionEnabled?"разрешено":"отключено")+".";
+   adapterCard.append(runner);
+   const hash=document.createElement("p");hash.className="meta";hash.textContent="SHA-256 снимка фиксирует идентичный набор входных данных для будущего сравнения движков. Реальные ставки отключены.";
+   adapterCard.append(hash);
+   summary.append(adapterCard);
+  }
   const ext=report.externalBenchmark;
   if(ext){
    const extCard=document.createElement("div");extCard.className="history";
