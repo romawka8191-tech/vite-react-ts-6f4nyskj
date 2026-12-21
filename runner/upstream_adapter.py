@@ -175,6 +175,97 @@ def run_quantbet(part, name, profile_name):
     m["sourceCaveat"]="QuantBet's published negative paper-trading result is preserved; this adapter is not a claim that the source model is profitable."
     return m
 
+def run_forecasting_calibration(train_rows, test_rows):
+    import numpy as np
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import log_loss
+    from bip.train.calibration import calibrate, select_calibrator
+    from bip.train.walkforward import WalkForwardSplitter
+    from bip.train.backtest import simulate_pick, EDGE_THRESHOLD_PCT, SLIPPAGE_PCT
+
+    index={"home":0,"draw":1,"away":2}
+    keys=("home","draw","away")
+    def matrix(rows):
+        X=np.asarray([[float(r["p"][k]) for k in keys] for r in rows],dtype=float)
+        y=np.asarray([index[r["actual"]] for r in rows],dtype=int)
+        return X,y
+    def full_probabilities(model,X):
+        raw=model.predict_proba(X)
+        out=np.zeros((len(X),3),dtype=float)
+        for j,c in enumerate(model.classes_):
+            out[:,int(c)]=raw[:,j]
+        return out
+    def score(rows,probabilities,phase):
+        ledger=[]
+        for r,p in zip(rows,probabilities):
+            odds=np.asarray([float(r["odds"][k])*(1-.005) for k in keys],dtype=float)
+            chosen=simulate_pick(p,odds,threshold=EDGE_THRESHOLD_PCT)
+            if chosen is None:continue
+            won=chosen==index[r["actual"]]
+            gross=(odds[chosen]-1.0) if won else -1.0
+            pnl=gross-(max(0.0,gross)*.02)
+            ledger.append({"stake":1.0,"profit":pnl,"won":won})
+        m=metrics_from_ledger(ledger)
+        if rows:
+            labels=np.asarray([index[r["actual"]] for r in rows],dtype=int)
+            onehot=np.eye(3)[labels]
+            m["brierScore"]=float(np.mean(np.sum((probabilities-onehot)**2,axis=1)))
+            m["logLoss"]=float(log_loss(labels,probabilities,labels=[0,1,2]))
+        m["probabilityRows"]=len(rows)
+        m["phase"]=phase
+        return m
+
+    X_train,y_train=matrix(train_rows)
+    X_test,y_test=matrix(test_rows)
+    dates=np.asarray([__import__("datetime").datetime.fromisoformat(r["kickoff"].replace("Z","+00:00")) for r in train_rows],dtype=object)
+    splitter=WalkForwardSplitter(n_splits=5)
+    oof_rows=[];oof_probs=[];fold_count=0;fold_failures=[]
+    for fold,train_idx,valid_idx in splitter.split(X_train,dates):
+        fit_n=int(len(train_idx)*.7)
+        fit_idx=train_idx[:fit_n];cal_idx=train_idx[fit_n:]
+        if len(cal_idx)<25 or len(np.unique(y_train[fit_idx]))<3 or len(np.unique(y_train[cal_idx]))<3:
+            fold_failures.append({"fold":int(fold),"reason":"insufficient three-class coverage in fit/calibration window"})
+            continue
+        try:
+            base=LogisticRegression(max_iter=2000,random_state=42)
+            base.fit(X_train[fit_idx],y_train[fit_idx])
+            calibrated=calibrate(base,X_train[cal_idx],y_train[cal_idx])
+            probs=full_probabilities(calibrated,X_train[valid_idx])
+            oof_rows.extend([train_rows[int(i)] for i in valid_idx])
+            oof_probs.extend(probs.tolist())
+            fold_count+=1
+        except Exception as exc:
+            fold_failures.append({"fold":int(fold),"reason":str(exc)[:240]})
+    if not oof_rows:
+        raise RuntimeError("No valid leakage-safe walk-forward folds for the calibration adapter.")
+    train_metrics=score(oof_rows,np.asarray(oof_probs,dtype=float),"walk_forward_out_of_fold")
+    fit_n=int(len(train_rows)*.7)
+    X_fit,y_fit=X_train[:fit_n],y_train[:fit_n]
+    X_cal,y_cal=X_train[fit_n:],y_train[fit_n:]
+    if len(np.unique(y_fit))<3 or len(np.unique(y_cal))<3:
+        raise RuntimeError("Final fit/calibration window does not contain all three outcomes.")
+    final_base=LogisticRegression(max_iter=2000,random_state=42)
+    final_base.fit(X_fit,y_fit)
+    final_calibrated=calibrate(final_base,X_cal,y_cal)
+    test_probs=full_probabilities(final_calibrated,X_test)
+    test_metrics=score(test_rows,test_probs,"chronological_holdout")
+    return {
+        "library":"sports-forecasting-platform",
+        "libraryVersion":"pinned-source",
+        "nativeModules":["bip.train.calibration.calibrate","bip.train.walkforward.WalkForwardSplitter","bip.train.backtest.simulate_pick"],
+        "calibrationMethod":select_calibrator(len(y_cal)).value,
+        "calibrationSamples":int(len(y_cal)),
+        "walkForwardFoldsPassed":fold_count,
+        "walkForwardFoldFailures":fold_failures,
+        "baseModel":"CPU LogisticRegression meta-calibrator on three external pre-kickoff probability features",
+        "modelInputLimitation":"The platform's full XGBoost/CatBoost/LightGBM feature pipeline is not trained. This adapter calibrates FootInsights' existing 1X2 probability vector; it is not an independent forecast.",
+        "costsApplied":"QBA-normalized 50 bps odds haircut and 2% commission on positive winnings. The source's 1.5% SLIPPAGE_PCT default is reported but overridden for cross-engine comparability.",
+        "sourceDefaultSlippagePct":SLIPPAGE_PCT,
+        "selectionThreshold":EDGE_THRESHOLD_PCT,
+        "train":train_metrics,
+        "test":test_metrics
+    }
+
 def main():
     runner={"backtestbuddy":run_backtestbuddy,"betting_backtester":run_betting_backtester,"smart_odds":run_oddsquant,"quantbet_safe":lambda part,name:run_quantbet(part,name,"safe"),"quantbet_value":lambda part,name:run_quantbet(part,name,"value")}[engine]
     result={"engine":engine,"status":"executed","train":runner(train,"train"),"test":runner(test,"test"),
