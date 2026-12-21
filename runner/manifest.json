@@ -107,7 +107,7 @@
       "license": "MIT",
       "role": "market baseline, calibrated model and paper ledger",
       "probe": "install_test",
-      "restriction": "Install the full upstream package including its declared PyTorch, pandas, NumPy and model dependencies. Run its full test suite. Neural model training/inference still requires a valid feature matrix; do not substitute the external probability feed and call it QuantBet's own model.",
+      "restriction": "Full upstream PyTorch package, training CSV, pretrained checkpoint and mappings are retained. The native SuperSoccerNet is trained in an isolated CPU environment; out-of-time QBA scoring is restricted to post-training fixtures with supported team and competition histories. Unsupported fixtures abstain.",
       "commit": "a0c232493f9946d1795cca8af1bf8eff89180172",
       "testFiles": [],
       "installExtra": "dev"
