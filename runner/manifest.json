@@ -95,9 +95,15 @@
       "branch": "main",
       "license": "MIT",
       "role": "market baseline, calibrated model and paper ledger",
-      "probe": "compile",
+      "probe": "install_test",
       "restriction": "Preserve its documented negative paper-trading result; no profitability assumption.",
-      "commit": "a0c232493f9946d1795cca8af1bf8eff89180172"
+      "commit": "a0c232493f9946d1795cca8af1bf8eff89180172",
+      "installExtra": "dev",
+      "preInstall": [
+        "torch",
+        "--index-url",
+        "https://download.pytorch.org/whl/cpu"
+      ]
     }
   ],
   "excluded": [
