@@ -1,0 +1,76 @@
+name: QBA Python Runner
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "runner/**"
+      - ".github/workflows/python-runner.yml"
+permissions:
+  contents: read
+concurrency:
+  group: qba-python-runner
+  cancel-in-progress: false
+jobs:
+  run-engines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout QBA
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: false
+      - name: Install runner test dependencies
+        run: python -m pip install --upgrade pip
+      - name: Test the runner contract
+        run: python -m unittest discover -s runner/tests -v
+      - name: Clone and inspect the eight upstream sources; run paper replay
+        run: python runner/engine_runner.py
+      - name: Upload immutable runner report
+        uses: actions/upload-artifact@v4
+        with:
+          name: qba-python-runner-report
+          path: runner/latest.json
+          if-no-files-found: error
+          retention-days: 30
+  publish-report:
+    needs: run-engines
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout QBA
+        uses: actions/checkout@v4
+      - name: Download runner report
+        uses: actions/download-artifact@v4
+        with:
+          name: qba-python-runner-report
+          path: report
+      - name: Publish latest report to isolated branch
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          set -euo pipefail
+          test -s report/latest.json
+          python - <<'PY'
+          import json
+          p=json.load(open("report/latest.json",encoding="utf-8"))
+          assert p.get("schemaVersion") == "1.0"
+          assert p.get("mode") == "paper_research_only"
+          assert p.get("executionEnabled") is False
+          assert p.get("realMoneyExecution") is False
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan runner-results
+          git rm -rf . >/dev/null 2>&1 || true
+          mkdir -p .
+          cp report/latest.json latest.json
+          git add latest.json
+          git commit -m "Publish QBA Python Runner report"
+          git push origin HEAD:runner-results --force
