@@ -54,6 +54,7 @@ async function execute(trigger){
   s.candidates=[...candidates.map(c=>({...c,decision:"rejected",runId:run.id,rejectionReasons:rejected.find(x=>x.c===c)?.reasons||[]})),...(s.candidates||[])].slice(0,500);
   s.rejected=[...rejected.map(x=>({event:x.c.event,selection:x.c.selection,reason:x.reasons.join(" "),checkedAt:at,runId:run.id})),...(s.rejected||[])].slice(0,1000);
   run.agents.Journal={status:"completed",candidatesLogged:candidates.length,rejectedLogged:rejected.length};
+  run.agents.Coordinator={status:"completed",sequence:["Scout","Analyst","Lab","Shield","Journal"],note:"Все этапы цикла завершены; автодопуск купона закрыт до подтверждённого бэктеста."};
   run.status="completed";run.finishedAt=new Date().toISOString();s.lastRun=run;s.lastError=null;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)};
  }catch(e){run.status="error";run.error=String(e?.message||e);run.finishedAt=new Date().toISOString();run.agents.Coordinator={status:"error",note:"Остановлено безопасно; причина записана."};s.lastRun=run;s.lastError={message:run.error,at:run.finishedAt};s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:false,run,state:pub(s)}}
 }
