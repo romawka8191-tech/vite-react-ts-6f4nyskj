@@ -11,7 +11,10 @@ OUTPUT=Path(sys.argv[2] if len(sys.argv)>2 else "/tmp/qba-upstream-sources.zip")
 SKIP={".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
       ".venv", "venv", "node_modules", "dist", "build", ".tox", ".idea"}
 def ignore(directory, names):
-    return {n for n in names if n in SKIP or n.endswith((".pyc",".pyo",".csv",".parquet",".db",".sqlite",".zip",".pt",".pth",".onnx"))}
+    ignored={n for n in names if n in SKIP or n.endswith((".pyc",".pyo",".csv",".parquet",".db",".sqlite",".zip",".pt",".pth",".onnx"))}
+    if Path(directory).as_posix().endswith("src/sportsdata_agents/interfaces"):
+        ignored.add("racingboard")
+    return ignored
 
 with tempfile.TemporaryDirectory() as temp:
     staging=Path(temp)/"upstream"
@@ -39,7 +42,8 @@ with tempfile.TemporaryDirectory() as temp:
             shutil.copytree(src,dst,dirs_exist_ok=True,ignore=ignore)
             (dst/"QBA_SOURCE_NOTICE.txt").write_text(
                 f"Upstream: https://github.com/{spec['repo']}\\nPinned commit: {spec.get('commit','not recorded')}\\n"
-                f"Declared license: {spec['license']}\\nOriginal license file retained where present.\\n",encoding="utf-8")
+                f"Declared license: {spec['license']}\\nOriginal license file retained where present.\\n"
+                + ("The separately maintained RacingBoard sub-app is excluded from this snapshot.\\n" if spec["id"]=="sportsdata_agents" else ""),encoding="utf-8")
         included.append({"id":spec["id"],"repo":spec["repo"],"commit":spec.get("commit"),
                          "scope":"docs_examples_only" if spec["probe"]=="docs_only" else "full_source"})
     (staging/"SOURCES.json").write_text(json.dumps({"included":included,"missing":missing},indent=2)+"\\n",encoding="utf-8")
