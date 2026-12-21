@@ -78,17 +78,9 @@
       "license": "MIT",
       "role": "probabilistic forecasting and calibration",
       "probe": "source_test_only",
-      "restriction": "Native calibration and walk-forward modules are installed and replayed on the available pre-kickoff probability vectors. Full XGBoost/CatBoost/LightGBM team-feature model training remains a separate stage because this joined archive has no team/player feature matrix; do not label calibration as an independent forecast.",
+      "restriction": "Source checkout and compile only; full ML stack is not installed until its model data and CPU/RAM budget are provisioned.",
       "commit": "2f1328b1f7a0927da66883a43cd4a9b07368a056",
       "pythonPath": "src",
-      "extraPip": [
-        "numpy>=2.2,<3",
-        "scipy>=1.15,<2",
-        "scikit-learn==1.8.0",
-        "structlog==25.5.0",
-        "pydantic==2.13.3",
-        "joblib>=1.4.0"
-      ],
       "testFiles": [
         "tests/test_calibration.py",
         "tests/test_walkforward.py",
