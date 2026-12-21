@@ -6,7 +6,7 @@ const day=()=>new Date().toISOString().slice(0,10);
 const fresh=()=>({version:1,catalog:null,cursor:0,daily:{day:day(),calls:0},runs:[],candidates:[],rejected:[],lastRun:null,lastError:null});
 const token=()=>process.env.BLOB_READ_WRITE_TOKEN;
 async function read(){
-  try{const b=await get(PATH,{access:"private",token:token()});const x=JSON.parse(await new Response(b.stream).text());return {...fresh(),...x,daily:x.daily||{day:day(),calls:0}}}
+  try{const b=await get(PATH,{access:"private",token:token()});if(!b)return fresh();const x=JSON.parse(await new Response(b.stream).text());return {...fresh(),...x,daily:x.daily||{day:day(),calls:0}}}
   catch(e){if(/not found|does not exist|404/i.test(String(e?.message||e)))return fresh();throw e}
 }
 async function write(s){s.updatedAt=new Date().toISOString();await put(PATH,JSON.stringify(s),{access:"private",token:token(),addRandomSuffix:false,allowOverwrite:true,contentType:"application/json"})}
