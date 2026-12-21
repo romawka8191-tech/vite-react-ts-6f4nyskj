@@ -14,7 +14,7 @@ function reset(s){if(s.daily.day!==day()){s.daily={day:day(),calls:0};s.quotaSto
 async function api(s,url,kind="scout"){
   reset(s);
   if(s.daily.calls>=DAILY_CAP)throw Error("Защитный лимит The Odds API: 12 запросов за UTC-день.");
-  if(kind==="scout"&&s.daily.calls>=8)throw Error("Дневной резерв сохранён для получения результатов: новые сканы приостановлены после 8 запросов.");
+  if(kind==="scout"&&s.daily.calls>=5)throw Error("Дневной резерв сохранён для получения результатов: новые сканы приостановлены после 8 запросов.");
   const key=process.env.ODDS_API_KEY;if(!key)throw Error("ODDS_API_KEY не настроен.");
   const u=new URL(url);u.searchParams.set("apiKey",key);
   const r=await fetch(u);s.daily.calls++;
@@ -46,12 +46,39 @@ function attachOutcome(c,result){
   return {...c,resultStatus:"settled",selectionScore:own,opponentMaxScore:max,outcome:own>max?"win":"loss",resultSource:result.source,resultCheckedAt:result.checkedAt};
 }
 function labReport(s){
-  const rows=(s.candidates||[]).map(c=>attachOutcome(c,s.results?.[c.eventId]));
-  const settled=rows.filter(c=>c.resultStatus==="settled");
-  const wins=settled.filter(c=>c.outcome==="win").length,losses=settled.filter(c=>c.outcome==="loss").length;
-  const unique=new Set(settled.map(c=>c.eventId)).size;
+  const rows=(s.candidates||[]);
+  const groups=new Map();
+  for(const c of rows){
+    if(!groups.has(c.eventId))groups.set(c.eventId,[]);
+    groups.get(c.eventId).push(c);
+  }
+  let evaluated=0,brierTotal=0,logLossTotal=0;
+  const evaluatedIds=[];
+  for(const [eventId,items] of groups){
+    const result=s.results?.[eventId];
+    if(!result?.completed||!Array.isArray(result.scores)||result.scores.length<2)continue;
+    const scores=result.scores.map(x=>({name:String(x.name||"").trim(),score:Number(x.score)}));
+    if(scores.some(x=>!Number.isFinite(x.score)))continue;
+    const max=Math.max(...scores.map(x=>x.score));
+    const winners=scores.filter(x=>x.score===max);
+    let actual;
+    if(winners.length>1){
+      const draw=items.find(x=>["draw","the draw","tie"].includes(String(x.selection||"").trim().toLowerCase()));
+      if(!draw)continue;
+      actual=String(draw.selection);
+    }else actual=winners[0].name;
+    const usable=items.filter(x=>Number.isFinite(Number(x.consensusProbability))&&Number(x.consensusProbability)>=0);
+    if(usable.length<2||!usable.some(x=>String(x.selection).toLowerCase()===actual.toLowerCase()))continue;
+    const sum=usable.reduce((n,x)=>n+Number(x.consensusProbability),0);
+    if(!(sum>0))continue;
+    const probs=usable.map(x=>Number(x.consensusProbability)/sum);
+    const actualIndex=usable.findIndex(x=>String(x.selection).toLowerCase()===actual.toLowerCase());
+    const brier=probs.reduce((n,p,i)=>n+(p-(i===actualIndex?1:0))**2,0)/probs.length;
+    const logLoss=-Math.log(Math.max(1e-15,probs[actualIndex]));
+    brierTotal+=brier;logLossTotal+=logLoss;evaluated++;evaluatedIds.push(eventId);
+  }
   const quotes=rows.reduce((n,c)=>n+(c.quoteHistory?.length||1),0);
-  return {status:"data_collection",observations:rows.length,quoteSnapshots:quotes,settledSelections:settled.length,uniqueSettledEvents:unique,wins,losses,draws:0,hitRate:settled.length?wins/settled.length:null,unsettled:rows.filter(c=>!c.resultStatus).length,backtestStatus:"not_ready",note:"Уникальные исходы считаются один раз; повторные котировки хранятся как история цены. Это пока forward paper test, не доказательство прибыльности."};
+  return {status:"data_collection",observations:rows.length,uniqueEvents:groups.size,quoteSnapshots:quotes,completedEvents:Object.keys(s.results||{}).length,calibratedEvents:evaluated,brierScore:evaluated?brierTotal/evaluated:null,logLoss:evaluated?logLossTotal/evaluated:null,unsettledEvents:Math.max(0,groups.size-evaluated),backtestStatus:"not_ready",evaluation:"market_probability_calibration",note:"Оценивается калибровка рыночных вероятностей по завершённым матчам. Это не ROI и не доказательство прибыльной стратегии."};
 }
 function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,daily:s.daily,catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalRejected:s.rejected?.length||0,lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentRejected:(s.rejected||[]).slice(0,30)}}
 async function collectOneResultSet(s,run){
@@ -75,12 +102,12 @@ async function execute(trigger){
  try{
   const at=new Date().toISOString();
   let scanned=[];
-  if(s.daily.calls<8&&!s.quotaStop){
+  if(s.daily.calls<5&&!s.quotaStop){
    if(!s.catalog||Date.now()-Date.parse(s.catalog.checkedAt)>86400000){
     const catalogResponse=await api(s,BASE+"/sports/","scout");s.catalog={checkedAt:new Date().toISOString(),sports:(catalogResponse.data||[]).filter(x=>x.active&&!x.has_outrights).map(x=>({key:x.key,title:x.title,group:x.group}))};run.catalogRefreshed=true;run.apiRemaining=catalogResponse.remaining;
    }
    if(!s.catalog.sports.length)throw Error("Нет активных рынков в каталоге.");
-   if(s.daily.calls<8){
+   if(s.daily.calls<5){
     const sport=s.catalog.sports[s.cursor%s.catalog.sports.length];s.cursor=(s.cursor+1)%s.catalog.sports.length;run.scannedSport=sport;
     const q=await api(s,BASE+"/sports/"+encodeURIComponent(sport.key)+"/odds/?regions=eu,uk,us&markets=h2h&oddsFormat=decimal&dateFormat=iso","scout");run.apiRemaining=q.remaining;
     const upcoming=(q.data||[]).filter(e=>Date.parse(e.commence_time)>Date.now());run.eventCount=upcoming.length;
