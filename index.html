@@ -316,6 +316,34 @@ function renderOlympusJournal(root,x){
  }catch(e){status.textContent="Не удалось загрузить внешний журнал: "+e.message;}
 }
 
+function renderFootInsights(root,x,importError){
+ const card=document.createElement("div");card.className="history";
+ const title=document.createElement("b");title.textContent="Третий внешний журнал — FootInsights · футбол 1X2";card.append(title);
+ const status=document.createElement("p");status.className="note";
+ if(!x||!x.rawRows){status.textContent="Журнал не загружен: "+(importError||"нет пригодных строк");root.append(card);return;}
+ status.textContent="CSV строк: "+x.rawRows+" · строк 1X2: "+x.oneXTwoRows+" · проверенных прогнозов: "+x.eligibleRows+" · исключено: "+x.excludedRows+" · период: "+(x.dateFrom||"—")+" — "+(x.dateTo||"—")+" · train/test: "+x.split.train+"/"+x.split.test+".";
+ card.append(status);
+ const meta=document.createElement("p");meta.className="meta";meta.textContent=x.attribution+" · лицензия "+x.license+" · "+x.methodology;card.append(meta);
+ const fmt=(v,d=3)=>v==null?"—":Number(v).toFixed(d);
+ const metrics=document.createElement("div");metrics.className="grid";
+ [["Hit rate",x.overall.hitRate==null?"—":(x.overall.hitRate*100).toFixed(2)+"%"],["Brier (ниже лучше)",fmt(x.overall.brier)],["Log Loss (ниже лучше)",fmt(x.overall.logLoss)],["Test hit rate",x.test.hitRate==null?"—":(x.test.hitRate*100).toFixed(2)+"%"],["Test Brier",fmt(x.test.brier)],["Test Log Loss",fmt(x.test.logLoss)],["Test прогнозов",String(x.test.n)],["Тестовая отсечка",x.split.cutoff?new Date(x.split.cutoff).toLocaleDateString("ru-RU"):"—"]].forEach(([a,b])=>{const el=document.createElement("div");el.className="kpi";const small=document.createElement("small");small.textContent=a;const strong=document.createElement("strong");strong.textContent=b;el.append(small,strong);metrics.append(el)});card.append(metrics);
+ const cmp=x.comparison||{};const compare=document.createElement("p");compare.className="note";
+ compare.textContent="Сравнение с TipsAudit на одних и тех же матчах 1X2: точных совпадений "+cmp.n+" · согласие выбора "+(cmp.agreementRate==null?"—":(cmp.agreementRate*100).toFixed(1)+"%")+" · точность FootInsights "+(cmp.footHitRate==null?"—":(cmp.footHitRate*100).toFixed(1)+"%")+" · точность TipsAudit "+(cmp.tipsHitRate==null?"—":(cmp.tipsHitRate*100).toFixed(1)+"%")+" · Brier FootInsights "+fmt(cmp.footBrier)+" · Brier TipsAudit "+fmt(cmp.tipsBrier)+". "+cmp.method;card.append(compare);
+ if(cmp.comparisons?.length){
+  const wrap=document.createElement("div");wrap.className="tablewrap";const table=document.createElement("table");const h=document.createElement("tr");["Дата","Матч","FootInsights","P выбора","TipsAudit","P выбора","Совпадение","Результат"].forEach(v=>{const th=document.createElement("th");th.textContent=v;h.append(th)});table.append(h);
+  cmp.comparisons.forEach(v=>{const tr=document.createElement("tr");const vals=[new Date(v.kickoff).toLocaleDateString("ru-RU"),v.match,v.footPick,v.footProbability==null?"—":(v.footProbability*100).toFixed(1)+"%",v.tipPick,v.tipProbability==null?"—":(v.tipProbability*100).toFixed(1)+"%",v.samePick?"Да":"Нет","FI "+(v.footWon?"✓":"×")+" / TA "+(v.tipWon?"✓":"×")];vals.forEach(a=>{const td=document.createElement("td");td.textContent=String(a);tr.append(td)});table.append(tr)});wrap.append(table);card.append(wrap);
+ }else{const no=document.createElement("p");no.className="note";no.textContent="Пока нет точных совпадений матчей с TipsAudit. Разные матчи не сравниваются.";card.append(no);}
+ const leagueTitle=document.createElement("p");leagueTitle.className="note";leagueTitle.textContent="Лиги — out-of-sample test:";card.append(leagueTitle);
+ const leagueWrap=document.createElement("div");leagueWrap.className="tablewrap";const leagueTable=document.createElement("table");const lh=document.createElement("tr");["Лига","Матчей","Hit rate","Brier","Log Loss"].forEach(v=>{const th=document.createElement("th");th.textContent=v;lh.append(th)});leagueTable.append(lh);
+ (x.byLeagueTest||[]).forEach(v=>{const tr=document.createElement("tr");[v.name,v.n,v.hitRate==null?"—":(v.hitRate*100).toFixed(1)+"%",fmt(v.brier),fmt(v.logLoss)].forEach(a=>{const td=document.createElement("td");td.textContent=String(a);tr.append(td)});leagueTable.append(tr)});leagueWrap.append(leagueTable);card.append(leagueWrap);
+ const recentTitle=document.createElement("p");recentTitle.className="note";recentTitle.textContent="Последние 60 записей 1X2:";card.append(recentTitle);
+ const recentWrap=document.createElement("div");recentWrap.className="tablewrap";const recentTable=document.createElement("table");const rh=document.createElement("tr");["Дата","Лига","Матч","Прогноз","P1","PX","P2","Факт","Версия"].forEach(v=>{const th=document.createElement("th");th.textContent=v;rh.append(th)});recentTable.append(rh);
+ (x.recentPredictions||[]).forEach(v=>{const tr=document.createElement("tr");const vals=[new Date(v.kickoff).toLocaleDateString("ru-RU"),v.league,v.home+" — "+v.away,v.pick,(v.probabilities.home*100).toFixed(1)+"%",(v.probabilities.draw*100).toFixed(1)+"%",(v.probabilities.away*100).toFixed(1)+"%",v.actual+(v.won?" ✓":" ×"),v.version];vals.forEach(a=>{const td=document.createElement("td");td.textContent=String(a);tr.append(td)});recentTable.append(tr)});recentWrap.append(recentTable);card.append(recentWrap);
+ (x.caveats||[]).forEach(v=>{const p=document.createElement("p");p.className="meta";p.textContent="• "+v;card.append(p)});
+ if(importError){const p=document.createElement("p");p.className="note";p.textContent="Последнее обновление источника не удалось: "+importError+"; показан сохранённый снимок, если он был.";card.append(p);}
+ root.append(card);
+}
+
 async function runStrategyLabUI(){
  const button=document.getElementById("runStrategyLab"),status=document.getElementById("strategyStatus"),root=document.getElementById("strategyResults"),summary=document.getElementById("strategySummary");
  button.disabled=true;button.textContent="Тестирую…";status.textContent="Получаю подтверждённые исторические данные…";root.replaceChildren();summary.replaceChildren();
@@ -467,6 +495,7 @@ async function runStrategyLabUI(){
   });
   const blockers=document.createElement("div");blockers.className="history";const h=document.createElement("b");h.textContent="Ограничения и запреты";blockers.append(h);report.blockers.forEach(x=>{const p=document.createElement("p");p.className="note";p.textContent="• "+x;blockers.append(p)});root.append(blockers);
   renderOlympusJournal(root,report.olympusJournal);
+  renderFootInsights(root,report.footInsights,report.footInsightsImportError);
   status.textContent="Тест завершён · QBA: "+(hist.events?.length||0)+" архивных матчей · внешний benchmark: "+(ext?.eligibleRows||0)+" рассчитанных ставок · Shield не менялся.";
  }catch(e){status.textContent="Ошибка тестера: "+e.message}
  finally{button.disabled=false;button.textContent="Запустить математический тест"}
