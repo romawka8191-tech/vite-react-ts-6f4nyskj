@@ -98,3 +98,12 @@ test("strategy lab excludes incomplete markets and unverified results",()=>{
   assert.equal(report.eligibleSettledEvents,0);
   assert.ok(report.strategies.every(x=>x.all.n===0&&x.test.n===0));
 });
+
+test("strategy lab pairs first odds with the same first probability snapshot",()=>{
+  const candidate={eventId:"snapshot-1",commenceTime:"2025-01-01T00:00:00Z",selection:"Home",firstOdds:2,bestOdds:3,consensusProbability:.9,edgeVsConsensus:.5,completeMarket:true,quoteHistory:[{odds:2,consensusProbability:.5,edgeVsConsensus:.01,completeMarket:true}]};
+  const results={"snapshot-1":{completed:true,home:"Home",away:"Away",scores:[{name:"Home",score:1},{name:"Away",score:0}]}};
+  const report=runStrategyLab([candidate],results);
+  assert.equal(report.eligibleSettledEvents,1);
+  assert.equal(report.strategies.find(x=>x.id==="favourites").all.n,0);
+  assert.equal(report.strategies.find(x=>x.id==="value_2pct").all.n,0);
+});
