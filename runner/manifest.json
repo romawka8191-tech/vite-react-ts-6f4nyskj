@@ -14,7 +14,8 @@
       "role": "market normalization and value research",
       "probe": "install_test",
       "commit": "fd11a51a7599417b2299a3dea050cdd6f3308514",
-      "projectDir": "backend"
+      "projectDir": "backend",
+      "installExtra": "dev"
     },
     {
       "id": "sportsdata_agents",
@@ -36,7 +37,10 @@
       "role": "odds ingestion",
       "probe": "install_test",
       "restriction": "No OddsPortal scraping; only authorized data sources.",
-      "commit": "9ce345646026a0c1f0fd2d71f4b2396c4b107aca"
+      "commit": "9ce345646026a0c1f0fd2d71f4b2396c4b107aca",
+      "extraPip": [
+        "boto3"
+      ]
     },
     {
       "id": "backtestbuddy",
