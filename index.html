@@ -290,14 +290,13 @@ document.getElementById("runAgents").onclick=async()=>{
  catch(e){box.textContent="Цикл не завершён: "+e.message+"\\nПроверьте ODDS_API_KEY и квоту поставщика."}
  finally{b.disabled=false;b.textContent="Запустить команду"}
 };
-async function renderOlympusJournal(root){
+function renderOlympusJournal(root,x){
  const card=document.createElement("div");card.className="history";
  const title=document.createElement("b");title.textContent="Второй внешний журнал — Olympus Bets Analytics";card.append(title);
  const status=document.createElement("p");status.className="note";status.textContent="Загружаю опубликованный журнал и проверяю вероятности…";card.append(status);root.append(card);
  try{
-  const response=await fetch("/api/olympus-benchmark",{cache:"no-store"}),json=await response.json();
-  if(!response.ok||!json.ok)throw Error(json.error||"Источник временно недоступен");
-  const x=json.report;status.textContent="Источник: "+x.source+" · "+x.license+" · CSV строк: "+x.rawRows+" · пригодных прогнозов: "+x.eligibleRows+" · исключено: "+x.excludedRows+" · период: "+(x.dateFrom||"—")+" — "+(x.dateTo||"—")+" · train/test: "+x.split.train+"/"+x.split.test+".";
+  if(!x)throw Error("Внешний журнал не включён в ответ Strategy Lab");
+  status.textContent="Источник: "+x.source+" · "+x.license+" · CSV строк: "+x.rawRows+" · пригодных прогнозов: "+x.eligibleRows+" · исключено: "+x.excludedRows+" · период: "+(x.dateFrom||"—")+" — "+(x.dateTo||"—")+" · train/test: "+x.split.train+"/"+x.split.test+".";
   const meta=document.createElement("p");meta.className="meta";meta.textContent=x.attribution+" · "+x.methodology;card.append(meta);
   const metrics=document.createElement("div");metrics.className="grid";
   const fmt=(v,d=3)=>v==null?"—":Number(v).toFixed(d);
@@ -463,7 +462,7 @@ async function runStrategyLabUI(){
    const warning=document.createElement("p");warning.className="note";warning.textContent=strategy.warning;card.append(warning);root.append(card);
   });
   const blockers=document.createElement("div");blockers.className="history";const h=document.createElement("b");h.textContent="Ограничения и запреты";blockers.append(h);report.blockers.forEach(x=>{const p=document.createElement("p");p.className="note";p.textContent="• "+x;blockers.append(p)});root.append(blockers);
-  await renderOlympusJournal(root);
+  renderOlympusJournal(root,report.olympusJournal);
   status.textContent="Тест завершён · QBA: "+(hist.events?.length||0)+" архивных матчей · внешний benchmark: "+(ext?.eligibleRows||0)+" рассчитанных ставок · Shield не менялся.";
  }catch(e){status.textContent="Ошибка тестера: "+e.message}
  finally{button.disabled=false;button.textContent="Запустить математический тест"}
