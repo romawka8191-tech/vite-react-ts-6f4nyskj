@@ -67,6 +67,7 @@ jobs:
       - name: Vendor pinned upstream sources into QBA
         run: |
           set -euo pipefail
+          git checkout -B upstream-sources
           mkdir -p vendor
           unzip -q source-archive/qba-upstream-sources.zip -d vendor
           git add vendor/upstream
@@ -74,8 +75,9 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "Vendor pinned, license-reviewed upstream sources"
-            git push origin HEAD:main
+            git push origin HEAD:upstream-sources
           fi
+          git checkout main
       - name: Publish latest report to isolated branch
         env:
           GH_TOKEN: \${{ github.token }}
