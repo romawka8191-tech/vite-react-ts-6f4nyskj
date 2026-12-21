@@ -218,7 +218,6 @@ async function execute(trigger){
   s.candidates=[...candidates.map(c=>({...c,decision:"watching",runId:run.id,rejectionReasons:["Lab собирает историю; Shield закрыт до проверки стратегии."]})),...(s.candidates||[])].slice(0,3000);
   s.rejected=[...rejected.map(x=>({event:x.c.event,selection:x.c.selection,reason:x.reasons.join(" "),checkedAt:at,runId:run.id})),...(s.rejected||[])].slice(0,3000);
   run.agents.Journal={status:"completed",newUniqueCandidates:candidates.length,updatedQuoteSeries:run.updatedExistingCandidates,rejectedLogged:rejected.length};
-  await runScraperHub(s,run);
   await collectOneResultSet(s,run);
   run.agents.Lab={...labReport(s),status:"data_collection",note:"Сбор и сверка результатов выполняются автоматически. Показатели описательные; решение о стратегии и допуске не принимается."};
   run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","Analyst","ResultCollector","Lab","Shield","Journal"],note:"Уникальные исходы дедуплицированы, котировки накапливаются во временном ряду; Shield остаётся заблокированным."};
