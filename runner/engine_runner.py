@@ -211,7 +211,8 @@ def source_checkout_probe():
                 venv.EnvBuilder(with_pip=True,clear=True).create(env_dir)
                 py=env_dir/("Scripts/python.exe" if os.name=="nt" else "bin/python")
                 try:
-                    install=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check","-e",str(target),"pytest"],capture_output=True,text=True,timeout=600)
+                    package_arg=str(target)+("[dev]" if spec.get("installExtra")=="dev" else "")
+                    install=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check","-e",package_arg,"pytest","pytest-asyncio"],capture_output=True,text=True,timeout=600)
                     if install.returncode!=0:
                         item["dependenciesInstalled"]=False
                         item["testStatus"]="dependency_install_failed"
