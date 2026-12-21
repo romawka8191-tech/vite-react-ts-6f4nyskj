@@ -10,7 +10,8 @@
 - License: Creative Commons Attribution 4.0 (CC BY 4.0).
 - Required attribution: "TVEvents.org / Live2Sport.com" with a link to https://tvevents.org/sports-api.php.
 - Dataset card: https://huggingface.co/datasets/live2sport/global_sports_matches_2026
-- Data file: https://huggingface.co/datasets/live2sport/global_sports_matches_2026/resolve/main/tvevents_global_sports_matches_2026.csv.gz
+- Pinned data revision: `ee2dd5c` (upload commit; avoids a mutable `main` reference)
+- Data file: https://huggingface.co/datasets/live2sport/global_sports_matches_2026/resolve/ee2dd5c/tvevents_global_sports_matches_2026.csv.gz
 - Publisher API documentation: https://live2sport.com/sports-api.php
 - Published period: 2026-01-01 through 2026-12-08.
 - Published size: 331,831 finished matches, 26 sports, 2,559 competitions.
