@@ -99,11 +99,13 @@ async function refreshAgentStatus(){
  "Последний цикл: "+(run.status||"нет")+" · "+(run.scannedSport?.title||run.scannedSport?.key||"рынок не выбран"),
  "Событий: "+(run.eventCount??0)+" · кандидатов: "+(run.candidateCount??0)+" · допущено: "+(run.approvedCount??0),
  "Ошибки: "+(s.lastError?.message||"нет"),
- "Lab: "+(s.lab?.status||"нет данных")+" · уникальных исходов: "+(s.lab?.observations??0)+" · матчей в выборке: "+(s.lab?.uniqueEvents??0),
- "История цен: "+(s.lab?.quoteSnapshots??0)+" снимков · завершённых матчей: "+(s.lab?.completedEvents??0),
- "Калибровка вероятностей: "+(s.lab?.calibratedEvents??0)+" матчей · Brier: "+(s.lab?.brierScore==null?"недостаточно данных":s.lab.brierScore.toFixed(4))+" · Log loss: "+(s.lab?.logLoss==null?"недостаточно данных":s.lab.logLoss.toFixed(4)),
- "Это оценка качества рыночных вероятностей, не доходности ставок.",
- "Бэктест: "+(s.lab?.backtestStatus||"не готов")+" — Shield закрыт до отдельной проверки стратегии.",
+ "Lab: "+(s.lab?.status||"нет данных")+" · уникальных матчей: "+(s.lab?.uniqueEvents??0)+" · исходов: "+(s.lab?.observations??0),
+ "Котировки: "+(s.lab?.quoteSnapshots??0)+" снимков · получено результатов API: "+(s.lab?.resultsFetched??0),
+ "Завершено матчей из нашей выборки: "+(s.lab?.completedEvents??0)+" · проверено для калибровки: "+(s.lab?.calibratedEvents??0),
+ "Расчётных исходов: "+(s.lab?.settledSelections??0)+" · победы/поражения: "+(s.lab?.wins??0)+"/"+(s.lab?.losses??0),
+ "Brier: "+(s.lab?.brierScore==null?"недостаточно данных":s.lab.brierScore.toFixed(4))+" · Log loss: "+(s.lab?.logLoss==null?"недостаточно данных":s.lab.logLoss.toFixed(4)),
+ "Калибровка рыночных вероятностей — не ROI и не доказательство прибыльности.",
+ "Бэктест: "+(s.lab?.backtestStatus||"не готов")+" — Shield закрыт до проверки стратегии.",
  "Ожидают результатов: "+(s.lab?.unsettledEvents??0)+" матчей · API сегодня: "+(s.daily?.calls??0)+" / 12
  ];
  if(run.agents)for(const [name,a] of Object.entries(run.agents))lines.push(name+": "+a.status+(a.note?" — "+a.note:""));
