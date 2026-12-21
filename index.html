@@ -410,6 +410,7 @@ function renderPythonRunner(root,runner){
    mbox.append(caveat);
    const source=document.createElement("a");source.href=multi.datasetUrl||"https://huggingface.co/datasets/live2sport/global_sports_matches_2026";source.target="_blank";source.rel="noopener noreferrer";source.textContent="Открыть датасет и лицензию CC BY 4.0";mbox.append(source);
    const attribution=document.createElement("p");attribution.className="meta";attribution.textContent=multi.attribution||"";mbox.append(attribution);
+   if(multi.dataArchiveUrl){const archive=document.createElement("a");archive.href=multi.dataArchiveUrl;archive.target="_blank";archive.rel="noopener noreferrer";archive.textContent="Открыть архив QBA · Live2Sport 2026 (26,9 МБ)";mbox.append(archive);}
   }else{
    const err=document.createElement("p");err.className="note";err.textContent="Мультиспортивный датасет пока недоступен: "+(multi.error||multi.status||"неизвестная ошибка")+". Восемь основных движков продолжают работать независимо.";mbox.append(err);
   }
