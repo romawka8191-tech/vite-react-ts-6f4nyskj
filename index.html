@@ -101,6 +101,7 @@ async function refreshAgentStatus(){
  "Ошибки: "+(s.lastError?.message||"нет")
  ];
  if(run.agents)for(const [name,a] of Object.entries(run.agents))lines.push(name+": "+a.status+(a.note?" — "+a.note:""));
+ (s.recentRejected||[]).slice(0,5).forEach(x=>lines.push("Отклонено: "+x.event+" / "+x.selection+" — "+x.reason));
  box.textContent=lines.join("\n");
  }catch(e){box.textContent="Не удалось прочитать состояние: "+e.message}
 }
