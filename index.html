@@ -351,6 +351,23 @@ function renderPythonRunner(root,runner){
  if(!runner?.available){p.textContent="Runner ещё не опубликовал первый отчёт: "+(runner?.status||"ожидание")+" "+(runner?.error||"");card.append(p);root.append(card);return;}
  p.textContent="Последний цикл: "+new Date(runner.runAt).toLocaleString("ru-RU")+" · Python "+runner.pythonVersion+" · режим "+runner.mode+" · обновление каждые 6 часов · денежное исполнение отключено.";
  card.append(p);
+ const master=runner.quantumMasterModel;
+ if(master){
+  const mm=document.createElement("div");mm.className="history";
+  const mt=document.createElement("b");mt.textContent="Quantum Master Model · единый ансамбль";mm.append(mt);
+  const m=master.test||{},f=m.forecast||{},st=m.strategy||{},ci=m.bootstrap95||{};
+  const mp=document.createElement("p");mp.className="note";
+  mp.textContent="Статус: "+master.status+" · метод: "+master.method+" · источники независимых прогнозов: "+(master.independentForecastSources||[]).join(" + ")+".";
+  mm.append(mp);
+  const ms=document.createElement("p");ms.className="note";
+  ms.textContent="Независимый test overlap: "+(m.matchedForecasts??0)+" матчей · Brier: "+(f.brier==null?"—":Number(f.brier).toFixed(4))+" · LogLoss: "+(f.log_loss==null?"—":Number(f.log_loss).toFixed(4))+" · ROI стратегии с edge 2%: "+(st.roi==null?"—":(Number(st.roi)*100).toFixed(2)+"%")+" · прибыль: "+(st.profit_units==null?"—":Number(st.profit_units).toFixed(2))+" ед.";
+  mm.append(ms);
+  const mc=document.createElement("p");mc.className="meta";
+  mc.textContent="Bootstrap 95% ROI: "+(ci.low==null?"—":(ci.low*100).toFixed(2)+"% … "+(ci.high*100).toFixed(2)+"%")+" · допуск: "+(master.promotionGate?.status||"не проверен")+" · "+(master.metaLearner||"");
+  mm.append(mc);
+  (master.limitations||[]).forEach(x=>{const p=document.createElement("p");p.className="meta";p.textContent="• "+x;mm.append(p)});
+  card.append(mm);
+ }
  const team=runner.engineAgentTeam||{};
  const coord=team.coordinator||{};
  const teamTitle=document.createElement("h3");teamTitle.textContent="Восемь специализированных engine-агентов";teamTitle.style.margin="18px 0 8px";card.append(teamTitle);
