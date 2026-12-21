@@ -428,14 +428,14 @@ function renderPythonRunner(root,runner){
   const th=document.createElement("b");th.textContent="Live2Sport · обученная калибровка вероятностей по видам спорта";tbox.append(th);
   const status=document.createElement("p");status.className="note";
   if(trained.status==="trained"){
-   const base=trained.overallTestBaseline||{},cal=trained.overallTestCalibrated||{};
-   status.textContent="Статус: обучение подтверждено · видов спорта обучено "+(trained.trainedSports??0)+" · тестовых матчей "+(base.matches??0)+" · Log Loss рынка "+fmtMetric(base.logLoss)+" → модели "+fmtMetric(cal.logLoss)+" · Brier "+fmtMetric(base.brierScore)+" → "+fmtMetric(cal.brierScore)+".";
+   const base=trained.overallTestBaseline||{},cal=trained.overallTestCalibrated||{};const modelRows=Object.values(trained.sports||{}).filter(v=>v.status==="trained");const robustImproved=modelRows.filter(v=>v.testLogLossDelta<0&&v.testBrierDelta<0).length;const degraded=modelRows.filter(v=>v.testLogLossDelta>0&&v.testBrierDelta>0).length;
+   status.textContent="Статус: обучение подтверждено · видов спорта обучено "+(trained.trainedSports??0)+" · тестовых матчей "+(base.matches??0)+" · Log Loss рынка "+fmtMetric(base.logLoss)+" → модели "+fmtMetric(cal.logLoss)+" · Brier "+fmtMetric(base.brierScore)+" → "+fmtMetric(cal.brierScore)+" · оба показателя улучшились в "+robustImproved+"/"+modelRows.length+" видах, ухудшились в "+degraded+".";
    tbox.append(status);
    const tabwrap=document.createElement("div");tabwrap.className="tablewrap";const tab=document.createElement("table");const hr=document.createElement("tr");
-   ["Вид спорта","Train","Validation","Test","T","Test LL рынок","Test LL модель","Δ LL"].forEach(x=>{const h=document.createElement("th");h.textContent=x;hr.append(h)});tab.append(hr);
+   ["Вид спорта","Train","Validation","Test","T","LL рынок","LL модель","Δ LL","Δ Brier","Оценка"].forEach(x=>{const h=document.createElement("th");h.textContent=x;hr.append(h)});tab.append(hr);
    Object.entries(trained.sports||{}).sort((a,b)=>(b[1].testMatches||0)-(a[1].testMatches||0)).forEach(([sport,v])=>{
     if(v.status!=="trained")return;
-    const tr=document.createElement("tr");const vals=[sport,v.trainMatches,v.validationMatches,v.testMatches,v.temperature,fmtMetric(v.testBaseline?.logLoss),fmtMetric(v.testCalibrated?.logLoss),fmtMetric(v.testLogLossDelta)];
+    const tr=document.createElement("tr");const grade=v.testLogLossDelta<0&&v.testBrierDelta<0?"оба лучше":v.testLogLossDelta>0&&v.testBrierDelta>0?"оба хуже":"смешанно";const vals=[sport,v.trainMatches,v.validationMatches,v.testMatches,v.temperature,fmtMetric(v.testBaseline?.logLoss),fmtMetric(v.testCalibrated?.logLoss),fmtMetric(v.testLogLossDelta),fmtMetric(v.testBrierDelta),grade];
     vals.forEach(x=>{const td=document.createElement("td");td.textContent=String(x??"—");tr.append(td)});tab.append(tr);
    });tabwrap.append(tab);tbox.append(tabwrap);
    const caveat=document.createElement("p");caveat.className="note";caveat.textContent="Это обученная температурная калибровка закрывающих рыночных вероятностей, а не независимый прогноз исходов. Обучение — первые 60% хронологии, validation — следующие 20%, test — последние 20% по каждому виду спорта. ROI и прибыль не рассчитываются: нет времени котировок и подтверждённых исполнимых букмекерских цен.";
