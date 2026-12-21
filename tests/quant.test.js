@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deVig, analyzeH2H, clv, resolveFixture, chronologicalSplit, fitFootballModel, evaluateSixLegCoupon } from "../api/quant.js";
+import { deVig, analyzeH2H, clv, resolveFixture, chronologicalSplit, fitFootballModel, evaluateSixLegCoupon, runStrategyLab } from "../api/quant.js";
 
 test("de-vig probabilities normalize to one",()=>{
   const p=deVig([{name:"A",price:2.1},{name:"B",price:1.9}]);
@@ -70,4 +70,31 @@ test("fixture resolver detects reversed home-away orientation",()=>{
   const r=resolveFixture({home:"Ajax",away:"PSV",commenceTime:"2026-12-22T18:00:00Z"},{home:"PSV",away:"Ajax",commenceTime:"2026-12-22T18:10:00Z"});
   assert.equal(r.matched,true);
   assert.equal(r.orientation,"swapped");
+});
+
+test("strategy lab applies commission and slippage and uses chronological holdout",()=>{
+  const candidates=[],results={};
+  for(let i=0;i<100;i++){
+    const eventId="match-"+i,won=i%5!==0,home="Home "+i,away="Away "+i;
+    candidates.push({eventId,commenceTime:new Date(Date.UTC(2025,0,1+i)).toISOString(),home,away,selection:won?home:away,bestOdds:2,firstOdds:2,consensusProbability:.55,edgeVsConsensus:.04,completeMarket:true});
+    results[eventId]={completed:true,home,away,scores:[{name:home,score:won?2:0},{name:away,score:won?0:1}]};
+  }
+  const report=runStrategyLab(candidates,results,{stake:1,commissionPct:2,slippageBps:50,startingBank:100});
+  assert.equal(report.eligibleSettledEvents,100);
+  assert.equal(report.split.train,70);
+  assert.equal(report.split.test,30);
+  assert.equal(report.split.leakageSafe,true);
+  const strategy=report.strategies.find(x=>x.id==="value_2pct");
+  assert.equal(strategy.all.n,100);
+  assert.equal(strategy.test.n,30);
+  assert.equal(strategy.test.wins,24);
+  assert.ok(Math.abs(strategy.test.profitUnits-(24*.99*.98-6))<1e-9);
+  assert.equal(strategy.status,"exploratory");
+  assert.equal(report.readyForApproval,false);
+});
+test("strategy lab excludes incomplete markets and unverified results",()=>{
+  const candidates=[{eventId:"x",commenceTime:"2025-01-01",selection:"A",bestOdds:2,consensusProbability:.6,edgeVsConsensus:.1,completeMarket:false}];
+  const report=runStrategyLab(candidates,{});
+  assert.equal(report.eligibleSettledEvents,0);
+  assert.ok(report.strategies.every(x=>x.all.n===0&&x.test.n===0));
 });
