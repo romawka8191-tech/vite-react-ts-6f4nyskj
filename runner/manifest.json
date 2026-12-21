@@ -1,0 +1,95 @@
+{
+  "runnerVersion": "0.1.0",
+  "schedule": "0 */6 * * *",
+  "mode": "paper_research_only",
+  "executionEnabled": false,
+  "realMoneyExecution": false,
+  "sources": [
+    {
+      "id": "smart_odds",
+      "name": "OddsQuant / smart-odds",
+      "repo": "sparegk/smart-odds",
+      "branch": "main",
+      "license": "MIT",
+      "role": "market normalization and value research",
+      "probe": "compile"
+    },
+    {
+      "id": "sportsdata_agents",
+      "name": "sportsdata-agents",
+      "repo": "DanielTomaro13/sportsdata-agents",
+      "branch": "main",
+      "license": "MIT",
+      "role": "agent orchestration and provider integration",
+      "probe": "compile"
+    },
+    {
+      "id": "odds_harvester",
+      "name": "OddsHarvester",
+      "repo": "jordantete/OddsHarvester",
+      "branch": "master",
+      "license": "MIT",
+      "role": "odds ingestion",
+      "probe": "compile",
+      "restriction": "No OddsPortal scraping; only authorized data sources."
+    },
+    {
+      "id": "backtestbuddy",
+      "name": "BacktestBuddy",
+      "repo": "Pacman1984/backtestbuddy",
+      "branch": "master",
+      "license": "MIT",
+      "role": "sequential bankroll and risk backtesting",
+      "probe": "install_test"
+    },
+    {
+      "id": "betting_backtester",
+      "name": "betting-backtester",
+      "repo": "R1ch1k/betting-backtester",
+      "branch": "main",
+      "license": "MIT",
+      "role": "walk-forward and bootstrap backtesting",
+      "probe": "install_test"
+    },
+    {
+      "id": "forecasting_platform",
+      "name": "sports-forecasting-platform",
+      "repo": "Kevinbeltran123/sports-forecasting-platform",
+      "branch": "main",
+      "license": "MIT",
+      "role": "probabilistic forecasting and calibration",
+      "probe": "compile",
+      "restriction": "Large ML dependencies and source data are not installed in the first runner pass."
+    },
+    {
+      "id": "multi_sport_odds",
+      "name": "nba-nfl-mlb-nhl-odds-api",
+      "repo": "minmaxerdev/nba-nfl-mlb-nhl-odds-api",
+      "branch": "main",
+      "license": "MIT documentation/examples only",
+      "role": "historical odds data reference",
+      "probe": "docs_only",
+      "restriction": "Apify Actor and underlying data are not licensed by this repository license; no actor code is copied or executed."
+    },
+    {
+      "id": "quantbet",
+      "name": "QuantBet",
+      "repo": "aykan2004/quantbet",
+      "branch": "main",
+      "license": "MIT",
+      "role": "market baseline, calibrated model and paper ledger",
+      "probe": "compile",
+      "restriction": "Preserve its documented negative paper-trading result; no profitability assumption."
+    }
+  ],
+  "excluded": [
+    {
+      "repo": "kshreyan/nfl-predict",
+      "reason": "No explicit license found in prior audit; source copying prohibited."
+    },
+    {
+      "repo": "thewongdirection/soccer-betting-strategy",
+      "reason": "No explicit license found in prior audit; source copying prohibited."
+    }
+  ]
+}
