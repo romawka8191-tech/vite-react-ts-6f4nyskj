@@ -1,4 +1,5 @@
 import { get, put } from "@vercel/blob";
+import { analyzeH2H } from "./quant.js";
 const PATH="quantum-betting-analytics/agents-state.json";
 const BASE="https://api.the-odds-api.com/v4";
 const DAILY_CAP=12;
@@ -23,15 +24,7 @@ async function api(s,url,kind="scout"){
   if(remaining!==null&&Number(remaining)<=3)s.quotaStop=true;
   return {data,remaining:remaining===null?null:Number(remaining)};
 }
-function median(a){a=a.filter(Number.isFinite).sort((x,y)=>x-y);if(!a.length)return null;const m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2}
-function analyse(e,at){
-  const books=(e.bookmakers||[]).map(b=>{const m=(b.markets||[]).find(x=>x.key==="h2h");const os=(m?.outcomes||[]).filter(o=>Number(o.price)>1);const sum=os.reduce((n,o)=>n+1/Number(o.price),0);return os.length>=2&&sum?{name:b.title,updatedAt:b.last_update||null,os:os.map(o=>({name:o.name,price:Number(o.price),p:(1/Number(o.price))/sum}))}:null}).filter(Boolean);
-  const names=[...new Set(books.flatMap(b=>b.os.map(o=>o.name)))];
-  return names.map(name=>{const prices=books.flatMap(b=>b.os.filter(o=>o.name===name).map(o=>({...o,book:b.name,updatedAt:b.updatedAt})));if(!prices.length)return null;
-    const p=median(books.map(b=>b.os.find(o=>o.name===name)?.p));const best=prices.reduce((a,b)=>b.price>a.price?b:a);
-    return {eventId:e.id,sportKey:e.sport_key,sportTitle:e.sport_title,event:e.home_team+" — "+e.away_team,home:e.home_team,away:e.away_team,commenceTime:e.commence_time,market:"h2h",selection:name,bestOdds:best.price,bookmaker:best.book,quoteUpdatedAt:best.updatedAt,consensusProbability:p,edgeVsConsensus:p?best.price*p-1:null,booksCompared:prices.length,checkedAt:at,interpretation:"Сравнение с консенсусом букмекеров, не независимый прогноз."};
-  }).filter(Boolean)
-}
+function analyse(e,at){ return analyzeH2H(e,at); }
 function attachOutcome(c,result){
   if(!result||!result.completed||!Array.isArray(result.scores))return c;
   const normalized=String(c.selection||"").trim().toLowerCase();
