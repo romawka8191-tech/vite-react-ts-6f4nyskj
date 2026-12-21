@@ -106,7 +106,7 @@ async function refreshAgentStatus(){
  "Brier: "+(s.lab?.brierScore==null?"недостаточно данных":s.lab.brierScore.toFixed(4))+" · Log loss: "+(s.lab?.logLoss==null?"недостаточно данных":s.lab.logLoss.toFixed(4)),
  "Калибровка рыночных вероятностей — не ROI и не доказательство прибыльности.",
  "Бэктест: "+(s.lab?.backtestStatus||"не готов")+" — Shield закрыт до проверки стратегии.",
- "Ожидают результатов: "+(s.lab?.unsettledEvents??0)+" матчей · API сегодня: "+(s.daily?.calls??0)+" / 12
+ "Ожидают результатов: "+(s.lab?.unsettledEvents??0)+" матчей · API сегодня: "+(s.daily?.calls??0)+" / 12"
  ];
  if(run.agents)for(const [name,a] of Object.entries(run.agents))lines.push(name+": "+a.status+(a.note?" — "+a.note:""));
  try{const rr=await fetch("/api/research",{cache:"no-store"});const rj=await rr.json();if(rr.ok&&rj.ok){const q=rj.report;lines.push("Исследовательский контур: "+q.status+" · калибровочных матчей: "+q.settledCalibrationEvents+" · бэктест: "+q.backtestStatus);lines.push("Walk-forward: train "+q.chronologicalEvaluation.trainEvents+" / test "+q.chronologicalEvaluation.testEvents+" · CLV/fixture resolver подготовлены, но пока не подтверждены на достаточной выборке.");
