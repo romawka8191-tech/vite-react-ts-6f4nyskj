@@ -19,5 +19,5 @@ test("scores resolved binary predictions and excludes void rows",()=>{
  assert.equal(r.license,"CC BY 4.0");
  assert.equal(r.overall.roi,undefined);
  assert.equal(r.financial.all.n,2);
- assert.equal(r.financial.all.roi,-0.085);
+ assert.ok(Math.abs(r.financial.all.roi+0.085)<1e-12);
 });
