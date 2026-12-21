@@ -251,22 +251,26 @@ def run_native_upstream_adapters(report, joined, split):
     input_path.write_text(json.dumps(payload,ensure_ascii=False))
     results={}
     for source in report["sources"]:
-        engine=source["id"]
-        if engine not in ("smart_odds","backtestbuddy","betting_backtester") or not source.get("dependenciesInstalled"):
+        source_id=source["id"]
+        if source_id not in ("smart_odds","backtestbuddy","betting_backtester","quantbet") or not source.get("dependenciesInstalled"):
             continue
         py=Path(source["_venvPath"])/("Scripts/python.exe" if os.name=="nt" else "bin/python")
-        output=Path("/tmp")/("qba-"+engine+"-result.json")
-        try:
-            run=subprocess.run([str(py),str(ROOT/"upstream_adapter.py"),engine,str(input_path),str(output)],
-                               capture_output=True,text=True,timeout=300)
-            if run.returncode==0 and output.exists():
-                results[engine]=json.loads(output.read_text())
-                source["integrationStatus"]="native_library_executed_on_qba_fixtures"
-            else:
-                source["integrationStatus"]="adapter_execution_failed"
-                source["notes"].append((run.stdout+"\\n"+run.stderr)[-1000:])
-        except subprocess.TimeoutExpired:
-            source["integrationStatus"]="adapter_execution_timeout"
+        engines=["quantbet_safe","quantbet_value"] if source_id=="quantbet" else [source_id]
+        source_ok=True
+        for engine in engines:
+            output=Path("/tmp")/("qba-"+engine+"-result.json")
+            try:
+                run=subprocess.run([str(py),str(ROOT/"upstream_adapter.py"),engine,str(input_path),str(output)],
+                                   capture_output=True,text=True,timeout=300)
+                if run.returncode==0 and output.exists():
+                    results[engine]=json.loads(output.read_text())
+                else:
+                    source_ok=False
+                    source["notes"].append((run.stdout+"\\n"+run.stderr)[-1500:])
+            except subprocess.TimeoutExpired:
+                source_ok=False
+                source["notes"].append(engine+" adapter execution exceeded five minutes.")
+        source["integrationStatus"]="native_library_executed_on_qba_fixtures" if source_ok else "adapter_execution_failed"
     return results
 
 def promotion_gate(train, test, ci, independent_datasets=1):
