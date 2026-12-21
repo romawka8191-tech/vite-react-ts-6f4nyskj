@@ -247,11 +247,46 @@ function renderLiveAgents(s){
   });
  }
 }
+function renderEngineAgentTeam(payload){
+ const root=document.getElementById("agentDetails");if(!root)return;
+ root.innerHTML="";
+ const team=payload?.engineAgentTeam||{},coord=team.coordinator||{},agents=team.agents||{};
+ const card=document.createElement("div");card.className="card section";
+ const title=document.createElement("h2");title.textContent="Восемь специализированных engine-агентов";card.append(title);
+ const summary=document.createElement("p");summary.className="note";
+ summary.textContent="Последний Runner: "+(payload?.runAt?new Date(payload.runAt).toLocaleString("ru-RU"):"нет отчёта")+" · исполнено движков: "+(coord.agentsExecuted??0)+"/"+(coord.agentsTotal??8)+" · ансамбль: "+(coord.aggregationStatus||"ожидает данных")+".";
+ card.append(summary);
+ const grid=document.createElement("div");grid.className="agent-live-grid";
+ const labels={executed:"Исполнен",blocked_dependencies:"Нет зависимостей",execution_failed:"Ошибка",contract_tested_not_executed:"Тесты пройдены",reference_only:"Только документация",source_checked_not_executed:"Источник проверен",unavailable:"Недоступен"};
+ Object.entries(agents).forEach(([id,a])=>{
+  const tile=document.createElement("article");tile.className="agent-live "+(a.status==="executed"?"good":a.status==="execution_failed"?"bad":"warn");
+  const top=document.createElement("div");top.className="top";
+  const name=document.createElement("span");name.className="name";name.textContent=a.agentName||id;
+  const status=document.createElement("span");status.className="status";status.textContent=labels[a.status]||a.status||"нет статуса";
+  top.append(name,status);tile.append(top);
+  const desc=document.createElement("div");desc.className="desc";desc.textContent=a.singleResponsibility||"Специализированная задача";tile.append(desc);
+  const detail=document.createElement("div");detail.className="detail";detail.textContent=(a.integrationStatus||a.sourceProbe||"не исполнялся")+" · "+(a.testStatus||"тест не подтверждён");tile.append(detail);
+  const stamp=document.createElement("div");stamp.className="stamp";stamp.textContent=(a.sourceRepository||"")+(a.sourceCommit?" · "+a.sourceCommit.slice(0,8):"");tile.append(stamp);
+  grid.append(tile);
+ });
+ card.append(grid);
+ if(coord.reason){const reason=document.createElement("p");reason.className="meta";reason.textContent=coord.reason;card.append(reason);}
+ const model=payload?.quantumMasterModel;
+ if(model){
+  const m=model.test||{},f=m.forecast||{},st=m.strategy||{},ci=m.bootstrap95||{};
+  const line=document.createElement("p");line.className="note";
+  line.textContent="Quantum Master Model: "+model.status+" · test overlap "+(m.matchedForecasts??0)+" · Brier "+(f.brier==null?"—":Number(f.brier).toFixed(4))+" · LogLoss "+(f.log_loss==null?"—":Number(f.log_loss).toFixed(4))+" · ROI "+(st.roi==null?"—":(Number(st.roi)*100).toFixed(2)+"%")+" · 95% CI "+(ci.low==null?"—":(ci.low*100).toFixed(2)+"% … "+(ci.high*100).toFixed(2)+"%")+".";
+  card.append(line);
+  const gate=document.createElement("p");gate.className="meta";gate.textContent="Допуск: "+(model.promotionGate?.status||"не проверен")+" · "+(model.metaLearner||"");card.append(gate);
+ }
+ root.append(card);
+}
 async function refreshAgentStatus(){
  const box=document.getElementById("agentStatus");if(!box)return;
  try{const r=await fetch("/api/agents?status=1",{cache:"no-store"});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||"Status API error");
  const s=j.state||{},run=s.lastRun||{};
  renderLiveAgents(s);
+ try{const er=await fetch("/api/engine-agents",{cache:"no-store"});const ej=await er.json();if(er.ok&&ej.ok)renderEngineAgentTeam(ej);else renderEngineAgentTeam({runAt:null,engineAgentTeam:null});}catch(_e){renderEngineAgentTeam({runAt:null,engineAgentTeam:null});}
  const lines=[
  "Последнее обновление: "+(s.updatedAt?msk(s.updatedAt)+" МСК":"ещё не запускались"),
  "Сканирований API сегодня (UTC): "+(s.daily?.calls??0)+" / 12",
