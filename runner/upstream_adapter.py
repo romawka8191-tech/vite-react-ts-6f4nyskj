@@ -273,8 +273,122 @@ def run_forecasting_calibration(train_rows, test_rows):
         "test":test_metrics
     }
 
+
+def run_quantbet_neural(train_rows, test_rows):
+    """Train QuantBet's native PyTorch model on its pinned pre-2026 dataset,
+    then score only later QBA fixtures using leak-safe historical team form."""
+    import tempfile
+    from datetime import timedelta
+    import pandas as pd
+    import torch
+    from quantbet.config import TRAINING_CSV
+    from quantbet.epl import canon, features
+    from quantbet.features import make_continuous
+    from quantbet.model import Mappings, load_model, predict_proba
+    from quantbet.train import train as train_model
+
+    torch.set_num_threads(max(1, min(2, torch.get_num_threads())))
+    source_df = pd.read_csv(TRAINING_CSV)
+    source_df["date"] = pd.to_datetime(source_df["date"], utc=True)
+    training_end = source_df["date"].max().to_pydatetime()
+    history_by_league = {}
+    for league_id, group in source_df.sort_values("date").groupby("league_id"):
+        history_by_league[int(league_id)] = [
+            (row.date.to_pydatetime(), canon(row.home_team), canon(row.away_team),
+             int(row.home_goals), int(row.away_goals))
+            for row in group.itertuples()
+        ]
+
+    def map_league(value):
+        s = str(value or "").lower()
+        if "champions league" in s or "uefa cl" in s or s.strip() in ("ucl", "cl"):
+            return 2
+        if "europa league" in s or "uefa el" in s or s.strip() in ("uel", "el"):
+            return 3
+        if "super lig" in s or "süper lig" in s or "turkey" in s or "türkiye" in s:
+            return 203
+        if ("brazil" in s or "brasil" in s) and "serie a" in s:
+            return 71
+        if "premier league" in s or s.strip() in ("epl", "england premier league"):
+            return 39
+        return None
+
+    with tempfile.TemporaryDirectory(prefix="qba-quantbet-model-") as temp:
+        weights = Path(temp) / "weights.pth"
+        mappings_path = Path(temp) / "mappings.json"
+        training_report = train_model(csv_path=TRAINING_CSV, model_path=weights,
+                                      mappings_path=mappings_path, variant="full")
+        mappings = Mappings.load(mappings_path)
+        net = load_model(weights, mappings)
+
+        def score_rows(rows):
+            scored, rejected = [], {}
+            for row in rows:
+                kickoff = __import__("datetime").datetime.fromisoformat(
+                    row["kickoff"].replace("Z", "+00:00")
+                )
+                if kickoff <= training_end + timedelta(hours=36):
+                    rejected["not_after_training_cutoff"] = rejected.get("not_after_training_cutoff", 0) + 1
+                    continue
+                league_id = map_league(row.get("league"))
+                if league_id is None or league_id not in mappings.leagues:
+                    rejected["unsupported_competition"] = rejected.get("unsupported_competition", 0) + 1
+                    continue
+                home, away = canon(row.get("home_raw", "")), canon(row.get("away_raw", ""))
+                if not mappings.supported(home) or not mappings.supported(away):
+                    rejected["unsupported_team"] = rejected.get("unsupported_team", 0) + 1
+                    continue
+                feature = features(history_by_league.get(league_id, []), home, away,
+                                   kickoff - timedelta(hours=36))
+                if not feature["home_history"] or not feature["away_history"]:
+                    rejected["missing_pre_match_history"] = rejected.get("missing_pre_match_history", 0) + 1
+                    continue
+                h_idx, a_idx = mappings.teams[home], mappings.teams[away]
+                l_idx = mappings.leagues[league_id]
+                cont = make_continuous(*feature["raw"], mappings.scaler_mean, mappings.scaler_scale)
+                probabilities = predict_proba(net, mappings, h_idx, a_idx, l_idx,
+                                               feature["seq"], cont)
+                item = dict(row)
+                item["p"] = dict(zip(("home", "draw", "away"), [float(x) for x in probabilities]))
+                scored.append(item)
+            return scored, rejected
+
+        scored_train, rejected_train = score_rows(train_rows)
+        scored_test, rejected_test = score_rows(test_rows)
+        profiles = {}
+        for profile in ("safe", "value"):
+            profiles[profile] = {
+                "train": run_quantbet(scored_train, "train", profile),
+                "test": run_quantbet(scored_test, "test", profile),
+            }
+        primary = profiles["safe"]
+        return {
+            "engine": "quantbet_neural",
+            "status": "executed" if scored_train or scored_test else "no_supported_fixtures",
+            "library": "QuantBet SuperSoccerNet",
+            "libraryVersion": "pinned-source",
+            "modelArchitecture": "team/league embeddings + LSTM last-five sequence + continuous form/goal-difference + calibrated MLP",
+            "modelVariant": "full",
+            "trainingDataset": str(TRAINING_CSV),
+            "trainingRows": int(len(source_df)),
+            "trainingDateRange": [source_df["date"].min().isoformat(), source_df["date"].max().isoformat()],
+            "trainingModelHoldout": training_report,
+            "qbaFixtureCutoff": (training_end + timedelta(hours=36)).isoformat(),
+            "qbaScoredFixtures": {"train": len(scored_train), "test": len(scored_test)},
+            "rejectedFixtures": {"train": rejected_train, "test": rejected_test},
+            "profiles": profiles,
+            "train": primary["train"],
+            "test": primary["test"],
+            "sourceDataset": "QuantBet's pinned historical match CSV for model training; QBA post-training fixtures for chronological paper evaluation",
+            "selection": "Native SuperSoccerNet probabilities; native SAFE/VALUE filters and fractional-Kelly staking; one selection per event; 50 bps odds haircut and 2% commission",
+            "leakageControls": "Only fixtures after the final training-data timestamp plus 36 hours are scored; team form uses only same-competition results available 36 hours before kickoff; unsupported teams/leagues abstain.",
+            "limitations": "Model training uses the source repository's historical dataset. Only QBA fixtures in competitions and teams represented in the model vocabulary can be scored; this is not evidence of profitability."
+        }
+
 def main():
-    if engine=="forecasting_calibration":
+    if engine=="quantbet_neural":
+        result=run_quantbet_neural(train,test)
+    elif engine=="forecasting_calibration":
         result=run_forecasting_calibration(train,test)
         result.update({"engine":engine,"status":"executed",
             "sourceDataset":"FootInsights pre-kickoff 1X2 probabilities joined to TipsAudit best-soft prices/results",
