@@ -335,9 +335,14 @@ def build_quantum_master_model(joined, split, engine_results):
         forecast = forecast_metrics(blended, "p", "master_pick")
         strategy = run_bets(blended, "value_edge_2pct", .02)
         ci = bootstrap_ci(blended, "value_edge_2pct", .02, samples=2000)
+        baseline_rows = [{**x, "p": x["p_foot"]} for x in blended]
+        baseline_strategy = run_bets(baseline_rows, "value_edge_2pct", .02)
+        baseline_ci = bootstrap_ci(baseline_rows, "value_edge_2pct", .02, samples=2000)
         return {"phase": phase, "matchedForecasts": len(blended), "forecast": forecast,
                 "strategy": strategy, "bootstrap95": ci,
-                "footInsightsBaseline": forecast_metrics(blended, "p_foot", "foot_pick") if blended else None}
+                "footInsightsBaseline": forecast_metrics(blended, "p_foot", "foot_pick") if blended else None,
+                "footInsightsBaselineStrategy": baseline_strategy,
+                "footInsightsBaselineBootstrap95": baseline_ci}
     # Keep the original FootInsights probabilities for same-fixture baseline comparison.
     train_rows = [{**x, "p_foot": x["p"], "foot_pick": x["pick"]} for x in joined[:split]]
     test_rows = [{**x, "p_foot": x["p"], "foot_pick": x["pick"]} for x in joined[split:]]
