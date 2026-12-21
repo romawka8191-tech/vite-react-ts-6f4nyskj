@@ -218,7 +218,7 @@ def source_checkout_probe():
                 try:
                     pre_args=spec.get("preInstall",[])
                     if pre_args:
-                        pre=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check",*pre_args],capture_output=True,text=True,timeout=600)
+                        pre=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check",*pre_args],capture_output=True,text=True,timeout=1800)
                         if pre.returncode!=0:
                             item["dependenciesInstalled"]=False
                             item["testStatus"]="preinstall_failed"
@@ -241,7 +241,7 @@ def source_checkout_probe():
                             test_env=os.environ.copy()
                             if spec["probe"]=="source_test_only":
                                 test_env["PYTHONPATH"]=str(target/spec.get("pythonPath",""))+os.pathsep+test_env.get("PYTHONPATH","")
-                            run=subprocess.run([str(py),"-m","pytest","-q",*spec.get("pytestArgs",[]),*targets],capture_output=True,text=True,timeout=600,cwd=str(project_root),env=test_env)
+                            run=subprocess.run([str(py),"-m","pytest","-q",*spec.get("pytestArgs",[]),*targets],capture_output=True,text=True,timeout=1800,cwd=str(project_root),env=test_env)
                             item["testStatus"]="upstream_tests_passed" if run.returncode==0 else "upstream_tests_failed"
                             item["notes"].append((run.stdout+"\\n"+run.stderr)[-3000:])
                         else:
@@ -268,8 +268,7 @@ def run_native_upstream_adapters(report, joined, split):
             continue
         if source_id=="quantbet" and not source.get("_sourcePath"):
             continue
-        py=(Path(sys.executable) if source_id=="quantbet" else
-            Path(source["_venvPath"])/("Scripts/python.exe" if os.name=="nt" else "bin/python"))
+        py=Path(source["_venvPath"])/("Scripts/python.exe" if os.name=="nt" else "bin/python")
         run_env=os.environ.copy()
         if source.get("_sourcePath"):
             source_path=Path(source["_sourcePath"])/source.get("pythonPath","")
