@@ -92,7 +92,7 @@ a{color:#b4a4ff}
 @media(max-width:640px){.agent-live-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.agent-live{padding:12px}.agent-live .name{font-size:12px}.agent-live .desc{font-size:9px}.agent-live .detail{font-size:9px}}
 
 </style></head>
-<body><header><div class="brand"><div><h1>◈ Quantum Betting Analytics</h1><div class="sub">5 агентов + сборщики данных · paper trading · Europe/Moscow</div></div><span class="pill">● REAL BETS OFF</span></div><nav id="nav"><button class="tab active" data-tab="dashboard">Обзор</button><button class="tab" data-tab="scanner">Сканер</button><button class="tab" data-tab="journal">Журнал</button><button class="tab" data-tab="agents">Агенты + сборщики</button><button class="tab" data-tab="strategy">Strategy Lab</button><button class="tab" data-tab="settings">Настройки</button></nav></header>
+<body><header><div class="brand"><div><h1>◈ Quantum Betting Analytics</h1><div class="sub">5 основных + 8 engine-агентов · paper trading · Europe/Moscow</div></div><span class="pill">● REAL BETS OFF</span></div><nav id="nav"><button class="tab active" data-tab="dashboard">Обзор</button><button class="tab" data-tab="scanner">Сканер</button><button class="tab" data-tab="journal">Журнал</button><button class="tab" data-tab="agents">Агенты + сборщики</button><button class="tab" data-tab="strategy">Strategy Lab</button><button class="tab" data-tab="settings">Настройки</button></nav></header>
 <main>
 <section id="dashboard">
 <div class="card" style="margin-bottom:15px;background:linear-gradient(115deg,#171d39,#111b2e 58%,#172b39);border-color:#41466c;padding:22px 23px">
@@ -112,7 +112,7 @@ a{color:#b4a4ff}
 <div class="section card"><div class="row"><h2>Кандидаты на экспресс</h2><b id="pickCount">0 / 6</b></div><p class="note">Выбери ровно один исход в каждом из шести разных событий. Цены и букмекеры фиксируются при регистрации. Никаких ставок без шести событий.</p><div id="selected"></div><div class="row"><span id="candidateSummary" class="note">Не зарегистрирован</span><button class="primary" id="register" disabled>Зарегистрировать виртуальный экспресс</button></div></div>
 </section>
 <section id="journal" class="hidden"><div class="row"><h2>Единый журнал</h2><div class="controls"><button id="checkResults">Проверить расчёты</button><button id="export">Экспорт JSON</button><button id="importBtn">Импорт JSON</button><input id="importFile" type="file" accept="application/json" class="hidden"></div></div><p class="note">Существующие прогнозы и коэффициенты после регистрации не изменяются. Исторические пробелы не заполняются догадками.</p><div id="history"></div><div class="card section"><h2>Отвергнутые кандидаты</h2><div id="rejected" class="note">Пока нет записей.</div></div><div class="card section"><h2>Журнал источников и времени проверки</h2><div id="sourceLog" class="note">Источники появятся после обновления линии.</div></div></section>
-<section id="agents" class="hidden"><h2>Пять рабочих агентов и ScraperHub</h2><p class="note">Это программные агенты с проверяемыми правилами и отдельный сборщик разрешённых открытых данных, а не LLM-агенты. Источники и лицензии указаны в телеметрии. Реальные ставки отключены.</p><div class="card section"><div class="row"><div><h2>Координатор — цикл агентов</h2><div class="note">Автоматический запуск каждые 15 минут; ручной запуск доступен здесь.</div></div><button class="primary" id="runAgents">Запустить команду</button></div><div id="agentLiveGrid" class="agent-live-grid"><div class="agent-live loading">Загружаю живые статусы модулей…</div></div><details class="agent-technical"><summary>Технический отчёт, квоты и журнал отказов</summary><div id="agentStatus" class="agentprompt">Загружаю состояние агентов…</div></details></div><div id="agentDetails"></div></section>
+<section id="agents" class="hidden"><h2>Основные агенты, восемь engine-агентов и ScraperHub</h2><p class="note">Основные агенты управляют сканированием, проверками, защитой и журналом. Восемь engine-агентов отдельно запускают специализированные движки или проверяют их источники. Это программные агенты и адаптеры, не восемь автономных LLM. Реальные ставки отключены.</p><div class="card section"><div class="row"><div><h2>Координатор — цикл агентов</h2><div class="note">Автоматический запуск каждые 15 минут; ручной запуск доступен здесь.</div></div><button class="primary" id="runAgents">Запустить команду</button></div><div id="agentLiveGrid" class="agent-live-grid"><div class="agent-live loading">Загружаю живые статусы модулей…</div></div><details class="agent-technical"><summary>Технический отчёт, квоты и журнал отказов</summary><div id="agentStatus" class="agentprompt">Загружаю состояние агентов…</div></details></div><div id="agentDetails"></div></section>
 <section id="strategy" class="hidden">
 <div class="card"><div class="row"><div><div class="note" style="color:#b5a5ff;font-weight:800;letter-spacing:.14em">QUANTITATIVE RESEARCH</div><h2>Strategy Lab — тестер стратегий</h2><p class="note">Walk-forward тест на лицензированном архивном снимке котировок и подтверждённых результатах, дополненном текущими наблюдениями QBA. Один матч учитывается максимум один раз в каждой стратегии.</p></div><span class="pill">PAPER / READ ONLY</span></div>
 <div class="grid" style="margin-top:14px">
@@ -351,6 +351,29 @@ function renderPythonRunner(root,runner){
  if(!runner?.available){p.textContent="Runner ещё не опубликовал первый отчёт: "+(runner?.status||"ожидание")+" "+(runner?.error||"");card.append(p);root.append(card);return;}
  p.textContent="Последний цикл: "+new Date(runner.runAt).toLocaleString("ru-RU")+" · Python "+runner.pythonVersion+" · режим "+runner.mode+" · обновление каждые 6 часов · денежное исполнение отключено.";
  card.append(p);
+ const team=runner.engineAgentTeam||{};
+ const coord=team.coordinator||{};
+ const teamTitle=document.createElement("h3");teamTitle.textContent="Восемь специализированных engine-агентов";teamTitle.style.margin="18px 0 8px";card.append(teamTitle);
+ const coordLine=document.createElement("p");coordLine.className="note";
+ coordLine.textContent="Координатор: "+(coord.status||"нет статуса")+" · исполнено движков: "+(coord.agentsExecuted??0)+"/"+(coord.agentsTotal??8)+" · объединение прогнозов: "+(coord.aggregationStatus||"ожидает общего формата прогнозов")+".";
+ card.append(coordLine);
+ const agentGrid=document.createElement("div");agentGrid.className="agent-live-grid";
+ const statusRu={executed:"Движок исполнен",blocked_dependencies:"Нет зависимостей",execution_failed:"Ошибка исполнения",contract_tested_not_executed:"Тесты пройдены · не исполнялся",reference_only:"Только документация",source_checked_not_executed:"Источник проверен · не исполнялся",unavailable:"Недоступен"};
+ const agentEntries=Object.entries(team.agents||{});
+ agentEntries.forEach(([id,a])=>{
+  const tile=document.createElement("div");tile.className="agent-live "+(a.status==="executed"?"good":a.status==="execution_failed"?"bad":"warn");
+  const top=document.createElement("div");top.className="top";
+  const name=document.createElement("span");name.className="name";name.textContent=a.agentName||id;
+  const status=document.createElement("span");status.className="status";status.textContent=statusRu[a.status]||a.status||"нет статуса";
+  top.append(name,status);tile.append(top);
+  const desc=document.createElement("div");desc.className="desc";desc.textContent=a.singleResponsibility||"Специализированная задача";tile.append(desc);
+  const detail=document.createElement("div");detail.className="detail";detail.textContent=(a.integrationStatus||a.sourceProbe||"нет исполнения")+" · "+(a.testStatus||"тест не подтверждён");tile.append(detail);
+  const stamp=document.createElement("div");stamp.className="stamp";stamp.textContent=(a.sourceRepository||"без отдельного репозитория")+(a.sourceCommit?" · "+a.sourceCommit.slice(0,8):"");tile.append(stamp);
+  agentGrid.append(tile);
+ });
+ if(!agentEntries.length){const empty=document.createElement("p");empty.className="note";empty.textContent="Отчёт Runner ещё не содержит статусов восьми engine-агентов.";agentGrid.append(empty);}
+ card.append(agentGrid);
+ if(coord.reason){const why=document.createElement("p");why.className="meta";why.textContent=coord.reason;card.append(why);}
  const d=runner.data||{};const data=document.createElement("p");data.className="note";
  data.textContent="Данные: "+(d.status||"—")+" · FootInsights 1X2 до kickoff "+(d.footInsightsEligiblePreKickoff1x2??"—")+" · TipsAudit с котировками "+(d.tipsAuditEventsWithOddsAndProbabilities??"—")+" · точные общие матчи "+(d.matchedSameFixtures??"—")+" · train/test "+(d.train??"—")+"/"+(d.test??"—")+".";
  card.append(data);
