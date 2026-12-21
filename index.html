@@ -407,6 +407,9 @@ async function runStrategyLabUI(){
    const runner=document.createElement("p");runner.className="note";
    runner.textContent="Python Runner: "+(adapter.runnerConfigured?"отчёт получен от изолированного Python Runner":"ожидается первый отчёт")+" · внешние движки: "+(adapter.engines||[]).length+" · реальные ордера: отключены.";
    adapterCard.append(runner);
+   const runnerData=report.pythonRunner?.data||{};
+   const runnerSample=document.createElement("p");runnerSample.className="meta";runnerSample.textContent="Общий набор Python replay: "+(runnerData.matchedSameFixtures??0)+" совпавших матчей · train "+(runnerData.train??0)+" · test "+(runnerData.test??0)+" · обновлено "+(report.pythonRunner?.runAt?new Date(report.pythonRunner.runAt).toLocaleString():"—")+".";
+   adapterCard.append(runnerSample);
    const upstreamLink=document.createElement("a");upstreamLink.href="https://github.com/romawka8191-tech/vite-react-ts-6f4nyskj/tree/upstream-sources/vendor/upstream";upstreamLink.target="_blank";upstreamLink.rel="noopener noreferrer";upstreamLink.textContent="Открыть upstream-снимок: 7 полных исходников + 1 docs/examples";adapterCard.append(upstreamLink);
    const hash=document.createElement("p");hash.className="meta";hash.textContent="SHA-256 снимка фиксирует идентичный набор входных данных для будущего сравнения движков. Реальные ставки отключены.";
    adapterCard.append(hash);
