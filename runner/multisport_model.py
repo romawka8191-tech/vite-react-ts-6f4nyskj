@@ -47,7 +47,6 @@ def score(rows,temp):
 
 def train(cache_path=None):
     report=bench.run(cache_path)
-    by_sport,_=bench.audit_rows_from_cache if False else (None,None)
     path=Path(cache_path or os.environ.get("QBA_MULTISPORT_CACHE","/tmp/qba-multisport-2026.csv.gz"))
     import gzip,csv
     with gzip.open(path,"rt",encoding="utf-8-sig",newline="") as f: rows=list(csv.DictReader(f))
