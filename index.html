@@ -393,7 +393,7 @@ function renderPythonRunner(root,runner){
   if(multi.status==="evaluated"){
    const a=multi.audit||{},overall=multi.overall||{};
    const summary=document.createElement("p");summary.className="note";
-   summary.textContent="Источник "+(multi.publisher||"Live2Sport")+" · "+(multi.license||"")+" · строк "+(a.sourceRows??"—")+" · проверено "+(a.eligibleRows??"—")+" · видов спорта "+(a.sports??"—")+" · соревнований "+(a.competitions??"—")+" · train/test по всем видам "+(overall.train?.matches??0)+"/"+(overall.test?.matches??0)+".";
+   summary.textContent="Источник "+(multi.publisher||"Live2Sport")+" · "+(multi.license||"")+" · строк "+(a.sourceRows??"—")+" · проверено "+(a.eligibleRows??"—")+" · видов спорта в источнике "+(a.sourceSports??a.sports??"—")+" (пригодно для рынков "+(a.eligibleSports??"—")+") · соревнований в источнике "+(a.sourceCompetitions??a.competitions??"—")+" (пригодно "+(a.eligibleCompetitions??"—")+") · train/test по пригодным видам "+(overall.train?.matches??0)+"/"+(overall.test?.matches??0)+".";
    mbox.append(summary);
    const hash=document.createElement("p");hash.className="meta";hash.textContent="SHA-256 файла: "+(multi.fileSha256||"—")+" · получено "+(multi.retrievedAt?new Date(multi.retrievedAt).toLocaleString("ru-RU"):"—")+".";
    mbox.append(hash);
