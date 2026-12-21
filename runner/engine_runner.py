@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv, datetime as dt, json, math, os, platform, random, re, subprocess, sys, time, unicodedata
 from pathlib import Path
 from urllib.request import Request, urlopen
+from agent_team import build_agent_team
 
 ROOT = Path(__file__).resolve().parent
 MANIFEST = json.loads((ROOT / "manifest.json").read_text())
@@ -363,6 +364,7 @@ def main():
     except Exception as exc:
         report["data"]={"status":"unavailable","error":str(exc)[:500]}
         report["warnings"].append("External dataset fetch or schema validation failed; no backtest metrics are claimed.")
+    report["engineAgentTeam"]=build_agent_team(report["sources"],report.get("upstreamEngineResults",{}),report["data"].get("status"))
     # Separate multi-sport market calibration dataset. This is deliberately not
     # counted as one of the eight upstream engines and cannot unlock Shield.
     try:
