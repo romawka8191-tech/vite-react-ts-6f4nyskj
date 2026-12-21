@@ -386,6 +386,35 @@ function renderPythonRunner(root,runner){
   nbox.append(leak);
   card.append(nbox);
  }
+ const multi=runner.multiSportMarketCalibration;
+ if(multi){
+  const mbox=document.createElement("div");mbox.className="history";
+  const mh=document.createElement("b");mh.textContent="Мультиспорт · Live2Sport market calibration";mbox.append(mh);
+  if(multi.status==="evaluated"){
+   const a=multi.audit||{},overall=multi.overall||{};
+   const summary=document.createElement("p");summary.className="note";
+   summary.textContent="Источник "+(multi.publisher||"Live2Sport")+" · "+(multi.license||"")+" · строк "+(a.sourceRows??"—")+" · проверено "+(a.eligibleRows??"—")+" · видов спорта "+(a.sports??"—")+" · соревнований "+(a.competitions??"—")+" · train/test по всем видам "+(overall.train?.matches??0)+"/"+(overall.test?.matches??0)+".";
+   mbox.append(summary);
+   const hash=document.createElement("p");hash.className="meta";hash.textContent="SHA-256 файла: "+(multi.fileSha256||"—")+" · получено "+(multi.retrievedAt?new Date(multi.retrievedAt).toLocaleString("ru-RU"):"—")+".";
+   mbox.append(hash);
+   const tableWrap=document.createElement("div");tableWrap.className="tablewrap";const table=document.createElement("table");
+   const head=document.createElement("tr");["Вид спорта","Всего","Test","Точность фаворита","Log Loss","Brier","Статус"].forEach(x=>{const th=document.createElement("th");th.textContent=x;head.append(th)});table.append(head);
+   Object.entries(multi.sports||{}).sort((x,y)=>(y[1].test?.matches||0)-(x[1].test?.matches||0)).forEach(([sport,v])=>{
+    const tr=document.createElement("tr");const t=v.test||{};const vals=[sport,v.matches??0,t.matches??0,fmtPct(t.favoriteAccuracy),fmtMetric(t.logLoss),fmtMetric(t.brierScore),v.status||"—"];
+    vals.forEach(x=>{const td=document.createElement("td");td.textContent=String(x);tr.append(td)});table.append(tr);
+   });
+   tableWrap.append(table);mbox.append(tableWrap);
+   const rej=document.createElement("p");rej.className="meta";rej.textContent="Отклонено строк: "+JSON.stringify(a.rejectedRows||{})+".";
+   mbox.append(rej);
+   const caveat=document.createElement("p");caveat.className="note";caveat.textContent="Это проверка калибровки закрывающих рыночных вероятностей и точности рыночного фаворита, не независимый прогноз и не backtest ROI. В источнике нет времени каждой котировки и полной спецификации расчёта рынков; поэтому ROI, CLV и допуск ставок не рассчитываются.";
+   mbox.append(caveat);
+   const source=document.createElement("a");source.href=multi.datasetUrl||"https://huggingface.co/datasets/live2sport/global_sports_matches_2026";source.target="_blank";source.rel="noopener noreferrer";source.textContent="Открыть датасет и лицензию CC BY 4.0";mbox.append(source);
+   const attribution=document.createElement("p");attribution.className="meta";attribution.textContent=multi.attribution||"";mbox.append(attribution);
+  }else{
+   const err=document.createElement("p");err.className="note";err.textContent="Мультиспортивный датасет пока недоступен: "+(multi.error||multi.status||"неизвестная ошибка")+". Восемь основных движков продолжают работать независимо.";mbox.append(err);
+  }
+  card.append(mbox);
+ }
  if(keys.length){
   const st=document.createElement("p");st.className="note";st.textContent="Бумажный replay на совпавших футбольных матчах · фиксированная ставка 1 unit · комиссия 2% · проскальзывание 50 bps:";card.append(st);
   const tw=document.createElement("div");tw.className="tablewrap";const t=document.createElement("table");const th=document.createElement("tr");["Стратегия","Test ставок","Hit","ROI","Прибыль","Max DD","Bootstrap 95%","Shield"].forEach(v=>{const x=document.createElement("th");x.textContent=v;th.append(x)});t.append(th);
