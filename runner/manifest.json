@@ -23,12 +23,9 @@
       "branch": "main",
       "license": "MIT",
       "role": "agent orchestration and provider integration",
-      "probe": "install_test",
+      "probe": "source_only",
       "commit": "77e8d0da4bac53aa398a15d40f4330f8403f4fdd",
-      "pytestArgs": [
-        "-m",
-        "not live_only"
-      ]
+      "restriction": "Agent orchestration/provider integration, not a standalone betting strategy. Source compile only; provider adapters require separately authorized API credentials."
     },
     {
       "id": "odds_harvester",
@@ -37,12 +34,9 @@
       "branch": "master",
       "license": "MIT",
       "role": "odds ingestion",
-      "probe": "install_test",
-      "restriction": "No OddsPortal scraping; only authorized data sources.",
-      "commit": "9ce345646026a0c1f0fd2d71f4b2396c4b107aca",
-      "extraPip": [
-        "boto3"
-      ]
+      "probe": "source_only",
+      "restriction": "Odds ingestion library, not a standalone profitable strategy. Source compile only; no unauthorized website scraping; provider integration requires a permitted data API.",
+      "commit": "9ce345646026a0c1f0fd2d71f4b2396c4b107aca"
     },
     {
       "id": "backtestbuddy",
