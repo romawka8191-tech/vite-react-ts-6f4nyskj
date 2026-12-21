@@ -35,6 +35,20 @@ class RunnerTests(unittest.TestCase):
         self.assertFalse(team["realMoneyExecution"])
         self.assertFalse(team["coordinator"]["executionEnabled"])
 
+    def test_deduplicates_repeated_fixture_predictions_using_latest_pre_kickoff_snapshot(self):
+        from datetime import datetime, timezone
+        kickoff = datetime(2026, 6, 1, 18, 0, tzinfo=timezone.utc)
+        base = {"home": "alpha", "away": "beta", "league": "Premier League",
+                "kickoff": kickoff, "actual": "home"}
+        rows = [
+            {**base, "published_at": "2026-06-01T10:00:00+00:00", "version": "old"},
+            {**base, "published_at": "2026-06-01T17:00:00+00:00", "version": "latest"},
+        ]
+        unique, dropped = mod.dedupe_foot_fixtures(rows)
+        self.assertEqual(len(unique), 1)
+        self.assertEqual(dropped, 1)
+        self.assertEqual(unique[0]["version"], "latest")
+
     def test_normalizes_team_names(self):
         self.assertEqual(mod.norm_team("Arsenal FC"),"arsenal")
         self.assertEqual(mod.norm_team("Atlético de Madrid"),"atletico de madrid")
