@@ -10,7 +10,7 @@ spec.loader.exec_module(mod)
 class RunnerTests(unittest.TestCase):
     def test_normalizes_team_names(self):
         self.assertEqual(mod.norm_team("Arsenal FC"),"arsenal")
-        self.assertEqual(mod.norm_team("Atlético de Madrid"),"at l tico de madrid".replace(" ","") if False else "at l tico de madrid")
+        self.assertEqual(mod.norm_team("Atlético de Madrid"),"atletico de madrid")
 
     def test_costed_fixed_stake_backtest(self):
         rows=[{"actual":"home","p":{"home":.7,"draw":.2,"away":.1},"market_p":{"home":.6,"draw":.25,"away":.15},
