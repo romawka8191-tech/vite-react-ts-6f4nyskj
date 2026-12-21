@@ -10,7 +10,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-from multisport_benchmark import (
+try:
+    from .multisport_benchmark import (
+        DATASET_URL, EXPECTED_SHA256, audit_rows, _metric, _parse_kickoff,
+    )
+except ImportError:
+    from multisport_benchmark import (
     DATASET_URL, EXPECTED_SHA256, audit_rows, _metric, _parse_kickoff,
 )
 import hashlib
