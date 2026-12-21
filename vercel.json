@@ -22,7 +22,7 @@
   "schedules": {
     "qba-agent-loop": {
       "path": "/api/agents",
-      "schedule": "*/15 * * * *",
+      "schedule": "0 */2 * * *",
       "requestMethod": "GET",
       "jitter": 15
     }
