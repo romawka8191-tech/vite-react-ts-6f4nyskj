@@ -354,6 +354,7 @@ function renderPythonRunner(root,runner){
  const d=runner.data||{};const data=document.createElement("p");data.className="note";
  data.textContent="Данные: "+(d.status||"—")+" · FootInsights 1X2 до kickoff "+(d.footInsightsEligiblePreKickoff1x2??"—")+" · TipsAudit с котировками "+(d.tipsAuditEventsWithOddsAndProbabilities??"—")+" · точные общие матчи "+(d.matchedSameFixtures??"—")+" · train/test "+(d.train??"—")+"/"+(d.test??"—")+".";
  card.append(data);
+ if(runner.shield){const sh=document.createElement("p");sh.className="note";sh.textContent="Shield: "+runner.shield.status+" · "+(runner.shield.reason||"Допуск заблокирован до прохождения исследовательских критериев.");card.append(sh);}
  const fmt=(v,n=2)=>v==null?"—":(Number(v)*100).toFixed(n)+"%";
  const tableWrap=document.createElement("div");tableWrap.className="tablewrap";const table=document.createElement("table");
  const h=document.createElement("tr");["Проект","Интеграция","Тесты исходника","Python-файлы","Compile","Commit"].forEach(v=>{const th=document.createElement("th");th.textContent=v;h.append(th)});table.append(h);
