@@ -128,12 +128,13 @@
       "id": "live2sport_global_sports_2026",
       "name": "Live2Sport / TVEvents Global Sports Matches 2026",
       "url": "https://huggingface.co/datasets/live2sport/global_sports_matches_2026",
-      "dataFile": "https://huggingface.co/datasets/live2sport/global_sports_matches_2026/resolve/main/tvevents_global_sports_matches_2026.csv.gz",
+      "dataFile": "https://huggingface.co/datasets/live2sport/global_sports_matches_2026/resolve/ee2dd5c/tvevents_global_sports_matches_2026.csv.gz",
       "license": "CC BY 4.0",
       "attribution": "TVEvents.org / Live2Sport.com — https://tvevents.org/sports-api.php",
       "role": "multi-sport market probability calibration and coverage audit",
       "probe": "research_benchmark",
-      "restriction": "Closing consensus probabilities only. No per-quote timestamps, bookmaker-specific executable prices, or complete market settlement rules; no betting ROI, CLV, or strategy edge claims. Kept separate from the eight upstream engines and QBA user journal."
+      "restriction": "Closing consensus probabilities only. No per-quote timestamps, bookmaker-specific executable prices, or complete market settlement rules; no betting ROI, CLV, or strategy edge claims. Kept separate from the eight upstream engines and QBA user journal.",
+      "revision": "ee2dd5c"
     }
   ]
 }
