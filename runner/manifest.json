@@ -1,5 +1,5 @@
 {
-  "runnerVersion": "0.1.0",
+  "runnerVersion": "0.2.0",
   "schedule": "0 */6 * * *",
   "mode": "paper_research_only",
   "executionEnabled": false,
@@ -12,10 +12,9 @@
       "branch": "main",
       "license": "MIT",
       "role": "market normalization and value research",
-      "probe": "install_test",
+      "probe": "source_only",
       "commit": "fd11a51a7599417b2299a3dea050cdd6f3308514",
-      "projectDir": "backend",
-      "installExtra": "dev"
+      "projectDir": "backend"
     },
     {
       "id": "sportsdata_agents",
@@ -26,7 +25,6 @@
       "role": "agent orchestration and provider integration",
       "probe": "install_test",
       "commit": "77e8d0da4bac53aa398a15d40f4330f8403f4fdd",
-      "installExtra": "dev",
       "pytestArgs": [
         "-m",
         "not live_only"
@@ -73,14 +71,9 @@
       "branch": "main",
       "license": "MIT",
       "role": "probabilistic forecasting and calibration",
-      "probe": "install_test",
-      "restriction": "Large ML dependencies and source data are not installed in the first runner pass.",
-      "commit": "2f1328b1f7a0927da66883a43cd4a9b07368a056",
-      "installExtra": "dev",
-      "pytestArgs": [
-        "-m",
-        "not requires_data"
-      ]
+      "probe": "source_only",
+      "restriction": "Source checkout and compile only; full ML stack is not installed until its model data and CPU/RAM budget are provisioned.",
+      "commit": "2f1328b1f7a0927da66883a43cd4a9b07368a056"
     },
     {
       "id": "multi_sport_odds",
@@ -99,15 +92,9 @@
       "branch": "main",
       "license": "MIT",
       "role": "market baseline, calibrated model and paper ledger",
-      "probe": "install_test",
+      "probe": "source_only",
       "restriction": "Preserve its documented negative paper-trading result; no profitability assumption.",
-      "commit": "a0c232493f9946d1795cca8af1bf8eff89180172",
-      "installExtra": "dev",
-      "preInstall": [
-        "torch",
-        "--index-url",
-        "https://download.pytorch.org/whl/cpu"
-      ]
+      "commit": "a0c232493f9946d1795cca8af1bf8eff89180172"
     }
   ],
   "excluded": [
