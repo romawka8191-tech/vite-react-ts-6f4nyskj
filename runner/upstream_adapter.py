@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Thin adapters that exercise licensed upstream backtest libraries on QBA fixtures."""
-import json, math, sys
+import json, math, sys, random
 from pathlib import Path
 
 engine, input_path, output_path = sys.argv[1:4]
@@ -18,8 +18,19 @@ def metrics_from_ledger(ledger):
     for x in ledger:
         bank += float(x.get("net_pnl",x.get("profit",0)) or 0)
         peak=max(peak,bank); dd=max(dd,peak-bank)
+    roi=pnl/stake if stake else None
+    ci=None
+    if len(ledger)>=2:
+        rng=random.Random(7319); samples=[]
+        for _ in range(2000):
+            sample=[ledger[rng.randrange(len(ledger))] for _ in ledger]
+            sample_stake=sum(float(x.get("stake",0) or 0) for x in sample)
+            sample_pnl=sum(float(x.get("net_pnl",x.get("profit",0)) or 0) for x in sample)
+            if sample_stake:samples.append(sample_pnl/sample_stake)
+        samples.sort()
+        if samples:ci={"low":samples[int(.025*(len(samples)-1))],"high":samples[int(.975*(len(samples)-1))]}
     return {"bets":len(ledger),"wins":wins,"hitRate":wins/len(ledger) if ledger else None,
-            "stakedUnits":stake,"profitUnits":pnl,"roi":pnl/stake if stake else None,
+            "stakedUnits":stake,"profitUnits":pnl,"roi":roi,"bootstrap95":ci,
             "maxDrawdownUnits":dd,"endingBankroll":100+pnl}
 
 def run_backtestbuddy(part, name):
