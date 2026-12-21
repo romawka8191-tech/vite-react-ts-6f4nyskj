@@ -129,6 +129,59 @@ export function simulateStrategy(candidates,results){
   }
   return out;
 }
+
+function resultForSelection(c,r){
+  if(!r?.completed||!Array.isArray(r.scores)||!r.home||!r.away)return null;
+  const h=r.scores.find(x=>norm(x.name)===norm(r.home)),a=r.scores.find(x=>norm(x.name)===norm(r.away));
+  if(!h||!a)return null;
+  const hs=Number(h.score),as=Number(a.score);if(!Number.isFinite(hs)||!Number.isFinite(as))return null;
+  const actual=hs===as?"draw":hs>as?r.home:r.away;
+  return norm(c.selection)===norm(actual)||(actual==="draw"&&norm(c.selection)==="draw");
+}
+function strategyMetrics(rows,{stake=1,commissionPct=2,slippageBps=50,startingBank=100}={}){
+  const commission=Math.max(0,Math.min(20,commissionPct))/100,slippage=Math.max(0,Math.min(500,slippageBps))/10000;
+  let bank=startingBank,peak=bank,maxDD=0,wins=0,profit=0,totalStake=0,ev=0,brier=0,logLoss=0;
+  const returns=[],odds=[];
+  for(const x of rows){
+    const effectiveOdds=x.odds*(1-slippage),won=x.won;
+    const gross=won?stake*(effectiveOdds-1):-stake,pnl=won?gross*(1-commission):gross;
+    bank+=pnl;profit+=pnl;totalStake+=stake;peak=Math.max(peak,bank);maxDD=Math.max(maxDD,peak-bank);
+    if(won)wins++;returns.push(pnl/stake);odds.push(x.odds);
+    const p=Math.max(1e-9,Math.min(1-1e-9,x.probability));
+    brier+=(p-(won?1:0))**2;logLoss+=-(won?Math.log(p):Math.log(1-p));
+    ev+=p*(effectiveOdds-1)*(1-commission)-(1-p);
+  }
+  const n=rows.length,ci=bootstrapMeanCI(returns,2000);
+  return {n,wins,losses:n-wins,hitRate:n?wins/n:null,profitUnits:profit,roi:totalStake?profit/totalStake:null,yield:totalStake?profit/totalStake:null,averageOdds:n?odds.reduce((a,b)=>a+b,0)/n:null,averageExpectedValue:n?ev/n:null,brier:n?brier/n:null,logLoss:n?logLoss/n:null,maxDrawdownUnits:maxDD,maxDrawdownPct:startingBank?maxDD/startingBank:null,endingBank:bank,meanReturnCI:ci,commissionPct,slippageBps};
+}
+export function runStrategyLab(candidates,results,options={}){
+  const opts={stake:1,commissionPct:2,slippageBps:50,startingBank:100,...options};
+  const grouped=new Map();
+  for(const c of candidates||[]){
+    if(c.completeMarket!==true||!Number.isFinite(Number(c.bestOdds))||Number(c.bestOdds)<=1||!Number.isFinite(Number(c.consensusProbability)))continue;
+    const won=resultForSelection(c,results?.[c.eventId]);if(won===null)continue;
+    const p=Number(c.consensusProbability),edge=Number(c.edgeVsConsensus),time=Date.parse(c.commenceTime||"");
+    if(!(p>0&&p<1&&Number.isFinite(time)))continue;
+    const row={eventId:c.eventId,commenceTime:c.commenceTime,selection:c.selection,odds:Number(c.firstOdds||c.bestOdds),probability:p,edge:Number.isFinite(edge)?edge:null,won};
+    if(!(row.odds>1))continue;
+    if(!grouped.has(c.eventId))grouped.set(c.eventId,[]);
+    grouped.get(c.eventId).push(row);
+  }
+  const events=[...grouped.values()].map(xs=>xs.sort((a,b)=>(b.edge??-Infinity)-(a.edge??-Infinity))[0]).sort((a,b)=>Date.parse(a.commenceTime)-Date.parse(b.commenceTime));
+  const split=chronologicalSplit(events,.7);
+  const definitions=[
+    {id:"value_2pct",name:"Value ≥ 2%",description:"Преимущество лучшей цены над рыночным консенсусом от 2%.",test:x=>x.edge!==null&&x.edge>=.02},
+    {id:"value_5pct",name:"Value ≥ 5%",description:"Строгий порог рыночного ценового преимущества от 5%.",test:x=>x.edge!==null&&x.edge>=.05},
+    {id:"value_10pct",name:"Value ≥ 10%",description:"Высокий порог рыночного ценового преимущества от 10%.",test:x=>x.edge!==null&&x.edge>=.10},
+    {id:"favourites",name:"Фавориты",description:"Рыночная вероятность от 55%, коэффициент не выше 2.00.",test:x=>x.probability>=.55&&x.odds<=2},
+    {id:"underdog_value",name:"Аутсайдеры с value",description:"Вероятность до 35% и преимущество цены от 3%.",test:x=>x.probability<=.35&&x.edge!==null&&x.edge>=.03}
+  ];
+  const strategies=definitions.map(d=>{
+    const all=events.filter(d.test),train=split.train.filter(d.test),test=split.test.filter(d.test);
+    return {id:d.id,name:d.name,description:d.description,all:strategyMetrics(all,opts),train:strategyMetrics(train,opts),test:strategyMetrics(test,opts),walkForward:{train:train.length,test:test.length,cutoff:split.cutoff,chronological:true},status:test.length>=30?"exploratory":"insufficient_test_sample",warning:"Исторический тест рыночных сигналов, а не независимый прогноз. Положительный результат не доказывает будущую прибыльность."};
+  });
+  return {status:"research_only",method:"chronological_70_30_match_level_walk_forward",source:"saved complete-market snapshots matched to verified final scores",options:opts,eligibleSettledEvents:events.length,split:{train:split.train.length,test:split.test.length,cutoff:split.cutoff,leakageSafe:split.leakageSafe},strategies,minimumTestEvents:30,readyForApproval:false,blockers:["Используются только сохранённые полные рынки и подтверждённые результаты; выборка может быть мала.","Вероятность взята из рыночного консенсуса, а не независимой модели.","Нет проверенной истории closing odds для полноценного CLV.","Пока тестируется только H2H; возвраты и специальные рынки не включены.","Корреляции плеч экспрессов не моделируются; тестер не регистрирует ставки."]};
+}
 export function evaluateSixLegCoupon(legs){
   if(!Array.isArray(legs)||legs.length!==6)return {eligible:false,reason:"В экспрессе должно быть ровно шесть событий."};
   const ids=legs.map(x=>String(x.eventId||""));
