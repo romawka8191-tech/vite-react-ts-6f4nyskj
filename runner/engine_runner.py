@@ -193,6 +193,7 @@ def source_checkout_probe():
                 subprocess.run(["git","-C",str(target),"checkout","--detach",revision],check=True,timeout=60,capture_output=True,text=True)
             commit=subprocess.check_output(["git","-C",str(target),"rev-parse","HEAD"],text=True).strip()
             item["commit"]=commit
+            item["_sourcePath"]=str(target)
             license_paths=[target/x for x in ("LICENSE","LICENSE.md","LICENSE.txt","COPYING")]
             item["licenseFile"]=any(p.exists() for p in license_paths)
             pyfiles=[p for p in target.rglob("*.py") if ".git" not in p.parts and ".venv" not in p.parts and "venv" not in p.parts]
@@ -205,6 +206,9 @@ def source_checkout_probe():
             item["status"]="source_checkout_compiled" if item["compileOk"] else "source_compile_failed"
             if spec.get("restriction"):item["notes"].append(spec["restriction"])
             if not item["licenseFile"]:item["notes"].append("LICENSE file not found at repository root; manual license review required.")
+            if spec["probe"]=="source_only":
+                item["testStatus"]="source_only_no_dependencies"
+                item["notes"].append("Source compiled; native model replay requires a separately provisioned dependency/data environment.")
             if spec["probe"]=="install_test" and item["compileOk"]:
                 import venv
                 env_dir=base/(spec["id"]+"-venv")
@@ -252,16 +256,24 @@ def run_native_upstream_adapters(report, joined, split):
     results={}
     for source in report["sources"]:
         source_id=source["id"]
-        if source_id not in ("smart_odds","backtestbuddy","betting_backtester","quantbet") or not source.get("dependenciesInstalled"):
+        if source_id not in ("smart_odds","backtestbuddy","betting_backtester","quantbet"):
             continue
-        py=Path(source["_venvPath"])/("Scripts/python.exe" if os.name=="nt" else "bin/python")
+        if source_id!="quantbet" and not source.get("dependenciesInstalled"):
+            continue
+        if source_id=="quantbet" and not source.get("_sourcePath"):
+            continue
+        py=(Path(sys.executable) if source_id=="quantbet" else
+            Path(source["_venvPath"])/("Scripts/python.exe" if os.name=="nt" else "bin/python"))
+        run_env=os.environ.copy()
+        if source_id=="quantbet":
+            run_env["PYTHONPATH"]=source["_sourcePath"]+os.pathsep+run_env.get("PYTHONPATH","")
         engines=["quantbet_safe","quantbet_value"] if source_id=="quantbet" else [source_id]
         source_ok=True
         for engine in engines:
             output=Path("/tmp")/("qba-"+engine+"-result.json")
             try:
                 run=subprocess.run([str(py),str(ROOT/"upstream_adapter.py"),engine,str(input_path),str(output)],
-                                   capture_output=True,text=True,timeout=300)
+                                   capture_output=True,text=True,timeout=300,env=run_env)
                 if run.returncode==0 and output.exists():
                     results[engine]=json.loads(output.read_text())
                 else:
@@ -328,6 +340,7 @@ def main():
             "reason":"No engine currently passes the QBA sample, train/test, uncertainty, drawdown and independent-dataset research gate."}
         for source in report["sources"]:
             source.pop("_venvPath",None)
+            source.pop("_sourcePath",None)
             source.pop("dependenciesInstalled",None)
     except Exception as exc:
         report["data"]={"status":"unavailable","error":str(exc)[:500]}
