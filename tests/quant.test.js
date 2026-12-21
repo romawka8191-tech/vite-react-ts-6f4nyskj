@@ -122,7 +122,7 @@ test("strategy rules filter selections before one-pick-per-match deduplication",
   assert.equal(report.strategies.find(x=>x.id==="value_5pct").all.wins,0);
 });
 
-import { calibrationSummary, sequentialRiskMetrics, oddsStressTest, closingValueSummary } from "../api/research-toolkit.js";
+import { calibrationSummary, sequentialRiskMetrics, oddsStressTest, closingValueSummary } from "../lib/research-toolkit.js";
 test("research toolkit computes reliability calibration bins",()=>{
  const r=calibrationSummary([{probability:.8,won:true},{probability:.7,won:false},{probability:.2,won:false},{probability:.3,won:false}],4);
  assert.equal(r.n,4);assert.ok(r.ece>=0&&r.ece<=1);assert.equal(r.bins.length,4);
