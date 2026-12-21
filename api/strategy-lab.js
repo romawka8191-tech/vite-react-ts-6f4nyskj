@@ -2,6 +2,7 @@ import { get, put } from "@vercel/blob";
 import { runStrategyLab } from "./quant.js";
 import { buildHistoricalSample } from "./historical-sample.js";
 import { runTipsAuditBenchmark } from "./external-benchmark.js";
+import { engineRegistry, excludedSources } from "../lib/engine-registry.js";
 const PATH="quantum-betting-analytics/agents-state.json";
 const HIST_PATH="quantum-betting-analytics/historical-sharpapi-2026-v2.json";
 const HIST_URL="https://raw.githubusercontent.com/Sharp-API/SharpAPI-Sample-Data/main/data/worldcup_2026_odds_snapshot.csv";
@@ -63,6 +64,15 @@ export default async function handler(req,res){
     const results={...(historical.results||{}),...(s.results||{})};
     const report=runStrategyLab(candidates,results,options);
     report.externalBenchmark=externalBenchmark;
+    report.engineRegistry={
+      contractVersion:"1.0",
+      runnerConfigured:Boolean(process.env.QBA_PYTHON_RUNNER_URL&&process.env.QBA_PYTHON_RUNNER_SECRET),
+      runnerStatus:"not_connected",
+      executionEnabled:false,
+      engines:engineRegistry.map(x=>({...x,executionStatus:"not_executable_yet"})),
+      excludedSources,
+      note:"Внешние Python-движки зарегистрированы для интеграции, но не запускаются до развёртывания и проверки изолированного runner."
+    };
     report.dataSources={
       historical:{source:historical.source,sourceUrl:historical.sourceUrl,license:historical.license,attribution:historical.attribution,importedAt:historical.importedAt,sourceRows:historical.sourceRows,eligibleRows:historical.eligibleRows,events:historical.events,candidateRows:historical.candidates?.length||0},
       liveCollection:{observations:s.candidates?.length||0,uniqueEvents:new Set((s.candidates||[]).map(x=>x.eventId)).size,verifiedResults:Object.keys(s.results||{}).length}
