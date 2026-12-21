@@ -77,12 +77,18 @@ function labReport(s){
   const quotes=rows.reduce((n,c)=>n+(c.quoteHistory?.length||1),0);
   return {status:"data_collection",observations:rows.length,uniqueEvents:groups.size,quoteSnapshots:quotes,resultsFetched:Object.keys(s.results||{}).length,completedEvents:trackedCompleted,calibratedEvents:evaluated,settledSelections,wins,losses,brierScore:evaluated?brierTotal/evaluated:null,logLoss:evaluated?logLossTotal/evaluated:null,unsettledEvents:Math.max(0,groups.size-trackedCompleted),backtestStatus:"not_ready",evaluation:"market_probability_calibration",note:"Калибровка считается только по матчам с проверенными итоговыми счётом обеих команд и полным набором рыночных исходов. Это не ROI и не доказательство прибыльной стратегии."};
 }
+function runnerVersionSupported(value){
+ const parts=String(value||"").split(".").map(Number),minimum=[0,2,2];
+ if(parts.length!==3||parts.some(x=>!Number.isInteger(x)||x<0))return false;
+ for(let i=0;i<3;i++){if(parts[i]>minimum[i])return true;if(parts[i]<minimum[i])return false;}
+ return true;
+}
 async function loadRunnerTelemetry(){
  try{
   const response=await fetch(RUNNER_REPORT_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"}});
   if(!response.ok)return null;
   const report=await response.json();
-  if(report.schemaVersion!=="1.0"||report.mode!=="paper_research_only"||report.executionEnabled!==false||report.realMoneyExecution!==false)return null;
+  if(report.schemaVersion!=="1.0"||!runnerVersionSupported(report.runnerVersion)||report.mode!=="paper_research_only"||report.executionEnabled!==false||report.realMoneyExecution!==false)return null;
   return {runAt:report.runAt,engineAgentTeam:report.engineAgentTeam||null,quantumMasterModel:report.quantumMasterModel||null};
  }catch(_e){return null}
 }
