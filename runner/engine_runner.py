@@ -275,7 +275,7 @@ def promotion_gate(train, test, ci, independent_datasets=1):
     if train.get("roi") is None or train.get("roi")<=0:reasons.append("train ROI is not positive")
     if test.get("roi") is None or test.get("roi")<=0:reasons.append("test ROI is not positive")
     if not ci or ci.get("low") is None or ci.get("low")<=0:reasons.append("95% bootstrap lower bound is not above zero")
-    if test.get("max_drawdown_units",0)>25:reasons.append("test maximum drawdown exceeds 25 units (25% of 100-unit reference bank)")
+    if test.get("max_drawdown_units",test.get("maxDrawdownUnits",0))>25:reasons.append("test maximum drawdown exceeds 25 units (25% of 100-unit reference bank)")
     if independent_datasets<2:reasons.append("requires at least two independent historical datasets")
     return {"eligible":False if reasons else True,"status":"blocked" if reasons else "candidate_for_manual_paper_review",
             "reasons":reasons,"policy":"QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"}
