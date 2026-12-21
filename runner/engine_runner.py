@@ -203,14 +203,17 @@ def source_checkout_probe():
             if spec["probe"]=="install_test" and item["compileOk"]:
                 import venv
                 env_dir=base/(spec["id"]+"-venv")
+                item["_venvPath"]=str(env_dir)
                 venv.EnvBuilder(with_pip=True,clear=True).create(env_dir)
                 py=env_dir/("Scripts/python.exe" if os.name=="nt" else "bin/python")
                 try:
                     install=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check","-e",str(target),"pytest"],capture_output=True,text=True,timeout=600)
                     if install.returncode!=0:
+                        item["dependenciesInstalled"]=False
                         item["testStatus"]="dependency_install_failed"
                         item["notes"].append((install.stderr or install.stdout)[-700:])
                     else:
+                        item["dependenciesInstalled"]=True
                         tests=target/"tests"
                         if tests.exists():
                             run=subprocess.run([str(py),"-m","pytest","-q",str(tests)],capture_output=True,text=True,timeout=600)
@@ -226,6 +229,30 @@ def source_checkout_probe():
             item["notes"].append(str(exc)[:400])
         sources.append(item)
     return sources
+
+def run_native_upstream_adapters(report, joined, split):
+    input_path=Path("/tmp/qba-runner-adapter-input.json")
+    payload={"rows":[{**r,"kickoff":r["kickoff"].isoformat()} for r in joined],"split":split}
+    input_path.write_text(json.dumps(payload,ensure_ascii=False))
+    results={}
+    for source in report["sources"]:
+        engine=source["id"]
+        if engine not in ("backtestbuddy","betting_backtester") or not source.get("dependenciesInstalled"):
+            continue
+        py=Path(source["_venvPath"])/("Scripts/python.exe" if os.name=="nt" else "bin/python")
+        output=Path("/tmp")/("qba-"+engine+"-result.json")
+        try:
+            run=subprocess.run([str(py),str(ROOT/"upstream_adapter.py"),engine,str(input_path),str(output)],
+                               capture_output=True,text=True,timeout=300)
+            if run.returncode==0 and output.exists():
+                results[engine]=json.loads(output.read_text())
+                source["integrationStatus"]="native_library_executed_on_qba_fixtures"
+            else:
+                source["integrationStatus"]="adapter_execution_failed"
+                source["notes"].append((run.stdout+"\\n"+run.stderr)[-1000:])
+        except subprocess.TimeoutExpired:
+            source["integrationStatus"]="adapter_execution_timeout"
+    return results
 
 def main():
     report={"schemaVersion":"1.0","runnerVersion":MANIFEST["runnerVersion"],"runAt":dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -260,6 +287,10 @@ def main():
                 "testBootstrap95":bootstrap_ci(test,name,threshold),"threshold":threshold,
                 "method":"one fixed 1-unit selection per event at most; best-soft price reduced by 50 bps; 2% commission on net winnings"}
         if not joined:report["data"]["status"]="no_exact_overlap"
+        report["upstreamEngineResults"]=run_native_upstream_adapters(report,joined,cut)
+        for source in report["sources"]:
+            source.pop("_venvPath",None)
+            source.pop("dependenciesInstalled",None)
     except Exception as exc:
         report["data"]={"status":"unavailable","error":str(exc)[:500]}
         report["warnings"].append("External dataset fetch or schema validation failed; no backtest metrics are claimed.")
