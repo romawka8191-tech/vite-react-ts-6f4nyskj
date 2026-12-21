@@ -41,10 +41,10 @@ function report(s){
     const nearClose=Number.isFinite(kickoff)&&Number.isFinite(lastAt)&&kickoff-lastAt>=0&&kickoff-lastAt<=30*60000;
     return {eventId:c.eventId,selection:c.selection,firstOdds:first,lastOdds:last,observedMove:clv(first,last),nearKickoffSnapshot:nearClose,closeLineValue:nearClose?clv(first,last):null};
   }).filter(x=>Number.isFinite(x.closeLineValue));
-  const historicalMatches=[...new Map(Object.values(s.results||{}).filter(r=>r.completed&&r.home&&r.away&&r.commenceTime&&Number.isFinite(Number(r.homeScore))&&Number.isFinite(Number(r.awayScore))).map(r=>[r.eventId,{home:r.home,away:r.away,homeGoals:Number(r.homeScore),awayGoals:Number(r.awayScore),commenceTime:r.commenceTime}])).values()];
+  const historicalMatches=[...new Map(Object.values(s.results||{}).filter(r=>r.completed&&r.home&&r.away&&r.commenceTime&&Number.isFinite(Number(r.homeScore))&&Number.isFinite(Number(r.awayScore))).map(r=>[r.eventId,{home:r.home,away:r.away,homeGoals:Number(r.homeScore),awayGoals:Number(r.awayScore),commenceTime:r.commenceTime,league:r.sportKey||null}])).values()];
   const modelCoverage=(rows.filter(c=>String(c.sportKey||"").startsWith("soccer_")).slice(0,30)).map(c=>{
-    const history=historicalMatches.filter(h=>Date.parse(h.commenceTime)<Date.parse(c.commenceTime));
-    const model=fitFootballModel(history,{home:c.home,away:c.away});
+    const history=historicalMatches.filter(h=>h.league===c.sportKey&&Date.parse(h.commenceTime)<Date.parse(c.commenceTime));
+    const model=fitFootballModel(history,{home:c.home,away:c.away,league:c.sportKey});
     return {eventId:c.eventId,fixture:c.event,modelStatus:model.status,historyMatches:model.matches||0};
   });
   const couponGate=evaluateSixLegCoupon([]);
@@ -56,8 +56,8 @@ function report(s){
     oldestSnapshot:validTimes.length?validTimes.sort()[0]:null,
     chronologicalEvaluation:{trainEvents:split.train.length,testEvents:split.test.length,cutoff:split.cutoff,leakageSafe:split.leakageSafe},
     clvFunctionAvailable:true,fixtureResolverAvailable:true,
-    modelResearch:{footballModel:"experimental regularized Poisson + fixed-parameter Dixon-Coles-style low-score correction; requires 30 prior verified matches",fixturesChecked:modelCoverage.length,readyFixtures:modelCoverage.filter(x=>x.modelStatus==="experimental").length,coverage:modelCoverage},
-    strategyBacktests,clv:{verifiedNearKickoffSnapshots:priceMovement.length,meanCloseLineValue:priceMovement.length?priceMovement.reduce((n,x)=>n+x.closeLineValue,0)/priceMovement.length:null,observedPriceMovements:rows.length,warning:"CLV counted only where a final snapshot was captured within 30 minutes before kickoff; this is a strict proxy, not a fully sourced bookmaker closing line."},
+    modelResearch:{footballModel:"experimental league-scoped time-weighted shrunk Poisson; requires 50 prior verified matches and at least eight appearances per team",fixturesChecked:modelCoverage.length,readyFixtures:modelCoverage.filter(x=>x.modelStatus==="experimental").length,coverage:modelCoverage},
+    strategyBacktests,clv:{verifiedNearKickoffSnapshots:priceMovement.length,meanCloseLineValue:priceMovement.length?priceMovement.reduce((n,x)=>n+x.closeLineValue,0)/priceMovement.length:null,observedPriceMovements:rows.length,warning:"CLV = takenOdds / observedCloseOdds - 1; positive means the taken price beat the observed later price. Snapshots within 30 minutes are only a closing-line proxy, not a verified bookmaker close."},
     couponRisk:{sixLegRule:true,gate:couponGate,dependencyModel:"not_available",realExecution:false},
     backtestStatus:strategyBacktests.some(x=>x.n>=100&&x.walkForward.test>=30)?"exploratory_only":"insufficient_sample",
     blockers:["Нет достаточной выборки завершённых событий с полным набором рыночных исходов.","Нет независимых исторических модельных прогнозов, зафиксированных до начала матчей.","Нет надёжной истории closing odds для CLV по каждой записи.","Нет проверенной стратегии купонов и правил расчёта всех рынков.","Нет достаточной предматчевой истории по каждой лиге для независимой модели.","Нет подтверждённой совместной модели корреляций шести плеч."],
