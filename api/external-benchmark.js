@@ -72,7 +72,7 @@ export function runTipsAuditBenchmark(csvText){
       comparisonMethod:"QBA market-favorite replay on the same TipsAudit fixtures; favorite is the maximum Pinnacle fair probability, price is the source best-soft price. This is a market baseline, not a stored independent QBA prediction.",
       externalJournal:{all:metric(clean),train:metric(train),test:metric(test)},
       qbaMarketFavorite:{all:baselineMetric(clean),train:baselineMetric(train),test:baselineMetric(test)},
-      pickAgreement:{n:clean.length,exactSinglePicks:clean.filter(r=>r.prediction_pick.length===1&&r.prediction_pick===qbaMarketFavorite(r).pick).length,externalPickIncludesFavorite:clean.filter(r=>r.prediction_pick.includes(qbaMarketFavorite(r).pick||"")).length},
+      pickAgreement:{n:clean.length,exactSinglePicks:clean.filter(r=>r.prediction_pick.length===1&&r.prediction_pick===qbaMarketFavorite(r).pick).length,externalPickIncludesFavorite:clean.filter(r=>{const f=qbaMarketFavorite(r);return !!f.pick&&r.prediction_pick.includes(f.pick)}).length},
       externalWinsVsBaseline:clean.filter(r=>didWin(r)&&!qbaMarketFavorite(r).won).length,
       baselineWinsVsExternal:clean.filter(r=>!didWin(r)&&qbaMarketFavorite(r).won).length
     },
