@@ -21,7 +21,7 @@ from urllib.request import Request, urlopen
 
 DATASET_URL = (
     "https://huggingface.co/datasets/live2sport/global_sports_matches_2026/"
-    "resolve/main/tvevents_global_sports_matches_2026.csv.gz"
+    "resolve/ee2dd5c/tvevents_global_sports_matches_2026.csv.gz"
 )
 DATASET_CARD = "https://huggingface.co/datasets/live2sport/global_sports_matches_2026"
 PUBLISHER = "TVEvents.org / Live2Sport.com"
