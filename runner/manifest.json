@@ -77,15 +77,15 @@
       "branch": "main",
       "license": "MIT",
       "role": "probabilistic forecasting and calibration",
-      "probe": "source_test_only",
-      "restriction": "Source checkout and compile only; full ML stack is not installed until its model data and CPU/RAM budget are provisioned.",
+      "probe": "install_test",
+      "restriction": "Install and test the complete upstream ML platform with its declared runtime and dev dependencies. Full model training is enabled only when the required pre-kickoff team/player feature matrix and permitted historical data are available; calibration-only replay must never be labelled an independent forecast.",
       "commit": "2f1328b1f7a0927da66883a43cd4a9b07368a056",
       "pythonPath": "src",
-      "testFiles": [
-        "tests/test_calibration.py",
-        "tests/test_walkforward.py",
-        "tests/test_backtest_simulate_pick.py",
-        "tests/test_backtest_clv.py"
+      "testFiles": [],
+      "installExtra": "dev",
+      "pytestArgs": [
+        "-m",
+        "not requires_data"
       ]
     },
     {
@@ -106,12 +106,11 @@
       "branch": "main",
       "license": "MIT",
       "role": "market baseline, calibrated model and paper ledger",
-      "probe": "source_test_only",
-      "restriction": "Only pure SAFE/VALUE selection and staking tests run without torch; the neural model/feature pipeline is not run because matched data lacks its feature matrix. Preserve its documented negative paper result.",
+      "probe": "install_test",
+      "restriction": "Install the full upstream package including its declared PyTorch, pandas, NumPy and model dependencies. Run its full test suite. Neural model training/inference still requires a valid feature matrix; do not substitute the external probability feed and call it QuantBet's own model.",
       "commit": "a0c232493f9946d1795cca8af1bf8eff89180172",
-      "testFiles": [
-        "tests/test_strategy.py"
-      ]
+      "testFiles": [],
+      "installExtra": "dev"
     }
   ],
   "excluded": [
