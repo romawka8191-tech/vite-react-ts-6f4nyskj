@@ -112,7 +112,7 @@ a{color:#b4a4ff}
 <div class="section card"><div class="row"><h2>Кандидаты на экспресс</h2><b id="pickCount">0 / 6</b></div><p class="note">Выбери ровно один исход в каждом из шести разных событий. Цены и букмекеры фиксируются при регистрации. Никаких ставок без шести событий.</p><div id="selected"></div><div class="row"><span id="candidateSummary" class="note">Не зарегистрирован</span><button class="primary" id="register" disabled>Зарегистрировать виртуальный экспресс</button></div></div>
 </section>
 <section id="journal" class="hidden"><div class="row"><h2>Единый журнал</h2><div class="controls"><button id="checkResults">Проверить расчёты</button><button id="export">Экспорт JSON</button><button id="importBtn">Импорт JSON</button><input id="importFile" type="file" accept="application/json" class="hidden"></div></div><p class="note">Существующие прогнозы и коэффициенты после регистрации не изменяются. Исторические пробелы не заполняются догадками.</p><div id="history"></div><div class="card section"><h2>Отвергнутые кандидаты</h2><div id="rejected" class="note">Пока нет записей.</div></div><div class="card section"><h2>Журнал источников и времени проверки</h2><div id="sourceLog" class="note">Источники появятся после обновления линии.</div></div></section>
-<section id="agents" class="hidden"><h2>Пять рабочих агентов</h2><p class="note">Сейчас это автономные программные агенты с проверяемыми правилами, а не LLM-агенты. Внешний AI API не подключён. Реальные ставки отключены.</p><div class="card section"><div class="row"><div><h2>Координатор — цикл агентов</h2><div class="note">Автоматический запуск каждые 15 минут; ручной запуск доступен здесь.</div></div><button class="primary" id="runAgents">Запустить команду</button></div><div id="agentLiveGrid" class="agent-live-grid"><div class="agent-live loading">Загружаю живые статусы модулей…</div></div><details class="agent-technical"><summary>Технический отчёт, квоты и журнал отказов</summary><div id="agentStatus" class="agentprompt">Загружаю состояние агентов…</div></details></div><div id="agentDetails"></div></section>
+<section id="agents" class="hidden"><h2>Пять рабочих агентов и ScraperHub</h2><p class="note">Это программные агенты с проверяемыми правилами и отдельный сборщик разрешённых открытых данных, а не LLM-агенты. Источники и лицензии указаны в телеметрии. Реальные ставки отключены.</p><div class="card section"><div class="row"><div><h2>Координатор — цикл агентов</h2><div class="note">Автоматический запуск каждые 15 минут; ручной запуск доступен здесь.</div></div><button class="primary" id="runAgents">Запустить команду</button></div><div id="agentLiveGrid" class="agent-live-grid"><div class="agent-live loading">Загружаю живые статусы модулей…</div></div><details class="agent-technical"><summary>Технический отчёт, квоты и журнал отказов</summary><div id="agentStatus" class="agentprompt">Загружаю состояние агентов…</div></details></div><div id="agentDetails"></div></section>
 <section id="strategy" class="hidden">
 <div class="card"><div class="row"><div><div class="note" style="color:#b5a5ff;font-weight:800;letter-spacing:.14em">QUANTITATIVE RESEARCH</div><h2>Strategy Lab — тестер стратегий</h2><p class="note">Walk-forward тест на лицензированном архивном снимке котировок и подтверждённых результатах, дополненном текущими наблюдениями QBA. Один матч учитывается максимум один раз в каждой стратегии.</p></div><span class="pill">PAPER / READ ONLY</span></div>
 <div class="grid" style="margin-top:14px">
@@ -197,10 +197,11 @@ const agentMeta={
  Shield:{title:"Shield",desc:"Контролирует допуск. Не пропускает непроверенную стратегию."},
  Journal:{title:"Journal",desc:"Сохраняет кандидатов, решения и причины отказа."},
  ResultCollector:{title:"Result Collector",desc:"Получает подтверждённые результаты завершённых матчей."},
+ ScraperHub:{title:"ScraperHub",desc:"Загружает лицензированные открытые наборы, проверяет целостность и происхождение данных."},
  Coordinator:{title:"Coordinator",desc:"Контролирует последовательность и завершение цикла."}
 };
 function statusLabel(v){
- return ({completed:"Выполнен",running:"Работает",blocked:"Заблокирован",paused_quota:"Пауза: квота",data_collection:"Сбор данных",waiting_quota:"Ждёт квоту",waiting_events:"Ждёт событий",error:"Ошибка"})[v]||v||"Нет данных";
+ return ({completed:"Выполнен",running:"Работает",blocked:"Заблокирован",paused_quota:"Пауза: квота",data_collection:"Сбор данных",waiting_quota:"Ждёт квоту",waiting_events:"Ждёт событий",partial:"Частично выполнен",blocked_by_terms:"Запрещён условиями источника",error:"Ошибка"})[v]||v||"Нет данных";
 }
 function statusTone(v){
  if(["completed","running"].includes(v))return "good";
@@ -211,7 +212,7 @@ function statusTone(v){
 function renderLiveAgents(s){
  const run=s.lastRun||{},a=run.agents||{},root=document.getElementById("agentLiveGrid");
  if(!root)return;
- const keys=["Scout","Analyst","Lab","Shield","Journal","ResultCollector","Coordinator"];
+ const keys=["Scout","ScraperHub","Analyst","Lab","Shield","Journal","ResultCollector","Coordinator"];
  root.innerHTML="";
  keys.forEach(key=>{
   const meta=agentMeta[key],item=a[key]||{},status=item.status||(key==="Lab"?s.lab?.status:null)||"not_run";
@@ -228,7 +229,8 @@ function renderLiveAgents(s){
   else if(key==="Shield")detail.textContent="Допущено: "+(item.approved??0)+" · отклонено: "+(item.rejected??0);
   else if(key==="Journal")detail.textContent="Новых кандидатов: "+(item.newUniqueCandidates??0)+" · причин отказа: "+(item.rejectedLogged??0);
   else if(key==="ResultCollector")detail.textContent=(item.sport||"Нет выбранной лиги")+" · результатов сохранено: "+(item.finalResultsSaved??0)+" · ожидание: "+(item.pendingEvents??0);
-  else detail.textContent=item.note||"Последовательность: Scout → Analyst → Lab → Shield → Journal";
+  else if(key==="ScraperHub"){const src=item.sources||{};detail.textContent=Object.entries(src).map(([k,v])=>k+": "+(v.status||"—")+(v.events?" · событий "+v.events:"")+(v.eligibleRows?" · строк "+v.eligibleRows:"")).join(" | ")||"Ожидает первого цикла";}
+  else detail.textContent=item.note||"Последовательность: Scout → ScraperHub → Analyst → Lab → Shield → Journal";
   const stamp=document.createElement("div");stamp.className="stamp";stamp.textContent=item.note||"Цикл: "+(run.status||"не запускался");
   card.append(top,desc,detail,stamp);root.append(card);
  });
@@ -255,6 +257,10 @@ async function refreshAgentStatus(){
  "Сканирований API сегодня (UTC): "+(s.daily?.calls??0)+" / 12",
  "Активных рынков в каталоге: "+(s.catalogCount??0),
  "Кандидатов сохранено: "+(s.totalCandidates??0)+" · отклонено: "+(s.totalRejected??0),
+ "ScraperHub: "+(run.agents?.ScraperHub?.status||"ещё не запускался"),
+ "SharpAPI CC BY 4.0: "+(s.scrapers?.sharpapi?.status||"нет данных")+" · матчей: "+(s.scrapers?.sharpapi?.events??0)+" · SHA-256: "+(s.scrapers?.sharpapi?.sha256||"нет"),
+ "TipsAudit CC BY 4.0: "+(s.scrapers?.tipsaudit?.status||"нет данных")+" · проверенных строк: "+(s.scrapers?.tipsaudit?.eligibleRows??0)+" · используется только как внешний benchmark",
+ "OddsPortal / OddsHarvester: отключён без express consent; автоматический scraping запрещён условиями сайта",
  "Последний цикл: "+(run.status||"нет")+" · "+(run.scannedSport?.title||run.scannedSport?.key||"рынок не выбран"),
  "Событий: "+(run.eventCount??0)+" · кандидатов: "+(run.candidateCount??0)+" · допущено: "+(run.approvedCount??0),
  "Ошибки: "+(s.lastError?.message||"нет"),
