@@ -136,7 +136,7 @@ export default async function handler(req,res){
       excludedSources,
       note:"Python Runner работает через изолированные GitHub Actions jobs и публикует неизменяемый отчёт. Восемь upstream-репозиториев проходят checkout/compile probe; только результаты, которые явно помечены как executed, считаются исполнением движка. Денежное исполнение отключено."
     };
-    report.engineRegistry=engineRegistry.map(x=>{const source=pythonRunner.sources?.find(v=>v.id===x.id);return {...x,executionStatus:source?.status||"awaiting_first_runner",sourceCommit:source?.commit||null,pythonFiles:source?.pythonFiles??null,compileOk:source?.compileOk??null,testStatus:source?.testStatus||"not_run"};});
+    report.engineRegistry=engineRegistry.map(x=>{const source=pythonRunner.sources?.find(v=>v.id===x.id);return {...x,executionStatus:source?.integrationStatus||source?.status||"awaiting_first_runner",sourceCommit:source?.commit||null,pythonFiles:source?.pythonFiles??null,compileOk:source?.compileOk??null,testStatus:source?.testStatus||"not_run"};});
     report.dataSources={
       historical:{source:historical.source,sourceUrl:historical.sourceUrl,license:historical.license,attribution:historical.attribution,importedAt:historical.importedAt,sourceRows:historical.sourceRows,eligibleRows:historical.eligibleRows,events:historical.events,candidateRows:historical.candidates?.length||0},
       liveCollection:{observations:s.candidates?.length||0,uniqueEvents:new Set((s.candidates||[]).map(x=>x.eventId)).size,verifiedResults:Object.keys(s.results||{}).length}
