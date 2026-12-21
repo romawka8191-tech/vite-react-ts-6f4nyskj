@@ -194,15 +194,33 @@ def source_checkout_probe():
             item["pythonFiles"]=len(pyfiles)
             if pyfiles:
                 import compileall
-                item["compileOk"]=compileall.compile_dir(str(target),quiet=2,rx=r"/(\.git|\.venv|venv)/")
+                item["compileOk"]=compileall.compile_dir(str(target),quiet=2)
             else:
                 item["compileOk"]=True
             item["status"]="source_checkout_compiled" if item["compileOk"] else "source_compile_failed"
             if spec.get("restriction"):item["notes"].append(spec["restriction"])
             if not item["licenseFile"]:item["notes"].append("LICENSE file not found at repository root; manual license review required.")
-            if spec["probe"]=="install_test":
-                item["testStatus"]="source_compiled_tests_not_yet_adapted"
-                item["notes"].append("Upstream tests are not treated as QBA backtests; a pinned adapter and fixture mapping are required before execution.")
+            if spec["probe"]=="install_test" and item["compileOk"]:
+                import venv
+                env_dir=base/(spec["id"]+"-venv")
+                venv.EnvBuilder(with_pip=True,clear=True).create(env_dir)
+                py=env_dir/("Scripts/python.exe" if os.name=="nt" else "bin/python")
+                try:
+                    install=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check","-e",str(target),"pytest"],capture_output=True,text=True,timeout=600)
+                    if install.returncode!=0:
+                        item["testStatus"]="dependency_install_failed"
+                        item["notes"].append((install.stderr or install.stdout)[-700:])
+                    else:
+                        tests=target/"tests"
+                        if tests.exists():
+                            run=subprocess.run([str(py),"-m","pytest","-q",str(tests)],capture_output=True,text=True,timeout=600)
+                            item["testStatus"]="upstream_tests_passed" if run.returncode==0 else "upstream_tests_failed"
+                            item["notes"].append((run.stdout+"\\n"+run.stderr)[-900:])
+                        else:
+                            item["testStatus"]="no_upstream_tests_directory"
+                except subprocess.TimeoutExpired:
+                    item["testStatus"]="upstream_test_timeout"
+                    item["notes"].append("Dependency install or upstream test suite exceeded 10 minutes.")
         except Exception as exc:
             item["status"]="source_checkout_or_compile_failed"
             item["notes"].append(str(exc)[:400])
