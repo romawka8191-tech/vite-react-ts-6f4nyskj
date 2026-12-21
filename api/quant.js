@@ -15,7 +15,7 @@ export function deVig(outcomes){
   const exponent=(lo+hi)/2,pow=raw.map(p=>Math.pow(p,exponent)),sum=pow.reduce((a,b)=>a+b,0);
   return rows.map((o,i)=>({name:o.name,odds:o.odds,rawProbability:raw[i],proportionalProbability:proportional[i],powerProbability:pow[i]/sum,overround,exponent}));
 }
-const norm=s=>{const n=String(s||"").toLowerCase().replace(/ı/g,"i").replace(/ß/g,"ss").replace(/æ/g,"ae").replace(/œ/g,"oe").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/&/g," and ").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");return ["the draw","tie"].includes(n)?"draw":n};
+const norm=s=>{const n=String(s||"").toLowerCase().replace(/ı/g,"i").replace(/ß/g,"ss").replace(/æ/g,"ae").replace(/œ/g,"oe").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/&/g," and ").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ").replace(/\b([a-z])\s+([a-z])\b/g,"$1$2");return ["the draw","tie"].includes(n)?"draw":n};
 function expectedH2H(event){
   const soccer=String(event.sport_key||"").startsWith("soccer_");
   return soccer?[String(event.home_team||""),String(event.away_team||""),"Draw"]:[String(event.home_team||""),String(event.away_team||"")];
