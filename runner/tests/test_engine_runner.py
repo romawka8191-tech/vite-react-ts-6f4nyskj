@@ -36,7 +36,7 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(by_id["forecasting_platform"]["probe"],"install_test")
         self.assertEqual(by_id["quantbet"]["probe"],"install_test")
         self.assertEqual(by_id["quantbet"]["installExtra"],"dev")
-        self.assertIn("full upstream PyTorch package",by_id["quantbet"]["restriction"])
+        self.assertIn("full upstream pytorch package",by_id["quantbet"]["restriction"].lower())
 
     def test_adapter_and_packager_compile_and_keep_model_assets(self):
         adapter=ROOT/"upstream_adapter.py"
