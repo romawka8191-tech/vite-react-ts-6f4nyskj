@@ -345,7 +345,12 @@ async function runStrategyLabUI(){
     ["Макс. просадка",fmtPct(strategy.all.maxDrawdownPct),fmtPct(strategy.train.maxDrawdownPct),fmtPct(strategy.test.maxDrawdownPct)],
     ["Среднее EV / ставка",fmtPct(strategy.all.averageExpectedValue),fmtPct(strategy.train.averageExpectedValue),fmtPct(strategy.test.averageExpectedValue)],
     ["Brier score (ниже лучше)",fmtNum(strategy.all.brier),fmtNum(strategy.train.brier),fmtNum(strategy.test.brier)],
-    ["Log loss (ниже лучше)",fmtNum(strategy.all.logLoss),fmtNum(strategy.train.logLoss),fmtNum(strategy.test.logLoss)]
+    ["Log loss (ниже лучше)",fmtNum(strategy.all.logLoss),fmtNum(strategy.train.logLoss),fmtNum(strategy.test.logLoss)],
+    ["Калибровка ECE",fmtNum(strategy.all.calibration?.ece),fmtNum(strategy.train.calibration?.ece),fmtNum(strategy.test.calibration?.ece)],
+    ["Макс. серия поражений",strategy.all.risk?.maxLosingStreak??"—",strategy.train.risk?.maxLosingStreak??"—",strategy.test.risk?.maxLosingStreak??"—"],
+    ["Sharpe-like / Sortino-like",fmtNum(strategy.all.risk?.sharpeLike)+" / "+fmtNum(strategy.all.risk?.sortinoLike),fmtNum(strategy.train.risk?.sharpeLike)+" / "+fmtNum(strategy.train.risk?.sortinoLike),fmtNum(strategy.test.risk?.sharpeLike)+" / "+fmtNum(strategy.test.risk?.sortinoLike)],
+    ["ROI при ухудшении цены на 3%",fmtPct(strategy.all.stressTest?.[3]?.roi),fmtPct(strategy.train.stressTest?.[3]?.roi),fmtPct(strategy.test.stressTest?.[3]?.roi)],
+    ["CLV",strategy.all.clv?.available?"доступен":"нет closing odds",strategy.train.clv?.available?"доступен":"нет closing odds",strategy.test.clv?.available?"доступен":"нет closing odds"]
    ];
    rows.forEach(row=>{const tr=document.createElement("tr");row.forEach((v,i)=>{const cell=document.createElement(i===0?"th":"td");cell.textContent=String(v);tr.append(cell)});t.append(tr)});
    table.append(t);card.append(table);
