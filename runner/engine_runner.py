@@ -228,7 +228,7 @@ def source_checkout_probe():
                     package_arg=str(project_root)+("[dev]" if spec.get("installExtra")=="dev" else "")
                     install_args=(["pytest",*spec.get("extraPip",[])] if spec["probe"]=="source_test_only" else
                                   ["-e",package_arg,"pytest","pytest-asyncio",*spec.get("extraPip",[])])
-                    install=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check",*install_args],capture_output=True,text=True,timeout=600)
+                    install=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check",*install_args],capture_output=True,text=True,timeout=1800)
                     if install.returncode!=0:
                         item["dependenciesInstalled"]=False
                         item["testStatus"]="dependency_install_failed"
@@ -248,7 +248,7 @@ def source_checkout_probe():
                             item["testStatus"]="no_upstream_tests_directory"
                 except subprocess.TimeoutExpired:
                     item["testStatus"]="upstream_test_timeout"
-                    item["notes"].append("Dependency install or upstream test suite exceeded 10 minutes.")
+                    item["notes"].append("Dependency install or upstream test suite exceeded 30 minutes.")
         except Exception as exc:
             item["status"]="source_checkout_or_compile_failed"
             item["notes"].append(str(exc)[:400])
@@ -284,7 +284,7 @@ def run_native_upstream_adapters(report, joined, split):
             output=Path("/tmp")/("qba-"+engine+"-result.json")
             try:
                 run=subprocess.run([str(py),str(ROOT/"upstream_adapter.py"),engine,str(input_path),str(output)],
-                                   capture_output=True,text=True,timeout=300,env=run_env)
+                                   capture_output=True,text=True,timeout=1800,env=run_env)
                 if run.returncode==0 and output.exists():
                     results[engine]=json.loads(output.read_text())
                 else:
@@ -292,7 +292,7 @@ def run_native_upstream_adapters(report, joined, split):
                     source["notes"].append((run.stdout+"\\n"+run.stderr)[-1500:])
             except subprocess.TimeoutExpired:
                 source_ok=False
-                source["notes"].append(engine+" adapter execution exceeded five minutes.")
+                source["notes"].append(engine+" adapter execution exceeded thirty minutes.")
         source["integrationStatus"]="native_library_executed_on_qba_fixtures" if source_ok else "adapter_execution_failed"
     return results
 
