@@ -71,3 +71,90 @@ export function clv(openOdds,closeOdds){
   if(!(a>1&&b>1))return null;
   return b/a-1;
 }
+
+export function poissonPMF(k,lambda){
+  if(k<0||!Number.isInteger(k)||!(lambda>=0))return 0;
+  let p=Math.exp(-lambda);for(let i=1;i<=k;i++)p*=lambda/i;return p;
+}
+export function fitFootballModel(history,fixture){
+  const valid=(history||[]).filter(x=>x&&x.home&&x.away&&x.home!==x.away&&Number.isFinite(Number(x.homeGoals))&&Number.isFinite(Number(x.awayGoals))&&Number(x.homeGoals)>=0&&Number(x.awayGoals)>=0);
+  if(valid.length<30)return {status:"insufficient_history",matches:valid.length,required:30,reason:"Нужно минимум 30 завершённых матчей сопоставимой лиги; состав команд и счёт должны быть проверены."};
+  const teams=[...new Set(valid.flatMap(x=>[x.home,x.away]))];
+  const homeAvg=valid.reduce((s,x)=>s+Number(x.homeGoals),0)/valid.length;
+  const awayAvg=valid.reduce((s,x)=>s+Number(x.awayGoals),0)/valid.length;
+  const avg=(a,b)=>a.reduce((s,x)=>s+Number(x[b]),0)/a.length;
+  const attack={},defence={},homeGames={},awayGames={};
+  for(const t of teams){
+    const h=valid.filter(x=>x.home===t),a=valid.filter(x=>x.away===t);
+    homeGames[t]=h.length;awayGames[t]=a.length;
+    attack[t]=((avg(h,"homeGoals")/(homeAvg||1))*(h.length/(h.length+8))+(avg(a,"awayGoals")/(awayAvg||1))*(a.length/(a.length+8)))/Math.max(.0001,(h.length/(h.length+8)+a.length/(a.length+8)));
+    defence[t]=((avg(h,"awayGoals")/(awayAvg||1))*(h.length/(h.length+8))+(avg(a,"homeGoals")/(homeAvg||1))*(a.length/(a.length+8)))/Math.max(.0001,(h.length/(h.length+8)+a.length/(a.length+8)));
+  }
+  if(!attack[fixture.home]||!attack[fixture.away])return {status:"unseen_team",matches:valid.length,reason:"Одна из команд отсутствует в проверенной исторической выборке."};
+  const lambdaHome=homeAvg*attack[fixture.home]*defence[fixture.away];
+  const lambdaAway=awayAvg*attack[fixture.away]*defence[fixture.home];
+  const maxGoals=10, matrix=[];
+  let pHome=0,pDraw=0,pAway=0,total=0;
+  for(let h=0;h<=maxGoals;h++)for(let a=0;a<=maxGoals;a++){
+    let p=poissonPMF(h,lambdaHome)*poissonPMF(a,lambdaAway);
+    if(h===0&&a===0)p*=1-lambdaHome*lambdaAway*0.05;
+    if(h===0&&a===1)p*=1+lambdaHome*0.05;
+    if(h===1&&a===0)p*=1+lambdaAway*0.05;
+    if(h===1&&a===1)p*=1-0.05;
+    matrix.push({homeGoals:h,awayGoals:a,p});total+=p;
+  }
+  for(const x of matrix){const p=x.p/total;if(x.homeGoals>x.awayGoals)pHome+=p;else if(x.homeGoals===x.awayGoals)pDraw+=p;else pAway+=p}
+  return {status:"experimental",model:"regularized_team_strength_poisson_dc_approx",matches:valid.length,leagueHomeGoals:homeAvg,leagueAwayGoals:awayAvg,lambdaHome,lambdaAway,probabilities:[{selection:fixture.home,probability:pHome},{selection:"Draw",probability:pDraw},{selection:fixture.away,probability:pAway}],warning:"Экспериментальная модель с простой регуляризацией и приближённой low-score correction; не использовать как независимую оценку до league-specific walk-forward калибровки."};
+}
+export function bootstrapMeanCI(values,iterations=1000){
+  const v=values.filter(Number.isFinite);if(v.length<2)return {low:null,high:null,n:v.length};
+  let seed=918273;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+  const means=[];for(let i=0;i<iterations;i++){let s=0;for(let j=0;j<v.length;j++)s+=v[Math.floor(rnd()*v.length)];means.push(s/v.length)}
+  means.sort((a,b)=>a-b);return {low:means[Math.floor(iterations*.025)],high:means[Math.floor(iterations*.975)],n:v.length,iterations,method:"match-level percentile bootstrap; deterministic seed"};
+}
+export function simulateStrategy(candidates,results,strategy){
+  const byEvent=new Map();
+  for(const c of candidates||[]){
+    const r=results?.[c.eventId];if(!r?.completed||!Array.isArray(r.scores)||!c.completeMarket)continue;
+    const h=r.scores.find(x=>String(x.name||"").toLowerCase()===String(r.home||"").toLowerCase());
+    const a=r.scores.find(x=>String(x.name||"").toLowerCase()===String(r.away||"").toLowerCase());
+    if(!h||!a)continue;
+    const hs=Number(h.score),as=Number(a.score);if(!Number.isFinite(hs)||!Number.isFinite(as))continue;
+    const actual=hs===as?"draw":hs>as?r.home:r.away;
+    const odds=Number(c.firstOdds||c.bestOdds),p=Number(c.consensusProbability),edge=Number(c.edgeVsConsensus);
+    if(!(odds>1&&p>0&&p<1))continue;
+    const pick=String(c.selection||"").toLowerCase(),isWin=pick===String(actual).toLowerCase()||(actual==="draw"&&["draw","tie","the draw"].includes(pick));
+    const key=c.eventId;
+    if(!byEvent.has(key))byEvent.set(key,[]);
+    byEvent.get(key).push({eventId:key,commenceTime:c.commenceTime,odds,probability:p,edge,won:isWin,selection:c.selection,market:"h2h"});
+  }
+  const all=[...byEvent.values()].flat();
+  const filters={
+    "market_favourite":x=>x.probability>=.5,
+    "market_underdog":x=>x.probability<=.33,
+    "market_edge_2pct":x=>x.edge>=.02,
+    "market_edge_5pct":x=>x.edge>=.05,
+    "market_edge_10pct":x=>x.edge>=.10
+  };
+  const out=[];
+  for(const [name,fn] of Object.entries(filters)){
+    const selected=all.filter(fn).sort((a,b)=>Date.parse(a.commenceTime)-Date.parse(b.commenceTime));
+    let bank=0,peak=0,maxDD=0,wins=0;
+    const returns=[];
+    for(const x of selected){const pnl=x.won?x.odds-1:-1;bank+=pnl;peak=Math.max(peak,bank);maxDD=Math.max(maxDD,peak-bank);if(x.won)wins++;returns.push(pnl)}
+    const ci=bootstrapMeanCI(returns);
+    const split=chronologicalSplit(selected,.7);
+    const test=split.test;const testPnl=test.reduce((s,x)=>s+(x.won?x.odds-1:-1),0);
+    out.push({strategy:name,n:selected.length,wins,hitRate:selected.length?wins/selected.length:null,profitUnits:bank,roi:selected.length?bank/selected.length:null,maxDrawdownUnits:maxDD,meanUnitReturnCI:ci,walkForward:{train:split.train.length,test:test.length,testProfitUnits:testPnl,testROI:test.length?testPnl/test.length:null,cutoff:split.cutoff},status:"exploratory_market_baseline",note:"Рыночные вероятности — не независимый прогноз; selection-level outcomes correlated by event. Не допускать к экспрессам."});
+  }
+  return out;
+}
+export function evaluateSixLegCoupon(legs){
+  if(!Array.isArray(legs)||legs.length!==6)return {eligible:false,reason:"В экспрессе должно быть ровно шесть событий."};
+  const ids=legs.map(x=>String(x.eventId||""));
+  if(ids.some(x=>!x)||new Set(ids).size!==6)return {eligible:false,reason:"Нужны шесть уникальных подтверждённых ID событий."};
+  const bad=legs.find(x=>!(Number(x.odds)>1)||!x.source||!x.checkedAt||!x.commenceTime||Date.parse(x.commenceTime)<=Date.now()||x.market!=="h2h");
+  if(bad)return {eligible:false,reason:"Есть событие без проверенного будущего времени, цены, источника или поддерживаемого рынка."};
+  if(legs.some(x=>!x.completeMarket||!Number.isFinite(Number(x.independentProbability))))return {eligible:false,reason:"Нет полной линии и независимой, проверенной вероятности для каждого плеча."};
+  return {eligible:false,reason:"Шесть событий прошли базовую проверку, но совместная вероятность и корреляции ещё не валидированы. Shield остаётся закрытым.",jointProbability:null};
+}
