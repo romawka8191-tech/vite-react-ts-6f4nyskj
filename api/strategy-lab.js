@@ -1,6 +1,7 @@
 import { get, put } from "@vercel/blob";
 import { runStrategyLab } from "./quant.js";
-import { buildHistoricalSample } from "./historical-sample.js";
+import { buildHistoricalSample, parseCSV } from "./historical-sample.js";
+import { compareTipsAuditPredictions } from "./prediction-comparison.js";
 import { runTipsAuditBenchmark } from "./external-benchmark.js";
 import { engineRegistry, excludedSources } from "../lib/engine-registry.js";
 import { buildEngineAdapterRequest, adapterManifest } from "../lib/engine-adapter.js";
@@ -30,16 +31,12 @@ async function loadHistorical(){
   return sample;
 }
 async function loadTipsAudit(refresh=false){
-  if(!refresh){
-    const cached=await get(TIPS_REPORT_PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});
-    if(cached)return JSON.parse(await new Response(cached.stream).text());
-  }
   let csv="";
   if(!refresh){
     const stored=await get(TIPS_CSV_PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});
     if(stored)csv=await new Response(stored.stream).text();
   }
-  if(!csv){
+  if(!csv||refresh){
     const response=await fetch(TIPS_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"}});
     if(!response.ok)throw Error("Не удалось получить архив TipsAudit: HTTP "+response.status);
     csv=await response.text();
@@ -47,14 +44,15 @@ async function loadTipsAudit(refresh=false){
   }
   const report=runTipsAuditBenchmark(csv);
   await put(TIPS_REPORT_PATH,JSON.stringify(report),{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN,addRandomSuffix:false,allowOverwrite:true,contentType:"application/json"});
-  return report;
+  return {report,csv};
 }
 const number=(v,d,min,max)=>{const n=Number(v);return Number.isFinite(n)?Math.max(min,Math.min(max,n)):d};
 export default async function handler(req,res){
   res.setHeader("Cache-Control","no-store");
   if(req.method!=="GET")return res.status(405).json({ok:false,error:"Method not allowed"});
   try{
-    const [s,historical,externalBenchmark]=await Promise.all([read(),loadHistorical(),loadTipsAudit(req.query?.refresh==="1")]);
+    const [s,historical,tipsAudit]=await Promise.all([read(),loadHistorical(),loadTipsAudit(req.query?.refresh==="1")]);
+    const externalBenchmark=tipsAudit.report;
     const options={
       stake:number(req.query?.stake,1,.01,1000),
       commissionPct:number(req.query?.commission,2,0,20),
@@ -65,6 +63,7 @@ export default async function handler(req,res){
     const results={...(historical.results||{}),...(s.results||{})};
     const report=runStrategyLab(candidates,results,options);
     report.externalBenchmark=externalBenchmark;
+    report.predictionComparison=compareTipsAuditPredictions(parseCSV(tipsAudit.csv),candidates,results);
     const adapter=buildEngineAdapterRequest({
       engineId:"native_qba",candidates,results,
       stake:options.stake,commissionPct:options.commissionPct,
