@@ -7,6 +7,8 @@ on:
     branches: [main]
     paths:
       - "runner/**"
+      - "api/agents.js"
+      - "api/strategy-lab.js"
       - ".github/workflows/python-runner.yml"
 permissions:
   contents: read
