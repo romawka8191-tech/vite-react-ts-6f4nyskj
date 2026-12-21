@@ -61,7 +61,7 @@ export function compareTipsAuditPredictions(csvRows,qbaCandidates=[],qbaResults=
       sameTopPick:qbaTopPick===extTopPick,
       qbaProbabilityForExternalPick:extPick.split("").reduce((s,k)=>s+(qbaP[k==="1"?"home":k==="X"?"draw":"away"]||0),0),
       qbaResult:qbaActual,externalResult:extActual,
-      qbaCorrect:qbaActual?extPick.split("").some(k=>k===qbaActual):null,
+      externalPickCorrect:extPick.split("").includes(extActual),
       externalCorrect:extPick.split("").includes(extActual),
       resultAgreement:qbaActual? qbaActual===extActualInQba:null,
       orientation:swapped?"swapped":"same",
