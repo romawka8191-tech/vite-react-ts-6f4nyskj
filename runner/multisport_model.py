@@ -6,7 +6,10 @@ from __future__ import annotations
 import json, math, os
 from datetime import datetime, timezone
 from pathlib import Path
-import multisport_benchmark as bench
+try:
+    from . import multisport_benchmark as bench
+except ImportError:
+    import multisport_benchmark as bench
 
 def nll(rows, temperature):
     total=0.0
