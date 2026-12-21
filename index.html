@@ -345,6 +345,29 @@ async function runStrategyLabUI(){
    (ext.caveats||[]).forEach(w=>{const p=document.createElement("p");p.className="note";p.textContent="• "+w;extCard.append(p)});
    root.append(extCard);
   }
+  const cmp=report.predictionComparison;
+  if(cmp){
+   const cmpCard=document.createElement("div");cmpCard.className="history";
+   const cmpTitle=document.createElement("b");cmpTitle.textContent="Сравнение прогнозов на одних и тех же матчах";cmpCard.append(cmpTitle);
+   const cmpMeta=document.createElement("p");cmpMeta.className="note";
+   cmpMeta.textContent="Совпавших матчей: "+cmp.matchedFixtures+" · без пары в QBA: "+cmp.unmatchedQbaFixtures+" · одинаковый самый вероятный исход: "+cmp.sameTopPickCount+" ("+(cmp.sameTopPickRate==null?"—":(cmp.sameTopPickRate*100).toFixed(1)+"%")+") · верных прогнозов внешнего журнала: "+cmp.externalPickCorrectCount+" · точность топ-исхода QBA на рассчитанных совпадениях: "+(cmp.qbaTopPickHitRate==null?"—":(cmp.qbaTopPickHitRate*100).toFixed(1)+"%")+".";
+   cmpCard.append(cmpMeta);
+   if(!cmp.comparisons?.length){
+    const empty=document.createElement("p");empty.className="note";empty.textContent="В текущих данных нет подтверждённых совпадающих матчей. Система не сравнивает разные матчи и не подменяет отсутствие пары приблизительным совпадением.";cmpCard.append(empty);
+   }else{
+    const wrap=document.createElement("div");wrap.className="tablewrap";const table=document.createElement("table");
+    const head=document.createElement("tr");["Матч","Прогноз TipsAudit","Вероятность","Топ QBA","Вероятность QBA","Совпадение","Результат"].forEach(x=>{const th=document.createElement("th");th.textContent=x;head.append(th)});table.append(head);
+    const pct=x=>x==null||!Number.isFinite(x)?"—":(x*100).toFixed(1)+"%";
+    cmp.comparisons.forEach(x=>{
+     const tr=document.createElement("tr");
+     const vals=[x.event+" · "+new Date(x.kickoff).toLocaleDateString("ru-RU"),x.externalPick,pct(x.externalPickProbability),x.qbaTopPick||"—",pct(x.qbaTopProbability),x.sameTopPick?"Да":"Нет",x.qbaResult?(x.qbaResult===x.externalResult?"Сверен":"Проверить ориентацию"):"Ожидает результата"];
+     vals.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td)});table.append(tr);
+    });
+    wrap.append(table);cmpCard.append(wrap);
+    const detail=document.createElement("p");detail.className="meta";detail.textContent="Сравнение по совпадению команд и времени начала (допуск 6 часов), с проверкой перестановки хозяев и гостей. Рыночные вероятности QBA и TipsAudit не являются независимыми AI-моделями.";cmpCard.append(detail);
+   }
+   root.append(cmpCard);
+  }
   report.strategies.forEach(strategy=>{
    const card=document.createElement("div");card.className="history";
    const heading=document.createElement("div");heading.className="row";
