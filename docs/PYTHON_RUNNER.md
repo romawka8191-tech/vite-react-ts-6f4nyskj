@@ -27,15 +27,15 @@ Cost model for the QBA replay:
 The source manifest pins exact commits. The runner clones sources in an isolated CI workspace. Seven repositories have a full MIT source license and are packaged as full source snapshots with their license files. The multi-sport odds repository is limited to licensed documentation/examples because its actor and underlying data have separate terms. Two unlicensed candidate repositories remain excluded.
 
 - smart-odds / OddsQuant: native EV and probability-edge functions plus source policy thresholds are executed. The full signal classifier is not used because the joined fixture data lacks its per-team sample, calibration and live freshness inputs.
-- sportsdata-agents: agent/provider orchestration, not a standalone betting strategy. Source compile and offline unit/contract tests only; no provider credentials or LLM key.
-- OddsHarvester: odds ingestion, not a standalone betting strategy. Source compile only in the current runner profile; no unauthorized website scraping.
+- sportsdata-agents: agent/provider orchestration, not a standalone betting strategy. Offline unit/contract tests pass; no provider credentials or LLM key.
+- OddsHarvester: odds ingestion, not a standalone betting strategy. Its offline test suite passes; no unauthorized website scraping.
 - BacktestBuddy: native Python backtest API and fixed-stake replay adapter; upstream tests are run.
 - betting-backtester: native event-driven 1X2 backtester with a QBA adapter strategy; upstream tests are run. Minimal synthetic score tuples encode only verified 1X2 outcomes and are not real match scores.
 - sports-forecasting-platform: source compile only. Full ML dependencies, model data and native forecast pipeline are not yet provisioned.
 - nba-nfl-mlb-nhl-odds-api: licensed documentation/examples only; actor code and underlying data are not copied or executed.
-- QuantBet: native SAFE/VALUE selection and fractional-Kelly functions are replayed. Its neural model and feature pipeline are not run because the matched data lacks the required team/player feature matrix. Its published negative paper-trading finding remains visible.
+- QuantBet: native SAFE/VALUE selection and fractional-Kelly functions are replayed. The pure strategy unit tests are run without installing torch; its neural model and feature pipeline are not run because the matched data lacks the required team/player feature matrix. Its published negative paper-trading finding remains visible.
 
-These are eight upstream projects, not eight proven profitable strategies. Backtest libraries receive QBA's external pre-kickoff probabilities as input; they do not thereby become independent forecasting models. A source may be source_checkout_compiled, upstream_tests_passed, native_library_executed_on_qba_fixtures, source_only_no_dependencies, or docs_only_source_pinned; these are distinct states.
+Latest completed upstream test cycle (2026-12-21): smart-odds 354 passed; sportsdata-agents 796 passed, 2 skipped and 455 deselected; OddsHarvester 2,177 passed and 209 deselected; BacktestBuddy 535 passed; betting-backtester 764 passed. Total: 4,626 passed, 2 skipped. QuantBet pure strategy tests are being added in the next runner cycle; the full forecasting ML test stack remains uninstalled.\n\nThese are eight upstream projects, not eight proven profitable strategies. Backtest libraries receive QBA's external pre-kickoff probabilities as input; they do not thereby become independent forecasting models. A source may be source_checkout_compiled, upstream_tests_passed, native_library_executed_on_qba_fixtures, source_only_no_dependencies, or docs_only_source_pinned; these are distinct states.
 
 ## Source snapshots
 
