@@ -1,13 +1,23 @@
 import { get, put } from "@vercel/blob";
+import { createHash } from "node:crypto";
 import { analyzeH2H } from "./quant.js";
+import { buildHistoricalSample } from "./historical-sample.js";
+import { runTipsAuditBenchmark } from "./external-benchmark.js";
 const PATH="quantum-betting-analytics/agents-state.json";
 const BASE="https://api.the-odds-api.com/v4";
 const DAILY_CAP=12;
+const HIST_PATH="quantum-betting-analytics/historical-sharpapi-2026-v2.json";
+const HIST_RAW_PATH="quantum-betting-analytics/sharpapi-worldcup-2026-source.csv";
+const HIST_URL="https://raw.githubusercontent.com/Sharp-API/SharpAPI-Sample-Data/main/data/worldcup_2026_odds_snapshot.csv";
+const TIPS_CSV_PATH="quantum-betting-analytics/tipsaudit-predictions-all.csv";
+const TIPS_REPORT_PATH="quantum-betting-analytics/tipsaudit-benchmark-report.json";
+const TIPS_URL="https://raw.githubusercontent.com/tipsaudit/track-record-public/main/datasets/tipsaudit-predictions-all.csv";
+const SCRAPER_TTL=24*60*60*1000;
 const day=()=>new Date().toISOString().slice(0,10);
-const fresh=()=>({version:2,catalog:null,cursor:0,daily:{day:day(),calls:0},runs:[],candidates:[],rejected:[],results:{},scoreChecks:{},lastRun:null,lastError:null});
+const fresh=()=>({version:2,catalog:null,cursor:0,daily:{day:day(),calls:0},runs:[],candidates:[],rejected:[],results:{},scoreChecks:{},lastRun:null,lastError:null,scrapers:{}});
 const token=()=>process.env.BLOB_READ_WRITE_TOKEN;
 async function read(){
-  try{const b=await get(PATH,{access:"private",token:token()});if(!b)return fresh();const x=JSON.parse(await new Response(b.stream).text());return {...fresh(),...x,daily:x.daily||{day:day(),calls:0},results:x.results||{},scoreChecks:x.scoreChecks||{}}}
+  try{const b=await get(PATH,{access:"private",token:token()});if(!b)return fresh();const x=JSON.parse(await new Response(b.stream).text());return {...fresh(),...x,daily:x.daily||{day:day(),calls:0},results:x.results||{},scoreChecks:x.scoreChecks||{},scrapers:x.scrapers||{}}}
   catch(e){if(/not found|does not exist|404/i.test(String(e?.message||e)))return fresh();throw e}
 }
 async function write(s){s.updatedAt=new Date().toISOString();await put(PATH,JSON.stringify(s),{access:"private",token:token(),addRandomSuffix:false,allowOverwrite:true,contentType:"application/json"})}
@@ -66,7 +76,7 @@ function labReport(s){
   const quotes=rows.reduce((n,c)=>n+(c.quoteHistory?.length||1),0);
   return {status:"data_collection",observations:rows.length,uniqueEvents:groups.size,quoteSnapshots:quotes,resultsFetched:Object.keys(s.results||{}).length,completedEvents:trackedCompleted,calibratedEvents:evaluated,settledSelections,wins,losses,brierScore:evaluated?brierTotal/evaluated:null,logLoss:evaluated?logLossTotal/evaluated:null,unsettledEvents:Math.max(0,groups.size-trackedCompleted),backtestStatus:"not_ready",evaluation:"market_probability_calibration",note:"Калибровка считается только по матчам с проверенными итоговыми счётом обеих команд и полным набором рыночных исходов. Это не ROI и не доказательство прибыльной стратегии."};
 }
-function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,daily:s.daily,catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalRejected:s.rejected?.length||0,lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentRejected:(s.rejected||[]).slice(0,30)}}
+function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,daily:s.daily,scrapers:s.scrapers||{},catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalRejected:s.rejected?.length||0,lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentRejected:(s.rejected||[]).slice(0,30)}}
 async function collectOneResultSet(s,run){
   const now=Date.now(),graceMs=3*60*60*1000;
   const unresolved=(s.candidates||[]).filter(c=>Number.isFinite(Date.parse(c.commenceTime))&&Date.parse(c.commenceTime)<=now&&!s.results?.[c.eventId]);
@@ -93,6 +103,73 @@ async function collectOneResultSet(s,run){
   }
   run.apiRemainingAfterScores=q.remaining;
   run.agents.ResultCollector={status:"completed",sport,eventsReturned:(q.data||[]).length,finalResultsSaved:saved,pendingEvents,checkedAt,source:"The Odds API Scores",nextCheckAt:new Date(Date.parse(checkedAt)+2*60*60*1000).toISOString()};
+}
+async function readBlobText(path){
+  try{const b=await get(path,{access:"private",token:token()});return b?await new Response(b.stream).text():null}
+  catch(e){if(/not found|does not exist|404/i.test(String(e?.message||e)))return null;throw e}
+}
+async function saveBlob(path,content,contentType){
+  await put(path,content,{access:"private",token:token(),addRandomSuffix:false,allowOverwrite:true,contentType});
+}
+const sha256=value=>createHash("sha256").update(value).digest("hex");
+async function runScraperHub(s,run){
+  const checkedAt=new Date().toISOString(),sources={},errors=[];
+  // SharpAPI: licensed historical odds snapshot; kept separate from live QBA signals.
+  try{
+    let sample=null,raw=await readBlobText(HIST_RAW_PATH),fetched=false;
+    const previous=s.scrapers?.sharpapi||{};
+    const due=!raw||!previous.fetchedAt||Date.now()-Date.parse(previous.fetchedAt)>=SCRAPER_TTL;
+    if(due){
+      const response=await fetch(HIST_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"}});
+      if(!response.ok)throw Error("SharpAPI HTTP "+response.status);
+      raw=await response.text();
+      if(raw.length<100)throw Error("SharpAPI CSV is unexpectedly small");
+      sample=buildHistoricalSample(raw);
+      if(!sample.events.length)throw Error("SharpAPI source contains no validated pilot events");
+      await saveBlob(HIST_RAW_PATH,raw,"text/csv");
+      await saveBlob(HIST_PATH,JSON.stringify(sample),"application/json");
+      fetched=true;
+    }else{
+      const cached=await readBlobText(HIST_PATH);
+      if(cached)sample=JSON.parse(cached);
+      else if(raw){sample=buildHistoricalSample(raw);await saveBlob(HIST_PATH,JSON.stringify(sample),"application/json")}
+    }
+    if(!sample){
+      const cached=await readBlobText(HIST_PATH);
+      if(cached)sample=JSON.parse(cached);
+    }
+    if(!sample)throw Error("No SharpAPI cache or source data");
+    const digest=raw?sha256(raw):sha256(JSON.stringify(sample));
+    s.scrapers.sharpapi={status:fetched?"refreshed":"cached",source:"SharpAPI World Cup 2026 odds sample",sourceUrl:"https://github.com/Sharp-API/SharpAPI-Sample-Data",license:"CC BY 4.0",attribution:"Odds data from SharpAPI (sharpapi.io), Sports Betting Odds Sample Dataset, 2026.",fetchedAt:fetched?checkedAt:(previous.fetchedAt||sample.importedAt||null),checkedAt,sha256:digest,hashOf:raw?"source_csv":"cached_structured_sample",sourceRows:sample.sourceRows,eligibleRows:sample.eligibleRows,events:sample.events?.length||0,candidateRows:sample.candidates?.length||0};
+    sources.sharpapi={...s.scrapers.sharpapi};
+  }catch(e){errors.push({source:"SharpAPI",error:String(e?.message||e)});sources.sharpapi={status:"error",error:String(e?.message||e)}}
+  // TipsAudit: public CC BY 4.0 track record; benchmark only, never QBA model history.
+  try{
+    let csv=await readBlobText(TIPS_CSV_PATH),report=null,fetched=false;
+    const previous=s.scrapers?.tipsaudit||{};
+    const due=!csv||!previous.fetchedAt||Date.now()-Date.parse(previous.fetchedAt)>=SCRAPER_TTL;
+    if(due){
+      const response=await fetch(TIPS_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"}});
+      if(!response.ok)throw Error("TipsAudit HTTP "+response.status);
+      csv=await response.text();
+      if(csv.length<100)throw Error("TipsAudit CSV is unexpectedly small");
+      report=runTipsAuditBenchmark(csv);
+      await saveBlob(TIPS_CSV_PATH,csv,"text/csv");
+      await saveBlob(TIPS_REPORT_PATH,JSON.stringify(report),"application/json");
+      fetched=true;
+    }else{
+      const cached=await readBlobText(TIPS_REPORT_PATH);
+      if(cached)report=JSON.parse(cached);
+      else if(csv){report=runTipsAuditBenchmark(csv);await saveBlob(TIPS_REPORT_PATH,JSON.stringify(report),"application/json")}
+    }
+    if(!report&&csv)report=runTipsAuditBenchmark(csv);
+    if(!report)throw Error("No TipsAudit cache or source data");
+    s.scrapers.tipsaudit={status:fetched?"refreshed":"cached",source:"TipsAudit public track record",sourceUrl:"https://github.com/tipsaudit/track-record-public",datasetUrl:"https://github.com/tipsaudit/track-record-public/blob/main/datasets/tipsaudit-predictions-all.csv",license:"CC BY 4.0",attribution:"TipsAudit public track record dataset, CC BY 4.0. Source: https://tipsaudit.com",fetchedAt:fetched?checkedAt:(previous.fetchedAt||report.importedAt||null),checkedAt,sha256:csv?sha256(csv):null,sourceRows:report.sourceRows,eligibleRows:report.eligibleRows,voidRows:report.voidRows,mismatches:report.mismatchedOutcomeRows,dateFrom:report.dateFrom,dateTo:report.dateTo,role:"external_benchmark_only"};
+    sources.tipsaudit={...s.scrapers.tipsaudit};
+  }catch(e){errors.push({source:"TipsAudit",error:String(e?.message||e)});sources.tipsaudit={status:"error",error:String(e?.message||e)}}
+  // OddsPortal is intentionally not scraped: its terms prohibit scraping/aggregation without express consent.
+  sources.oddsportal={status:"blocked_by_terms",source:"OddsPortal / OddsHarvester",note:"Не подключён: условия OddsPortal запрещают scraping/aggregation без express consent."};
+  run.agents.ScraperHub={status:errors.length===2?"error":errors.length?"partial":"completed",checkedAt,sources,errors,sourceCount:Object.keys(sources).length,note:"SharpAPI и TipsAudit загружаются из публичных CSV с CC BY 4.0. TipsAudit остаётся только внешним benchmark; OddsPortal не сканируется без разрешения владельца."};
 }
 async function execute(trigger){
  const s=await read();reset(s);const run={id:"run_"+Date.now(),trigger,startedAt:new Date().toISOString(),status:"running",agents:{},eventCount:0,candidateCount:0,approvedCount:0,rejectedCount:0};
@@ -140,9 +217,10 @@ async function execute(trigger){
   s.candidates=[...candidates.map(c=>({...c,decision:"watching",runId:run.id,rejectionReasons:["Lab собирает историю; Shield закрыт до проверки стратегии."]})),...(s.candidates||[])].slice(0,3000);
   s.rejected=[...rejected.map(x=>({event:x.c.event,selection:x.c.selection,reason:x.reasons.join(" "),checkedAt:at,runId:run.id})),...(s.rejected||[])].slice(0,3000);
   run.agents.Journal={status:"completed",newUniqueCandidates:candidates.length,updatedQuoteSeries:run.updatedExistingCandidates,rejectedLogged:rejected.length};
+  await runScraperHub(s,run);
   await collectOneResultSet(s,run);
   run.agents.Lab={...labReport(s),status:"data_collection",note:"Сбор и сверка результатов выполняются автоматически. Показатели описательные; решение о стратегии и допуске не принимается."};
-  run.agents.Coordinator={status:"completed",sequence:["Scout","Analyst","ResultCollector","Lab","Shield","Journal"],note:"Уникальные исходы дедуплицированы, котировки накапливаются во временном ряду; Shield остаётся заблокированным."};
+  run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","Analyst","ResultCollector","Lab","Shield","Journal"],note:"Уникальные исходы дедуплицированы, котировки накапливаются во временном ряду; Shield остаётся заблокированным."};
   run.status="completed";run.finishedAt=new Date().toISOString();s.lastRun=run;s.lastError=null;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)};
  }catch(e){run.status="error";run.error=String(e?.message||e);run.finishedAt=new Date().toISOString();run.agents.Coordinator={status:"error",note:"Остановлено безопасно; причина записана."};s.lastRun=run;s.lastError={message:run.error,at:run.finishedAt};s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:false,run,state:pub(s)}}
 }
