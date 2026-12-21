@@ -68,11 +68,23 @@ function labReport(s){
 }
 function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,daily:s.daily,catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalRejected:s.rejected?.length||0,lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentRejected:(s.rejected||[]).slice(0,30)}}
 async function collectOneResultSet(s,run){
-  const now=Date.now();
-  const pending=(s.candidates||[]).filter(c=>Date.parse(c.commenceTime)<=now&&!s.results?.[c.eventId]);
-  const sports=[...new Set(pending.map(c=>c.sportKey).filter(Boolean))].sort((a,b)=>(Date.parse(s.scoreChecks?.[a]||"1970-01-01")-Date.parse(s.scoreChecks?.[b]||"1970-01-01")));
-  const sport=sports.find(k=>!s.scoreChecks?.[k]||now-Date.parse(s.scoreChecks[k])>=2*60*60*1000);
-  if(!sport||s.daily.calls>=DAILY_CAP||s.quotaStop){run.agents.ResultCollector={status:sport?"waiting_quota":"waiting_events",pendingEvents:new Set(pending.map(c=>c.eventId)).size,note:sport?"Ожидает свободной API-квоты.":"Нет начавшихся матчей с незаполненным результатом."};return}
+  const now=Date.now(),graceMs=3*60*60*1000;
+  const unresolved=(s.candidates||[]).filter(c=>Number.isFinite(Date.parse(c.commenceTime))&&Date.parse(c.commenceTime)<=now&&!s.results?.[c.eventId]);
+  const ready=unresolved.filter(c=>now-Date.parse(c.commenceTime)>=graceMs);
+  const recent=unresolved.filter(c=>now-Date.parse(c.commenceTime)<graceMs);
+  const sports=[...new Set(ready.map(c=>c.sportKey).filter(Boolean))].sort((a,b)=>(Date.parse(s.scoreChecks?.[a]||"1970-01-01")-Date.parse(s.scoreChecks?.[b]||"1970-01-01")));
+  const dueSports=sports.filter(k=>!s.scoreChecks?.[k]||now-Date.parse(s.scoreChecks[k])>=2*60*60*1000);
+  const sport=dueSports[0];
+  const pendingEvents=new Set(unresolved.map(c=>c.eventId)).size;
+  if(!sport){
+    const future=(s.candidates||[]).filter(c=>Number.isFinite(Date.parse(c.commenceTime))&&Date.parse(c.commenceTime)>now);
+    const nextKickoff=future.length?new Date(Math.min(...future.map(c=>Date.parse(c.commenceTime)))).toISOString():null;
+    const nextCheckAt=sports.length?new Date(Math.min(...sports.map(k=>Date.parse(s.scoreChecks[k])+2*60*60*1000))).toISOString():null;
+    const status=dueSports.length===0&&sports.length>0?"waiting_cooldown":recent.length?"waiting_completion_window":"waiting_events";
+    run.agents.ResultCollector={status,pendingEvents,recentlyStartedEvents:new Set(recent.map(c=>c.eventId)).size,upcomingEvents:new Set(future.map(c=>c.eventId)).size,nextKickoff,nextCheckAt,note:status==="waiting_cooldown"?"Результаты уже запрашивались; следующая проверка после защитного интервала.":status==="waiting_completion_window"?"Матчи начались недавно; сборщик ждёт вероятного завершения, чтобы не тратить запросы впустую.":"Нет матчей, готовых к проверке результата."};
+    return;
+  }
+  if(s.daily.calls>=DAILY_CAP||s.quotaStop){run.agents.ResultCollector={status:"waiting_quota",pendingEvents,note:"Ожидает свободной API-квоты."};return}
   const q=await api(s,BASE+"/sports/"+encodeURIComponent(sport)+"/scores/?daysFrom=3&dateFormat=iso","results");
   const checkedAt=new Date().toISOString();s.scoreChecks[sport]=checkedAt;
   let saved=0;
@@ -80,7 +92,7 @@ async function collectOneResultSet(s,run){
     if(e.completed&&Array.isArray(e.scores)&&e.id){const vals=e.scores.map(x=>({name:String(x.name||"").trim(),score:Number(x.score)}));const h=vals.find(x=>x.name.toLowerCase()===String(e.home_team||"").trim().toLowerCase());const a=vals.find(x=>x.name.toLowerCase()===String(e.away_team||"").trim().toLowerCase());if(h&&a&&Number.isFinite(h.score)&&Number.isFinite(a.score)){s.results[e.id]={eventId:e.id,sportKey:sport,home:e.home_team,away:e.away_team,commenceTime:e.commence_time,completed:true,scores:e.scores,homeScore:h.score,awayScore:a.score,source:"The Odds API Scores",checkedAt};saved++}}
   }
   run.apiRemainingAfterScores=q.remaining;
-  run.agents.ResultCollector={status:"completed",sport,eventsReturned:(q.data||[]).length,finalResultsSaved:saved,checkedAt,source:"The Odds API Scores"};
+  run.agents.ResultCollector={status:"completed",sport,eventsReturned:(q.data||[]).length,finalResultsSaved:saved,pendingEvents,checkedAt,source:"The Odds API Scores",nextCheckAt:new Date(Date.parse(checkedAt)+2*60*60*1000).toISOString()};
 }
 async function execute(trigger){
  const s=await read();reset(s);const run={id:"run_"+Date.now(),trigger,startedAt:new Date().toISOString(),status:"running",agents:{},eventCount:0,candidateCount:0,approvedCount:0,rejectedCount:0};
