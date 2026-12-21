@@ -209,7 +209,7 @@ def source_checkout_probe():
             if spec["probe"]=="source_only":
                 item["testStatus"]="source_only_no_dependencies"
                 item["notes"].append("Source compiled; native model replay requires a separately provisioned dependency/data environment.")
-            if spec["probe"]=="install_test" and item["compileOk"]:
+            if spec["probe"] in ("install_test","source_test_only") and item["compileOk"]:
                 import venv
                 env_dir=base/(spec["id"]+"-venv")
                 item["_venvPath"]=str(env_dir)
@@ -226,7 +226,9 @@ def source_checkout_probe():
                             sources.append(item)
                             continue
                     package_arg=str(project_root)+("[dev]" if spec.get("installExtra")=="dev" else "")
-                    install=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check","-e",package_arg,"pytest","pytest-asyncio",*spec.get("extraPip",[])],capture_output=True,text=True,timeout=600)
+                    install_args=(["pytest"] if spec["probe"]=="source_test_only" else
+                                  ["-e",package_arg,"pytest","pytest-asyncio",*spec.get("extraPip",[])])
+                    install=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check",*install_args],capture_output=True,text=True,timeout=600)
                     if install.returncode!=0:
                         item["dependenciesInstalled"]=False
                         item["testStatus"]="dependency_install_failed"
@@ -235,7 +237,11 @@ def source_checkout_probe():
                         item["dependenciesInstalled"]=True
                         tests=project_root/"tests"
                         if tests.exists():
-                            run=subprocess.run([str(py),"-m","pytest","-q",*spec.get("pytestArgs",[]),str(tests)],capture_output=True,text=True,timeout=600,cwd=str(project_root))
+                            targets=[str(project_root/x) for x in spec.get("testFiles",[])] or [str(tests)]
+                            test_env=os.environ.copy()
+                            if spec["probe"]=="source_test_only":
+                                test_env["PYTHONPATH"]=str(target)+os.pathsep+test_env.get("PYTHONPATH","")
+                            run=subprocess.run([str(py),"-m","pytest","-q",*spec.get("pytestArgs",[]),*targets],capture_output=True,text=True,timeout=600,cwd=str(project_root),env=test_env)
                             item["testStatus"]="upstream_tests_passed" if run.returncode==0 else "upstream_tests_failed"
                             item["notes"].append((run.stdout+"\\n"+run.stderr)[-3000:])
                         else:
