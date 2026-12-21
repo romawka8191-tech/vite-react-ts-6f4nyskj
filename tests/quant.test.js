@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { deVig, analyzeH2H, clv, resolveFixture, chronologicalSplit, fitFootballModel, evaluateSixLegCoupon } from "../api/quant.js";
+
+test("de-vig probabilities normalize to one",()=>{
+  const p=deVig([{name:"A",price:2.1},{name:"B",price:1.9}]);
+  assert.ok(p);
+  assert.ok(Math.abs(p.reduce((s,x)=>s+x.proportionalProbability,0)-1)<1e-12);
+});
+test("fresh complete two-way market is recognized",()=>{
+  const now="2026-12-21T12:00:00.000Z";
+  const event={id:"e1",sport_key:"basketball_nba",home_team:"Home",away_team:"Away",commence_time:"2026-12-22T12:00:00Z",bookmakers:[
+    {title:"Book A",last_update:"2026-12-21T11:59:00Z",markets:[{key:"h2h",outcomes:[{name:"Home",price:1.8},{name:"Away",price:2.1}]}]},
+    {title:"Book B",last_update:"2026-12-21T11:58:00Z",markets:[{key:"h2h",outcomes:[{name:"Home",price:1.9},{name:"Away",price:2.0}]}]}
+  ]};
+  const rows=analyzeH2H(event,now);
+  assert.equal(rows.length,2);
+  assert.ok(rows.every(x=>x.completeMarket));
+});
+test("stale bookmaker quotes are excluded",()=>{
+  const rows=analyzeH2H({id:"e",sport_key:"basketball_nba",home_team:"H",away_team:"A",bookmakers:[{title:"Old",last_update:"2026-12-20T00:00:00Z",markets:[{key:"h2h",outcomes:[{name:"H",price:1.8},{name:"A",price:2.1}]}]}]},"2026-12-21T12:00:00Z");
+  assert.equal(rows.length,0);
+});
+test("soccer draw label aliases normalize",()=>{
+  const rows=analyzeH2H({id:"s",sport_key:"soccer_epl",home_team:"Home",away_team:"Away",bookmakers:[{title:"Book",last_update:"2026-12-21T11:59:00Z",markets:[{key:"h2h",outcomes:[{name:"Home",price:2.1},{name:"Away",price:3.2},{name:"The Draw",price:3.4}]}]}]},"2026-12-21T12:00:00Z");
+  assert.equal(rows.length,3);
+  assert.ok(rows.every(x=>x.completeMarket));
+  assert.equal(rows.find(x=>x.selection==="Draw").bestOdds,3.4);
+});
+test("CLV is positive when taken odds beat later closing odds",()=>{
+  assert.ok(Math.abs(clv(2.1,1.9)-(2.1/1.9-1))<1e-12);
+  assert.ok(clv(2.1,1.9)>0);
+  assert.ok(clv(1.8,2.0)<0);
+});
+test("fixture resolver matches accented names",()=>{
+  const r=resolveFixture({home:"Beşiktaş J.K.",away:"Fenerbahçe",commenceTime:"2026-12-22T17:00:00Z"},{home:"Besiktas JK",away:"Fenerbahce",commenceTime:"2026-12-22T17:20:00Z"});
+  assert.equal(r.matched,true);
+});
+test("chronological split never puts later events in training",()=>{
+  const r=chronologicalSplit([{commenceTime:"2026-01-03"},{commenceTime:"2026-01-01"},{commenceTime:"2026-01-02"}],.67);
+  assert.equal(r.train.length,2);
+  assert.equal(r.test.length,1);
+  assert.equal(r.leakageSafe,true);
+});
+test("football model refuses undersized sample",()=>{
+  assert.equal(fitFootballModel([],{home:"A",away:"B",league:"soccer_test"}).status,"insufficient_history");
+});
+test("six-leg gate rejects null probability",()=>{
+  const legs=Array.from({length:6},(_,i)=>({eventId:"e"+i,odds:2,source:"test",checkedAt:"2026-12-21T12:00:00Z",commenceTime:"2030-01-01T00:00:00Z",market:"h2h",completeMarket:true,independentProbability:null}));
+  assert.equal(evaluateSixLegCoupon(legs).eligible,false);
+  assert.match(evaluateSixLegCoupon(legs).reason,/числовой независимой вероятности/);
+});
+test("football model returns normalized non-negative probabilities on valid league sample",()=>{
+  const history=Array.from({length:60},(_,i)=>({home:i%2?"A":"B",away:i%2?"B":"A",homeGoals:1+(i%3===0?1:0),awayGoals:i%2,commenceTime:new Date(Date.UTC(2025,0,1+i)).toISOString(),league:"soccer_test"}));
+  const m=fitFootballModel(history,{home:"A",away:"B",league:"soccer_test"});
+  assert.equal(m.status,"experimental");
+  assert.ok(m.probabilities.every(x=>x.probability>=0&&Number.isFinite(x.probability)));
+  assert.ok(Math.abs(m.probabilities.reduce((s,x)=>s+x.probability,0)-1)<1e-9);
+});
