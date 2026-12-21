@@ -30,3 +30,19 @@ This document records research patterns reviewed from public GitHub repositories
 ## Gate to any future paper-coupon automation
 
 Require all of: canonical event identity; complete market; fresh timestamped odds; known settlement rules; six distinct events; frozen odds and source provenance; independent pre-event probability; chronological out-of-sample evidence; uncertainty interval; and Shield approval. Until then, automated coupon registration remains blocked.
+
+## Follow-up implementation — six requested workstreams
+
+1. **Forecasting:** added an experimental football team-strength Poisson model with shrinkage and an approximate low-score Dixon–Coles correction. It requires at least 30 prior verified matches and only uses matches earlier than the target fixture. It is not enabled as a pick generator. Other sports intentionally remain unmodelled until sport-specific history and score semantics are available.
+2. **Strategy comparison:** research endpoint compares market-favourite, market-underdog and 2%, 5%, 10% market-consensus edge baselines. These are exploratory market heuristics, not independent value models.
+3. **Backtest:** fixed 1-unit stake, chronological 70/30 split, hit rate, unit ROI, drawdown and deterministic match-level bootstrap interval. Results are descriptive because the sample is selected, incomplete and based on market probabilities. Do not interpret as a validated strategy.
+4. **CLV:** first-vs-latest quote movement is recorded; strict close-line proxy only counts snapshots captured within 30 minutes before kickoff. A full multi-book closing-line feed is still required.
+5. **Six-leg coupons:** added a validation endpoint requiring exactly six distinct event IDs, future fixtures, complete market, source/time and independent probabilities. The gate currently blocks because joint probability/correlation validation is absent. This is intentional.
+6. **Journal:** existing immutable coupon records and candidate/rejection histories are retained; quote snapshots now include point-in-time probabilities and book-level quote sets. No old record is rewritten.
+
+### Remaining blockers
+- Current result sample does not provide enough verified pre-match league history to fit the football model; other sports need their own models and target-specific score data.
+- Backtest outcomes from existing candidate records are not a representative sample of all offered bets; strategy results are therefore research diagnostics only.
+- Full closing odds are not reliably available for every candidate.
+- Cross-event and within-event dependencies are not modelled. Six-leg joint probabilities remain disabled.
+- No real-money execution route exists or may be enabled in this project.
