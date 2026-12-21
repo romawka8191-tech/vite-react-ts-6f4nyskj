@@ -76,7 +76,7 @@ test("strategy lab applies commission and slippage and uses chronological holdou
   const candidates=[],results={};
   for(let i=0;i<100;i++){
     const eventId="match-"+i,won=i%5!==0,home="Home "+i,away="Away "+i;
-    candidates.push({eventId,commenceTime:new Date(Date.UTC(2025,0,1+i)).toISOString(),home,away,selection:won?home:away,bestOdds:2,firstOdds:2,consensusProbability:.55,edgeVsConsensus:.04,completeMarket:true});
+    candidates.push({eventId,commenceTime:new Date(Date.UTC(2025,0,1+i)).toISOString(),home,away,selection:home,bestOdds:2,firstOdds:2,consensusProbability:.55,edgeVsConsensus:.04,completeMarket:true});
     results[eventId]={completed:true,home,away,scores:[{name:home,score:won?2:0},{name:away,score:won?0:1}]};
   }
   const report=runStrategyLab(candidates,results,{stake:1,commissionPct:2,slippageBps:50,startingBank:100});
