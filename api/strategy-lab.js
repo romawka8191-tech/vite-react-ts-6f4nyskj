@@ -1,7 +1,7 @@
 import { get, put } from "@vercel/blob";
 import { runStrategyLab } from "./quant.js";
 import { buildHistoricalSample, parseCSV } from "./historical-sample.js";
-import { compareTipsAuditPredictions } from "./prediction-comparison.js";
+import { compareTipsAuditPredictions } from "../lib/prediction-comparison.js";
 import { runTipsAuditBenchmark } from "./external-benchmark.js";
 import { engineRegistry, excludedSources } from "../lib/engine-registry.js";
 import { buildEngineAdapterRequest, adapterManifest } from "../lib/engine-adapter.js";
