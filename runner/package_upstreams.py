@@ -46,6 +46,15 @@ with tempfile.TemporaryDirectory() as temp:
                 + ("The separately maintained RacingBoard sub-app is excluded from this snapshot.\\n" if spec["id"]=="sportsdata_agents" else ""),encoding="utf-8")
         included.append({"id":spec["id"],"repo":spec["repo"],"commit":spec.get("commit"),
                          "scope":"docs_examples_only" if spec["probe"]=="docs_only" else "full_source"})
+    (staging/"README.md").write_text(
+        "# QBA upstream source snapshots\n\n"
+        "Pinned source snapshots used for research and adapter validation. Each folder retains its upstream license file where present and includes a QBA provenance notice.\n\n"
+        "- Most folders contain the pinned MIT-licensed source tree.\n"
+        "- multi_sport_odds is limited to documentation/examples because the actor and underlying data have separate licensing terms.\n"
+        "- Third-party data files, model binaries, caches, virtual environments, and Git metadata are excluded.\n"
+        "- OddsPortal scraping is not enabled.\n"
+        "- Two unlicensed candidate repositories are intentionally excluded; see docs/UPSTREAM_LICENSE_AUDIT.md.\n",
+        encoding="utf-8")
     (staging/"SOURCES.json").write_text(json.dumps({"included":included,"missing":missing},indent=2)+"\\n",encoding="utf-8")
     OUTPUT.parent.mkdir(parents=True,exist_ok=True)
     with zipfile.ZipFile(OUTPUT,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
