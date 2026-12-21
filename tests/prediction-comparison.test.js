@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compareTipsAuditPredictions } from "../api/prediction-comparison.js";
+import { compareTipsAuditPredictions } from "../lib/prediction-comparison.js";
 const csvRows=[{home_team:"England",away_team:"Argentina",kickoff_utc:"2026-07-15T19:00:00Z",prediction_pick:"2",fair_prob_home:"0.2",fair_prob_draw:"0.2",fair_prob_away:"0.6",prediction_odds_taken:"1.8",result:"2"}];
 test("compares external pick with QBA probabilities on the same fixture",()=>{
  const qba=[{eventId:"e1",event:"England — Argentina",home:"England",away:"Argentina",commenceTime:"2026-07-15T19:00:00Z",selection:"England",consensusProbability:.25},{eventId:"e1",home:"England",away:"Argentina",commenceTime:"2026-07-15T19:00:00Z",selection:"Draw",consensusProbability:.2},{eventId:"e1",home:"England",away:"Argentina",commenceTime:"2026-07-15T19:00:00Z",selection:"Argentina",consensusProbability:.55}];
