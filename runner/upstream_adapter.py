@@ -59,7 +59,7 @@ def run_betting_backtester(part, name):
     by_id={}; events=[]
     class Source:
         def events(self):
-            return iter(sorted(events,key=lambda e:(e.timestamp,0 if isinstance(e,MatchSettled) else 1)))
+            return iter(sorted(events,key=lambda e:(e.timestamp,0 if isinstance(e,MatchSettled) else 1,(e.result.match_id if isinstance(e,MatchSettled) else e.snapshot.match_id))))
     class ValueStrategy:
         def on_odds(self,snapshot,portfolio):
             p=by_id[snapshot.match_id]["p"]
