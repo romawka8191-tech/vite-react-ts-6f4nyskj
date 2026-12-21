@@ -1,5 +1,5 @@
 {
-  "runnerVersion": "0.2.0",
+  "runnerVersion": "0.2.1",
   "schedule": "0 */6 * * *",
   "mode": "paper_research_only",
   "executionEnabled": false,
@@ -12,7 +12,7 @@
       "branch": "main",
       "license": "MIT",
       "role": "market normalization and value research",
-      "probe": "source_only",
+      "probe": "install_test",
       "commit": "fd11a51a7599417b2299a3dea050cdd6f3308514",
       "projectDir": "backend"
     },
