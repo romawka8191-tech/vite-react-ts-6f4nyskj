@@ -4,6 +4,7 @@ import { buildHistoricalSample, parseCSV } from "./historical-sample.js";
 import { compareTipsAuditPredictions } from "../lib/prediction-comparison.js";
 import { runTipsAuditBenchmark } from "./external-benchmark.js";
 import { runOlympusJournal } from "../lib/olympus-journal.js";
+import { runFootInsightsJournal } from "../lib/footinsights-journal.js";
 import { engineRegistry, excludedSources } from "../lib/engine-registry.js";
 import { buildEngineAdapterRequest, adapterManifest } from "../lib/engine-adapter.js";
 const PATH="quantum-betting-analytics/agents-state.json";
@@ -14,6 +15,8 @@ const TIPS_REPORT_PATH="quantum-betting-analytics/tipsaudit-benchmark-report.jso
 const TIPS_URL="https://raw.githubusercontent.com/tipsaudit/track-record-public/main/datasets/tipsaudit-predictions-all.csv";
 const OLYMPUS_PATH="quantum-betting-analytics/olympus-track-record-cache.json";
 const OLYMPUS_URL="https://app.olympus-bets.com/track_record.csv";
+const FOOTINSIGHTS_PATH="quantum-betting-analytics/footinsights-predictions-cache.json";
+const FOOTINSIGHTS_URL="https://footinsights.com/data/predictions.csv";
 async function read(){
   const b=await get(PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});
   if(!b)return {candidates:[],results:{}};
@@ -69,12 +72,32 @@ async function loadOlympusJournal(refresh=false){
  }
  return runOlympusJournal(csv);
 }
+async function loadFootInsights(refresh=false){
+ let cache=null;
+ if(!refresh){
+  try{const b=await get(FOOTINSIGHTS_PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});if(b)cache=JSON.parse(await new Response(b.stream).text());}catch(e){if(!/not found|does not exist|404/i.test(String(e?.message||e)))throw e;}
+ }
+ const fresh=cache?.csv&&Date.now()-Date.parse(cache.fetchedAt||"")<12*60*60*1000;
+ let csv=fresh?cache.csv:"",error=null;
+ if(!csv){
+  try{
+   const response=await fetch(FOOTINSIGHTS_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"}});
+   if(!response.ok)throw Error("FootInsights CSV HTTP "+response.status);
+   csv=await response.text();
+   const header=csv.split(/\\r?\\n/,1)[0]||"";
+   const required=["kickoff_utc","home_team","away_team","market","predicted","actual","p_home","p_draw","p_away","correct"];
+   if(required.some(k=>!header.split(",").includes(k)))throw Error("FootInsights CSV schema mismatch");
+   await put(FOOTINSIGHTS_PATH,JSON.stringify({fetchedAt:new Date().toISOString(),csv}),{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN,addRandomSuffix:false,allowOverwrite:true,contentType:"application/json"});
+  }catch(e){error=String(e?.message||e);csv=cache?.csv||"";}
+ }
+ return {csv,error,sourceUrl:FOOTINSIGHTS_URL};
+}
 const number=(v,d,min,max)=>{const n=Number(v);return Number.isFinite(n)?Math.max(min,Math.min(max,n)):d};
 export default async function handler(req,res){
   res.setHeader("Cache-Control","no-store");
   if(req.method!=="GET")return res.status(405).json({ok:false,error:"Method not allowed"});
   try{
-    const [s,historical,tipsAudit,olympusJournal]=await Promise.all([read(),loadHistorical(),loadTipsAudit(req.query?.refresh==="1"),loadOlympusJournal(req.query?.refresh==="1")]);
+    const [s,historical,tipsAudit,olympusJournal,footInsights]=await Promise.all([read(),loadHistorical(),loadTipsAudit(req.query?.refresh==="1"),loadOlympusJournal(req.query?.refresh==="1"),loadFootInsights(req.query?.refresh==="1")]);
     const externalBenchmark=tipsAudit.report;
     const options={
       stake:number(req.query?.stake,1,.01,1000),
@@ -87,6 +110,8 @@ export default async function handler(req,res){
     const report=runStrategyLab(candidates,results,options);
     report.externalBenchmark=externalBenchmark;
     report.olympusJournal=olympusJournal;
+    report.footInsights=runFootInsightsJournal(parseCSV(footInsights.csv),parseCSV(tipsAudit.csv));
+    report.footInsightsImportError=footInsights.error;
     report.predictionComparison=compareTipsAuditPredictions(parseCSV(tipsAudit.csv),candidates,results);
     const adapter=buildEngineAdapterRequest({
       engineId:"native_qba",candidates,results,
