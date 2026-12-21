@@ -178,10 +178,9 @@ def source_checkout_probe():
     base.mkdir(parents=True,exist_ok=True)
     for spec in MANIFEST["sources"]:
         item={"id":spec["id"],"name":spec["name"],"repository":spec["repo"],"licenseDeclared":spec["license"],"role":spec["role"],"probe":spec["probe"],"status":"not_started","commit":None,"pythonFiles":0,"licenseFile":False,"compileOk":None,"testStatus":"not_run","notes":[]}
-        if spec["probe"]=="docs_only":
-            item["status"]="docs_only_not_executable"
+        docs_only=spec["probe"]=="docs_only"
+        if docs_only:
             item["notes"].append(spec.get("restriction",""))
-            sources.append(item); continue
         target=base/spec["id"]
         try:
             if not target.exists():
@@ -203,8 +202,9 @@ def source_checkout_probe():
                 item["compileOk"]=compileall.compile_dir(str(target),quiet=2)
             else:
                 item["compileOk"]=True
-            item["status"]="source_checkout_compiled" if item["compileOk"] else "source_compile_failed"
-            if spec.get("restriction"):item["notes"].append(spec["restriction"])
+            item["status"]=("docs_only_source_pinned" if docs_only else
+                            "source_checkout_compiled" if item["compileOk"] else "source_compile_failed")
+            if spec.get("restriction") and not docs_only:item["notes"].append(spec["restriction"])
             if not item["licenseFile"]:item["notes"].append("LICENSE file not found at repository root; manual license review required.")
             if spec["probe"]=="source_only":
                 item["testStatus"]="source_only_no_dependencies"
