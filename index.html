@@ -321,7 +321,7 @@ function renderFootInsights(root,x,importError){
  const title=document.createElement("b");title.textContent="Третий внешний журнал — FootInsights · футбол 1X2";card.append(title);
  const status=document.createElement("p");status.className="note";
  if(!x||!x.rawRows){status.textContent="Журнал не загружен: "+(importError||"нет пригодных строк");root.append(card);return;}
- status.textContent="CSV строк: "+x.rawRows+" · строк 1X2: "+x.oneXTwoRows+" · проверенных прогнозов: "+x.eligibleRows+" · исключено: "+x.excludedRows+" · период: "+(x.dateFrom||"—")+" — "+(x.dateTo||"—")+" · train/test: "+x.split.train+"/"+x.split.test+". Проверка времени: до kickoff "+x.audit.publishedBeforeKickoff+", нет timestamp "+x.audit.missingPublishedAt+", публикация после kickoff "+x.audit.publishedAtOrAfterKickoff+", конфликт флага correct "+x.audit.correctFlagMismatch+".");
+ status.textContent="CSV строк: "+x.rawRows+" · строк 1X2: "+x.oneXTwoRows+" · проверенных прогнозов: "+x.eligibleRows+" · исключено: "+x.excludedRows+" · период: "+(x.dateFrom||"—")+" — "+(x.dateTo||"—")+" · train/test: "+x.split.train+"/"+x.split.test+". Проверка времени: до kickoff "+x.audit.publishedBeforeKickoff+", нет timestamp "+x.audit.missingPublishedAt+", публикация после kickoff "+x.audit.publishedAtOrAfterKickoff+", конфликт флага correct "+x.audit.correctFlagMismatch+".";
  card.append(status);
  const meta=document.createElement("p");meta.className="meta";meta.textContent=x.attribution+" · лицензия "+x.license+" · "+x.methodology;card.append(meta);
  const fmt=(v,d=3)=>v==null?"—":Number(v).toFixed(d);
