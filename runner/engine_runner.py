@@ -186,6 +186,7 @@ def source_checkout_probe():
         try:
             if not target.exists():
                 subprocess.run(["git","clone","--depth","1",f"https://github.com/{spec['repo']}.git",str(target)],check=True,timeout=180,capture_output=True,text=True)
+            project_root=target/spec.get("projectDir","")
             revision=spec.get("commit")
             if revision:
                 subprocess.run(["git","-C",str(target),"fetch","--depth","1","origin",revision],check=True,timeout=120,capture_output=True,text=True)
@@ -211,7 +212,7 @@ def source_checkout_probe():
                 venv.EnvBuilder(with_pip=True,clear=True).create(env_dir)
                 py=env_dir/("Scripts/python.exe" if os.name=="nt" else "bin/python")
                 try:
-                    package_arg=str(target)+("[dev]" if spec.get("installExtra")=="dev" else "")
+                    package_arg=str(project_root)+("[dev]" if spec.get("installExtra")=="dev" else "")
                     install=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check","-e",package_arg,"pytest","pytest-asyncio"],capture_output=True,text=True,timeout=600)
                     if install.returncode!=0:
                         item["dependenciesInstalled"]=False
@@ -219,7 +220,7 @@ def source_checkout_probe():
                         item["notes"].append((install.stderr or install.stdout)[-700:])
                     else:
                         item["dependenciesInstalled"]=True
-                        tests=target/"tests"
+                        tests=project_root/"tests"
                         if tests.exists():
                             run=subprocess.run([str(py),"-m","pytest","-q",str(tests)],capture_output=True,text=True,timeout=600)
                             item["testStatus"]="upstream_tests_passed" if run.returncode==0 else "upstream_tests_failed"
