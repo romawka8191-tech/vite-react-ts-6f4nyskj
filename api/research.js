@@ -44,7 +44,7 @@ function report(s){
   const historicalMatches=[...new Map(Object.values(s.results||{}).filter(r=>r.completed&&r.home&&r.away&&r.commenceTime&&Number.isFinite(Number(r.homeScore))&&Number.isFinite(Number(r.awayScore))).map(r=>[r.eventId,{home:r.home,away:r.away,homeGoals:Number(r.homeScore),awayGoals:Number(r.awayScore),commenceTime:r.commenceTime,league:r.sportKey||null}])).values()];
   const modelCoverage=(rows.filter(c=>String(c.sportKey||"").startsWith("soccer_")).slice(0,30)).map(c=>{
     const history=historicalMatches.filter(h=>h.league===c.sportKey&&Date.parse(h.commenceTime)<Date.parse(c.commenceTime));
-    const model=fitFootballModel(history,{home:c.home,away:c.away,league:c.sportKey});
+    const model=fitFootballModel(history,{home:c.home,away:c.away,league:c.sportKey,commenceTime:c.commenceTime});
     return {eventId:c.eventId,fixture:c.event,modelStatus:model.status,historyMatches:model.matches||0};
   });
   const couponGate=evaluateSixLegCoupon([]);
