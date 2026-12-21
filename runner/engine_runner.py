@@ -186,6 +186,10 @@ def source_checkout_probe():
         try:
             if not target.exists():
                 subprocess.run(["git","clone","--depth","1",f"https://github.com/{spec['repo']}.git",str(target)],check=True,timeout=180,capture_output=True,text=True)
+            revision=spec.get("commit")
+            if revision:
+                subprocess.run(["git","-C",str(target),"fetch","--depth","1","origin",revision],check=True,timeout=120,capture_output=True,text=True)
+                subprocess.run(["git","-C",str(target),"checkout","--detach",revision],check=True,timeout=60,capture_output=True,text=True)
             commit=subprocess.check_output(["git","-C",str(target),"rev-parse","HEAD"],text=True).strip()
             item["commit"]=commit
             license_paths=[target/x for x in ("LICENSE","LICENSE.md","LICENSE.txt","COPYING")]
