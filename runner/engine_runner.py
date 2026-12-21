@@ -264,9 +264,11 @@ def run_native_upstream_adapters(report, joined, split):
         source_id=source["id"]
         if source_id not in ("smart_odds","backtestbuddy","betting_backtester","quantbet","forecasting_platform"):
             continue
-        if source_id not in ("quantbet",) and not source.get("dependenciesInstalled"):
+        if not source.get("dependenciesInstalled"):
+            source["integrationStatus"]="blocked_dependencies_not_installed"
             continue
-        if source_id=="quantbet" and not source.get("_sourcePath"):
+        if not source.get("_sourcePath"):
+            source["integrationStatus"]="blocked_source_not_available"
             continue
         py=Path(source["_venvPath"])/("Scripts/python.exe" if os.name=="nt" else "bin/python")
         run_env=os.environ.copy()
