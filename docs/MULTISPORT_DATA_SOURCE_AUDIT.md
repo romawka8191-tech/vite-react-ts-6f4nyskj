@@ -11,6 +11,7 @@
 - Required attribution: "TVEvents.org / Live2Sport.com" with a link to https://tvevents.org/sports-api.php.
 - Dataset card: https://huggingface.co/datasets/live2sport/global_sports_matches_2026
 - Pinned data revision: `ee2dd5c` (upload commit; avoids a mutable `main` reference)
+- Publisher-hosted file SHA-256: `321e44ea3a987077faec981469f5aac6982330d237449a78272bb1b95c6b50db` (verified on the Hugging Face file page; runner rejects any different file)
 - Data file: https://huggingface.co/datasets/live2sport/global_sports_matches_2026/resolve/ee2dd5c/tvevents_global_sports_matches_2026.csv.gz
 - Publisher API documentation: https://live2sport.com/sports-api.php
 - Published period: 2026-01-01 through 2026-12-08.
