@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: qba-python-runner-v2
+  group: qba-python-runner-v3
   cancel-in-progress: false
 jobs:
   run-engines:
@@ -30,6 +30,15 @@ jobs:
         run: python -m unittest discover -s runner/tests -v
       - name: Clone and inspect the eight upstream sources; run paper replay
         run: python runner/engine_runner.py
+      - name: Package license-reviewed upstream source snapshots
+        run: python runner/package_upstreams.py /tmp/qba-upstreams /tmp/qba-upstream-sources.zip
+      - name: Upload upstream source snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: qba-upstream-sources
+          path: /tmp/qba-upstream-sources.zip
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload immutable runner report
         uses: actions/upload-artifact@v4
         with:
@@ -50,6 +59,23 @@ jobs:
         with:
           name: qba-python-runner-report
           path: report
+      - name: Download upstream source snapshot
+        uses: actions/download-artifact@v4
+        with:
+          name: qba-upstream-sources
+          path: source-archive
+      - name: Vendor pinned upstream sources into QBA
+        run: |
+          set -euo pipefail
+          mkdir -p vendor
+          unzip -q source-archive/qba-upstream-sources.zip -d vendor
+          git add vendor/upstream
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Vendor pinned, license-reviewed upstream sources"
+            git push origin HEAD:main
+          fi
       - name: Publish latest report to isolated branch
         env:
           GH_TOKEN: \${{ github.token }}
