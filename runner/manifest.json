@@ -43,9 +43,12 @@
       "branch": "master",
       "license": "MIT",
       "role": "odds ingestion",
-      "probe": "source_only",
-      "restriction": "Odds ingestion library, not a standalone profitable strategy. Source compile only; no unauthorized website scraping; provider integration requires a permitted data API.",
-      "commit": "9ce345646026a0c1f0fd2d71f4b2396c4b107aca"
+      "probe": "install_test",
+      "restriction": "Odds ingestion library, not a standalone profitable strategy. Tests run without enabling unauthorized website scraping; provider integration requires a permitted data API.",
+      "commit": "9ce345646026a0c1f0fd2d71f4b2396c4b107aca",
+      "extraPip": [
+        "boto3"
+      ]
     },
     {
       "id": "backtestbuddy",
