@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as temp:
             (dst/"QBA_SOURCE_NOTICE.txt").write_text(
                 f"Upstream: https://github.com/{spec['repo']}\nPinned commit: {spec.get('commit','not recorded')}\n"
                 f"Declared license: {spec['license']}\nOriginal license file retained where present.\n"
-                + ("The separately maintained RacingBoard sub-app is excluded from this snapshot.\n" if spec["id"]=="sportsdata_agents" else ""),encoding="utf-8")
+                ,encoding="utf-8")
         included.append({"id":spec["id"],"repo":spec["repo"],"commit":spec.get("commit"),
                          "scope":"docs_examples_only" if spec["probe"]=="docs_only" else "full_source"})
     (staging/"README.md").write_text(
@@ -51,7 +51,8 @@ with tempfile.TemporaryDirectory() as temp:
         "Pinned source snapshots used for research and adapter validation. Each folder retains its upstream license file where present and includes a QBA provenance notice.\n\n"
         "- Most folders contain the pinned MIT-licensed source tree.\n"
         "- multi_sport_odds is limited to documentation/examples because the actor and underlying data have separate licensing terms.\n"
-        "- Third-party data files, model binaries, caches, virtual environments, and Git metadata are excluded.\n"
+        "- Tracked data files, model checkpoints, configuration, examples and source assets are retained.\n"
+        "- Only VCS metadata, virtual environments, build products and transient caches are excluded.\n"
         "- OddsPortal scraping is not enabled.\n"
         "- Two unlicensed candidate repositories are intentionally excluded; see docs/UPSTREAM_LICENSE_AUDIT.md.\n",
         encoding="utf-8")
