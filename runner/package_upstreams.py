@@ -8,8 +8,8 @@ ROOT=Path(__file__).resolve().parent
 MANIFEST=json.loads((ROOT/"manifest.json").read_text(encoding="utf-8"))
 SOURCE_ROOT=Path(sys.argv[1] if len(sys.argv)>1 else "/tmp/qba-upstreams")
 OUTPUT=Path(sys.argv[2] if len(sys.argv)>2 else "/tmp/qba-upstream-sources.zip")
-SKIP={" .git", ".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
-      ".venv", "venv", "node_modules", "dist", "build", ".tox", ".idea", "data", "datasets"}
+SKIP={".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
+      ".venv", "venv", "node_modules", "dist", "build", ".tox", ".idea"}
 def ignore(directory, names):
     return {n for n in names if n in SKIP or n.endswith((".pyc",".pyo",".csv",".parquet",".db",".sqlite",".zip",".pt",".pth",".onnx"))}
 
