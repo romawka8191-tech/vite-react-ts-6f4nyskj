@@ -300,6 +300,27 @@ async function runStrategyLabUI(){
   const attribution=document.createElement("p");attribution.className="meta";attribution.textContent=hist.attribution||"";sourceCard.append(attribution);
   (report.sampleWarnings||[]).forEach(w=>{const p=document.createElement("p");p.className="note";p.textContent="• "+w;sourceCard.append(p)});
   summary.append(sourceCard);
+  const ext=report.externalBenchmark;
+  if(ext){
+   const extCard=document.createElement("div");extCard.className="history";
+   const extTitle=document.createElement("b");extTitle.textContent="Внешний исторический benchmark — отдельно от QBA";extCard.append(extTitle);
+   const extMeta=document.createElement("p");extMeta.className="note";
+   extMeta.textContent="Источник: "+ext.source+" · "+ext.license+" · записей в CSV: "+ext.sourceRows+" · рассчитано ставок: "+ext.eligibleRows+" · пропусков/возвратов: "+ext.voidRows+" · несовпадений результата: "+ext.mismatchedOutcomeRows+" · изменённый порядок команд: "+ext.reversedTeamRows+" · период: "+(ext.dateFrom||"—")+" — "+(ext.dateTo||"—")+".";
+   extCard.append(extMeta);
+   const extAttribution=document.createElement("p");extAttribution.className="meta";extAttribution.textContent=ext.attribution+" · "+ext.methodology;extCard.append(extAttribution);
+   const extTableWrap=document.createElement("div");extTableWrap.className="tablewrap";
+   const extTable=document.createElement("table");
+   const extHead=document.createElement("tr");["Стратегия источника","Всего ставок","ROI всего","Тестовых ставок","ROI test","Hit rate test"].forEach(x=>{const th=document.createElement("th");th.textContent=x;extHead.append(th)});extTable.append(extHead);
+   const extPct=x=>x==null?"—":(x*100).toFixed(2)+"%";
+   ext.strategies.forEach(st=>{
+    const tr=document.createElement("tr");
+    [st.name,st.all.n,extPct(st.all.roi),st.test.n,extPct(st.test.roi),extPct(st.test.hitRate)].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td)});
+    extTable.append(tr);
+   });
+   extTableWrap.append(extTable);extCard.append(extTableWrap);
+   (ext.caveats||[]).forEach(w=>{const p=document.createElement("p");p.className="note";p.textContent="• "+w;extCard.append(p)});
+   root.append(extCard);
+  }
   report.strategies.forEach(strategy=>{
    const card=document.createElement("div");card.className="history";
    const heading=document.createElement("div");heading.className="row";
@@ -329,7 +350,7 @@ async function runStrategyLabUI(){
    const warning=document.createElement("p");warning.className="note";warning.textContent=strategy.warning;card.append(warning);root.append(card);
   });
   const blockers=document.createElement("div");blockers.className="history";const h=document.createElement("b");h.textContent="Ограничения и запреты";blockers.append(h);report.blockers.forEach(x=>{const p=document.createElement("p");p.className="note";p.textContent="• "+x;blockers.append(p)});root.append(blockers);
-  status.textContent="Тест завершён · "+(hist.events?.length||0)+" архивных матчей импортировано · "+report.method+" · Shield не менялся.";
+  status.textContent="Тест завершён · QBA: "+(hist.events?.length||0)+" архивных матчей · внешний benchmark: "+(ext?.eligibleRows||0)+" рассчитанных ставок · Shield не менялся.";
  }catch(e){status.textContent="Ошибка тестера: "+e.message}
  finally{button.disabled=false;button.textContent="Запустить математический тест"}
 }
