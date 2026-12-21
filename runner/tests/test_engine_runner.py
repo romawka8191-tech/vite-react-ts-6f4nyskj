@@ -31,5 +31,22 @@ class RunnerTests(unittest.TestCase):
         self.assertFalse(mod.MANIFEST.get("realMoneyExecution",False))
         self.assertEqual(mod.COSTS["stake"],1.0)
 
+    def test_full_neural_engines_are_enabled(self):
+        by_id={s["id"]:s for s in mod.MANIFEST["sources"]}
+        self.assertEqual(by_id["forecasting_platform"]["probe"],"install_test")
+        self.assertEqual(by_id["quantbet"]["probe"],"install_test")
+        self.assertEqual(by_id["quantbet"]["installExtra"],"dev")
+        self.assertIn("full upstream PyTorch package",by_id["quantbet"]["restriction"])
+
+    def test_adapter_and_packager_compile_and_keep_model_assets(self):
+        adapter=ROOT/"upstream_adapter.py"
+        packager=ROOT/"package_upstreams.py"
+        compile(adapter.read_text(encoding="utf-8"),str(adapter),"exec")
+        package_source=packager.read_text(encoding="utf-8")
+        compile(package_source,str(packager),"exec")
+        self.assertIn("quantbet_neural",adapter.read_text(encoding="utf-8"))
+        self.assertNotIn('"".pth""',package_source)
+        self.assertIn("Keep every tracked source/data/model artifact",package_source)
+
 if __name__=="__main__":
     unittest.main()
