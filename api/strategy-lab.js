@@ -3,6 +3,7 @@ import { runStrategyLab } from "./quant.js";
 import { buildHistoricalSample } from "./historical-sample.js";
 import { runTipsAuditBenchmark } from "./external-benchmark.js";
 import { engineRegistry, excludedSources } from "../lib/engine-registry.js";
+import { buildEngineAdapterRequest, adapterManifest } from "../lib/engine-adapter.js";
 const PATH="quantum-betting-analytics/agents-state.json";
 const HIST_PATH="quantum-betting-analytics/historical-sharpapi-2026-v2.json";
 const HIST_URL="https://raw.githubusercontent.com/Sharp-API/SharpAPI-Sample-Data/main/data/worldcup_2026_odds_snapshot.csv";
@@ -64,15 +65,19 @@ export default async function handler(req,res){
     const results={...(historical.results||{}),...(s.results||{})};
     const report=runStrategyLab(candidates,results,options);
     report.externalBenchmark=externalBenchmark;
-    report.engineRegistry={
-      contractVersion:"1.0",
+    const adapter=buildEngineAdapterRequest({
+      engineId:"native_qba",candidates,results,
+      stake:options.stake,commissionPct:options.commissionPct,
+      slippageBps:options.slippageBps,startingBank:options.startingBank
+    });
+    report.engineAdapter={
+      ...adapterManifest(engineRegistry),
       runnerConfigured:Boolean(process.env.QBA_PYTHON_RUNNER_URL&&process.env.QBA_PYTHON_RUNNER_SECRET),
-      runnerStatus:"not_connected",
-      executionEnabled:false,
-      engines:engineRegistry.map(x=>({...x,executionStatus:"not_executable_yet"})),
+      dataset:adapter.summary,
       excludedSources,
-      note:"Внешние Python-движки зарегистрированы для интеграции, но не запускаются до развёртывания и проверки изолированного runner."
+      note:"Единый контракт и нормализация данных реализованы. Отправка внешним движкам выключена до развёртывания и проверки изолированного Python Runner."
     };
+    report.engineRegistry=engineRegistry.map(x=>({...x,executionStatus:"not_executable_yet"}));
     report.dataSources={
       historical:{source:historical.source,sourceUrl:historical.sourceUrl,license:historical.license,attribution:historical.attribution,importedAt:historical.importedAt,sourceRows:historical.sourceRows,eligibleRows:historical.eligibleRows,events:historical.events,candidateRows:historical.candidates?.length||0},
       liveCollection:{observations:s.candidates?.length||0,uniqueEvents:new Set((s.candidates||[]).map(x=>x.eventId)).size,verifiedResults:Object.keys(s.results||{}).length}
