@@ -12,7 +12,8 @@
       "branch": "main",
       "license": "MIT",
       "role": "market normalization and value research",
-      "probe": "compile"
+      "probe": "compile",
+      "commit": "fd11a51a7599417b2299a3dea050cdd6f3308514"
     },
     {
       "id": "sportsdata_agents",
@@ -21,7 +22,8 @@
       "branch": "main",
       "license": "MIT",
       "role": "agent orchestration and provider integration",
-      "probe": "compile"
+      "probe": "compile",
+      "commit": "77e8d0da4bac53aa398a15d40f4330f8403f4fdd"
     },
     {
       "id": "odds_harvester",
@@ -31,7 +33,8 @@
       "license": "MIT",
       "role": "odds ingestion",
       "probe": "compile",
-      "restriction": "No OddsPortal scraping; only authorized data sources."
+      "restriction": "No OddsPortal scraping; only authorized data sources.",
+      "commit": "9ce345646026a0c1f0fd2d71f4b2396c4b107aca"
     },
     {
       "id": "backtestbuddy",
@@ -40,7 +43,8 @@
       "branch": "master",
       "license": "MIT",
       "role": "sequential bankroll and risk backtesting",
-      "probe": "install_test"
+      "probe": "install_test",
+      "commit": "93174449efd5f86aa4553d36a622626dd66d206c"
     },
     {
       "id": "betting_backtester",
@@ -49,7 +53,8 @@
       "branch": "main",
       "license": "MIT",
       "role": "walk-forward and bootstrap backtesting",
-      "probe": "install_test"
+      "probe": "install_test",
+      "commit": "a941b246630819bf1c9fa2bb7285d9846440ef62"
     },
     {
       "id": "forecasting_platform",
@@ -59,7 +64,8 @@
       "license": "MIT",
       "role": "probabilistic forecasting and calibration",
       "probe": "compile",
-      "restriction": "Large ML dependencies and source data are not installed in the first runner pass."
+      "restriction": "Large ML dependencies and source data are not installed in the first runner pass.",
+      "commit": "2f1328b1f7a0927da66883a43cd4a9b07368a056"
     },
     {
       "id": "multi_sport_odds",
@@ -79,7 +85,8 @@
       "license": "MIT",
       "role": "market baseline, calibrated model and paper ledger",
       "probe": "compile",
-      "restriction": "Preserve its documented negative paper-trading result; no profitability assumption."
+      "restriction": "Preserve its documented negative paper-trading result; no profitability assumption.",
+      "commit": "a0c232493f9946d1795cca8af1bf8eff89180172"
     }
   ],
   "excluded": [
