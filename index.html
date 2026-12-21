@@ -92,7 +92,7 @@ a{color:#b4a4ff}
 @media(max-width:640px){.agent-live-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.agent-live{padding:12px}.agent-live .name{font-size:12px}.agent-live .desc{font-size:9px}.agent-live .detail{font-size:9px}}
 
 </style></head>
-<body><header><div class="brand"><div><h1>◈ Quantum Betting Analytics</h1><div class="sub">Пять аналитических модулей · paper trading · Europe/Moscow</div></div><span class="pill">● REAL BETS OFF</span></div><nav id="nav"><button class="tab active" data-tab="dashboard">Обзор</button><button class="tab" data-tab="scanner">Сканер</button><button class="tab" data-tab="journal">Журнал</button><button class="tab" data-tab="agents">5 агентов</button><button class="tab" data-tab="settings">Настройки</button></nav></header>
+<body><header><div class="brand"><div><h1>◈ Quantum Betting Analytics</h1><div class="sub">Пять аналитических модулей · paper trading · Europe/Moscow</div></div><span class="pill">● REAL BETS OFF</span></div><nav id="nav"><button class="tab active" data-tab="dashboard">Обзор</button><button class="tab" data-tab="scanner">Сканер</button><button class="tab" data-tab="journal">Журнал</button><button class="tab" data-tab="agents">5 агентов</button><button class="tab" data-tab="strategy">Strategy Lab</button><button class="tab" data-tab="settings">Настройки</button></nav></header>
 <main>
 <section id="dashboard">
 <div class="card" style="margin-bottom:15px;background:linear-gradient(115deg,#171d39,#111b2e 58%,#172b39);border-color:#41466c;padding:22px 23px">
@@ -113,6 +113,18 @@ a{color:#b4a4ff}
 </section>
 <section id="journal" class="hidden"><div class="row"><h2>Единый журнал</h2><div class="controls"><button id="checkResults">Проверить расчёты</button><button id="export">Экспорт JSON</button><button id="importBtn">Импорт JSON</button><input id="importFile" type="file" accept="application/json" class="hidden"></div></div><p class="note">Существующие прогнозы и коэффициенты после регистрации не изменяются. Исторические пробелы не заполняются догадками.</p><div id="history"></div><div class="card section"><h2>Отвергнутые кандидаты</h2><div id="rejected" class="note">Пока нет записей.</div></div><div class="card section"><h2>Журнал источников и времени проверки</h2><div id="sourceLog" class="note">Источники появятся после обновления линии.</div></div></section>
 <section id="agents" class="hidden"><h2>Пять рабочих агентов</h2><p class="note">Сейчас это автономные программные агенты с проверяемыми правилами, а не LLM-агенты. Внешний AI API не подключён. Реальные ставки отключены.</p><div class="card section"><div class="row"><div><h2>Координатор — цикл агентов</h2><div class="note">Автоматический запуск каждые 15 минут; ручной запуск доступен здесь.</div></div><button class="primary" id="runAgents">Запустить команду</button></div><div id="agentLiveGrid" class="agent-live-grid"><div class="agent-live loading">Загружаю живые статусы модулей…</div></div><details class="agent-technical"><summary>Технический отчёт, квоты и журнал отказов</summary><div id="agentStatus" class="agentprompt">Загружаю состояние агентов…</div></details></div><div id="agentDetails"></div></section>
+<section id="strategy" class="hidden">
+<div class="card"><div class="row"><div><div class="note" style="color:#b5a5ff;font-weight:800;letter-spacing:.14em">QUANTITATIVE RESEARCH</div><h2>Strategy Lab — тестер стратегий</h2><p class="note">Исторический walk-forward тест на сохранённых полных рынках и подтверждённых результатах. Один матч учитывается максимум один раз в каждой стратегии.</p></div><span class="pill">PAPER / READ ONLY</span></div>
+<div class="grid" style="margin-top:14px">
+<div><small class="muted">Виртуальная ставка (€)</small><input id="labStake" type="number" min=".01" max="1000" step=".01" value="1"></div>
+<div><small class="muted">Комиссия с выигрыша (%)</small><input id="labCommission" type="number" min="0" max="20" step=".1" value="2"></div>
+<div><small class="muted">Проскальзывание (б.п.)</small><input id="labSlippage" type="number" min="0" max="500" step="5" value="50"></div>
+<div><small class="muted">Стартовый банк (€)</small><input id="labBank" type="number" min="1" max="1000000" step="1" value="100"></div>
+</div>
+<div class="controls" style="margin-top:14px"><button class="primary" id="runStrategyLab">Запустить математический тест</button><span id="strategyStatus" class="note">Ожидает запуска. Данные не изменяются.</span></div>
+<div id="strategySummary" class="grid section"></div><div id="strategyResults" class="section"></div>
+<div class="section note">Математика: прибыль по фактическому исходу; эффективный коэффициент = исходный коэффициент × (1 − проскальзывание); комиссия удерживается с чистого выигрыша. ROI = чистая прибыль / сумма виртуальных ставок. Разделение 70% train / 30% test строго по времени. Доверительный интервал — bootstrap по матчам, 2 000 повторов. Минимум 30 тестовых матчей для исследовательского статуса; это не автоматический допуск.</div>
+</div></section>
 <section id="settings" class="hidden"><div class="card"><h2>Настройки журнала</h2><div class="grid"><div><small class="muted">Начальный банк (€)</small><input id="cfgBank" type="number" value="100" disabled></div><div><small class="muted">Ставка (€)</small><input id="cfgStake" type="number" value="1" disabled></div><div><small class="muted">Событий в экспрессе</small><input type="number" value="6" disabled></div><div><small class="muted">Часовой пояс</small><input value="Europe/Moscow" disabled></div></div><p class="note">Стиль: aggressive. Только виртуальные записи. Нельзя размещать реальные ставки. Исходные данные купона после фиксации неизменяемы.</p></div><div class="card section"><h2>Резервная копия</h2><p class="note">Журнал синхронизируется с закрытым Vercel Blob и дополнительно хранится в этом браузере. Экспорт JSON оставлен как независимая резервная копия.</p><button id="export2">Скачать резервную копию</button></div><div class="card section"><h2>Поставщики данных</h2><p class="note">The Odds API — активные виды спорта, прематчевые коэффициенты и доступные результаты. Бесплатная квота и региональная доступность зависят от ключа. ESPN/прочие источники не считаются автоматически подключёнными, пока их endpoint не проверен.</p><p><a href="https://the-odds-api.com/" target="_blank" rel="noreferrer">The Odds API</a> · <a href="https://www.thesportsdb.com/" target="_blank" rel="noreferrer">TheSportsDB (расписание/справочник)</a></p></div></section>
 <div class="foot">Quantum Betting Analytics · Только симуляция · Никаких реальных ставок · Источники и время проверки сохраняются в журнале.</div>
 </main>
@@ -268,7 +280,53 @@ lines.push(...q.blockers.map(x=>"Lab gate: "+x));}}catch(_e){lines.push("Исс�
 }
 document.getElementById("runAgents").onclick=async()=>{
  const b=document.getElementById("runAgents"),box=document.getElementById("agentStatus");b.disabled=true;b.textContent="Команда работает…";
- try{const r=await fetch("/api/agents",{method:"POST",headers:{"Content-Type":"application/json"}});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.run?.error||j.error||"Agent run failed");await refreshAgentStatus();box.textContent="Цикл завершён.\\n"+box.textContent}
+ try{const r=await fetch("/api/agents",{method:"POST",headers:{"Content-Type":"application/json"}});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.run?.error||j.error||"Agent run failed");await 
+async function runStrategyLabUI(){
+ const button=document.getElementById("runStrategyLab"),status=document.getElementById("strategyStatus"),root=document.getElementById("strategyResults"),summary=document.getElementById("strategySummary");
+ button.disabled=true;button.textContent="Тестирую…";status.textContent="Получаю подтверждённые исторические данные…";root.replaceChildren();summary.replaceChildren();
+ try{
+  const params=new URLSearchParams({stake:document.getElementById("labStake").value,commission:document.getElementById("labCommission").value,slippage:document.getElementById("labSlippage").value,bank:document.getElementById("labBank").value});
+  const response=await fetch("/api/strategy-lab?"+params.toString(),{cache:"no-store"}),json=await response.json();
+  if(!response.ok||!json.ok)throw Error(json.error||"Strategy Lab API error");
+  const report=json.report;
+  const tiles=[["Подтверждённые матчи",report.eligibleSettledEvents],["Train",report.split.train],["Out-of-sample test",report.split.test],["Минимум для оценки",report.minimumTestEvents]];
+  tiles.forEach(([label,value])=>{const el=document.createElement("div");el.className="kpi";const small=document.createElement("small");small.textContent=label;const strong=document.createElement("strong");strong.textContent=String(value);el.append(small,strong);summary.append(el)});
+  report.strategies.forEach(strategy=>{
+   const card=document.createElement("div");card.className="history";
+   const heading=document.createElement("div");heading.className="row";
+   const title=document.createElement("b");title.textContent=strategy.name;
+   const tag=document.createElement("span");tag.className="pill";tag.textContent=strategy.status==="exploratory"?"Исследовательский статус":"Мало тестовых данных";
+   heading.append(title,tag);card.append(heading);
+   const desc=document.createElement("p");desc.className="note";desc.textContent=strategy.description;card.append(desc);
+   const table=document.createElement("div");table.className="tablewrap";
+   const t=document.createElement("table");
+   const head=document.createElement("tr");["Метрика","Вся выборка","Train","Test (out-of-sample)"].forEach(x=>{const th=document.createElement("th");th.textContent=x;head.append(th)});t.append(head);
+   const fmtPct=x=>x==null?"—":(x*100).toFixed(2)+"%";
+   const fmtNum=x=>x==null?"—":Number(x).toFixed(3);
+   const rows=[
+    ["Матчей",strategy.all.n,strategy.train.n,strategy.test.n],
+    ["Побед / поражений",strategy.all.wins+" / "+strategy.all.losses,strategy.train.wins+" / "+strategy.train.losses,strategy.test.wins+" / "+strategy.test.losses],
+    ["Hit rate",fmtPct(strategy.all.hitRate),fmtPct(strategy.train.hitRate),fmtPct(strategy.test.hitRate)],
+    ["ROI после издержек",fmtPct(strategy.all.roi),fmtPct(strategy.train.roi),fmtPct(strategy.test.roi)],
+    ["Чистая прибыль",fmtNum(strategy.all.profitUnits),fmtNum(strategy.train.profitUnits),fmtNum(strategy.test.profitUnits)],
+    ["Макс. просадка",fmtPct(strategy.all.maxDrawdownPct),fmtPct(strategy.train.maxDrawdownPct),fmtPct(strategy.test.maxDrawdownPct)],
+    ["Среднее EV / ставка",fmtPct(strategy.all.averageExpectedValue),fmtPct(strategy.train.averageExpectedValue),fmtPct(strategy.test.averageExpectedValue)],
+    ["Brier score (ниже лучше)",fmtNum(strategy.all.brier),fmtNum(strategy.train.brier),fmtNum(strategy.test.brier)],
+    ["Log loss (ниже лучше)",fmtNum(strategy.all.logLoss),fmtNum(strategy.train.logLoss),fmtNum(strategy.test.logLoss)]
+   ];
+   rows.forEach(row=>{const tr=document.createElement("tr");row.forEach((v,i)=>{const cell=document.createElement(i===0?"th":"td");cell.textContent=String(v);tr.append(cell)});t.append(tr)});
+   table.append(t);card.append(table);
+   const ci=document.createElement("p");ci.className="meta";const c=strategy.test.meanReturnCI;ci.textContent="Test bootstrap 95% CI среднего дохода на ставку: "+(c.low==null?"недостаточно наблюдений":(c.low*100).toFixed(2)+"% … "+(c.high*100).toFixed(2)+"%")+" · cutoff "+(strategy.walkForward.cutoff?msk(strategy.walkForward.cutoff)+" МСК":"—");card.append(ci);
+   const warning=document.createElement("p");warning.className="note";warning.textContent=strategy.warning;card.append(warning);root.append(card);
+  });
+  const blockers=document.createElement("div");blockers.className="history";const h=document.createElement("b");h.textContent="Ограничения и запреты";blockers.append(h);report.blockers.forEach(x=>{const p=document.createElement("p");p.className="note";p.textContent="• "+x;blockers.append(p)});root.append(blockers);
+  status.textContent="Тест завершён · "+report.method+" · данные только для чтения · Shield не менялся.";
+ }catch(e){status.textContent="Ошибка тестера: "+e.message}
+ finally{button.disabled=false;button.textContent="Запустить математический тест"}
+}
+document.getElementById("runStrategyLab").onclick=runStrategyLabUI;
+
+refreshAgentStatus();box.textContent="Цикл завершён.\\n"+box.textContent}
  catch(e){box.textContent="Цикл не завершён: "+e.message+"\\nПроверьте ODDS_API_KEY и квоту поставщика."}
  finally{b.disabled=false;b.textContent="Запустить команду"}
 };
