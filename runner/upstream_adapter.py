@@ -138,8 +138,45 @@ def run_oddsquant(part, name):
     m["policyLimitations"]="Core EV/edge thresholds only. Full signal classifier not used because per-team sample, model calibration, and live freshness inputs are not present in the joined historical CSV."
     return m
 
+def run_quantbet(part, name, profile_name):
+    from quantbet.strategy import SAFE, VALUE, expected_value, dedupe_by_match
+    profile={"safe":SAFE,"value":VALUE}[profile_name]
+    ledger=[]; bankroll=100.0
+    for i,r in enumerate(part):
+        candidates=[]
+        for outcome in ("home","draw","away"):
+            odds=float(r["odds"][outcome])*(1-.005)
+            if odds<=1.0:continue
+            prob=float(r["p"][outcome])
+            if not profile.accepts(prob,odds):continue
+            candidates.append({"fixture_id":f"{name}-{i}","match":f'{r["home_raw"]} — {r["away_raw"]}',
+                               "outcome":outcome,"ev":expected_value(prob,odds),"prob":prob,"odds":odds})
+        unique=dedupe_by_match(candidates)
+        if not unique:continue
+        chosen=max(unique,key=lambda x:x["prob"] if profile.sort_key=="prob" else x["ev"])
+        stake=bankroll*profile.stake_fraction(chosen["prob"],chosen["odds"])
+        if stake<=0:continue
+        if chosen["outcome"]==r["actual"]:
+            gross=stake*(chosen["odds"]-1.0)
+            pnl=gross-gross*.02
+            won=True
+        else:
+            pnl=-stake
+            won=False
+        ledger.append({"stake":stake,"profit":pnl,"won":won})
+        bankroll+=pnl
+    m=metrics_from_ledger(ledger)
+    m["library"]="QuantBet"
+    m["libraryVersion"]="pinned-source"
+    m["profile"]=profile_name
+    m["staking"]="Native fractional Kelly; profile hard cap applied to current bankroll"
+    m["costsApplied"]="50 bps odds haircut; 2% commission on positive winnings"
+    m["modelInputLimitation"]="Uses FootInsights pre-kickoff probabilities as input; QuantBet's own trained neural model and feature pipeline are not run because the matched CSV does not contain its required team/player feature matrix."
+    m["sourceCaveat"]="QuantBet's published negative paper-trading result is preserved; this adapter is not a claim that the source model is profitable."
+    return m
+
 def main():
-    runner={"backtestbuddy":run_backtestbuddy,"betting_backtester":run_betting_backtester,"smart_odds":run_oddsquant}[engine]
+    runner={"backtestbuddy":run_backtestbuddy,"betting_backtester":run_betting_backtester,"smart_odds":run_oddsquant,"quantbet_safe":lambda part,name:run_quantbet(part,name,"safe"),"quantbet_value":lambda part,name:run_quantbet(part,name,"value")}[engine]
     result={"engine":engine,"status":"executed","train":runner(train,"train"),"test":runner(test,"test"),
             "sourceDataset":"FootInsights pre-kickoff 1X2 probabilities joined to TipsAudit best-soft prices/results",
             "selection":"One bet per match maximum; train/test chronologically separated; paper only"}
