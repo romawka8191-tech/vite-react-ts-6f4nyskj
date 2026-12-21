@@ -217,10 +217,17 @@ def run_forecasting_calibration(train_rows, test_rows):
 
     X_train,y_train=matrix(train_rows)
     X_test,y_test=matrix(test_rows)
-    dates=np.asarray([__import__("datetime").datetime.fromisoformat(r["kickoff"].replace("Z","+00:00")) for r in train_rows],dtype=object)
+    dates=[__import__("datetime").datetime.fromisoformat(r["kickoff"].replace("Z","+00:00")) for r in train_rows]
+    unique_dates=sorted(set(dates))
+    date_to_group={value:i for i,value in enumerate(unique_dates)}
+    group_ids=np.asarray([date_to_group[value] for value in dates],dtype=int)
     splitter=WalkForwardSplitter(n_splits=5)
     oof_rows=[];oof_probs=[];fold_count=0;fold_failures=[]
-    for fold,train_idx,valid_idx in splitter.split(X_train,dates):
+    # Split unique kickoff groups, then map back to every fixture. Simultaneous matches
+    # must stay in the same fold; otherwise a row-wise split could separate equal timestamps.
+    for fold,train_groups,valid_groups in splitter.split(np.zeros((len(unique_dates),1)),np.asarray(unique_dates,dtype=object)):
+        train_idx=np.flatnonzero(np.isin(group_ids,train_groups))
+        valid_idx=np.flatnonzero(np.isin(group_ids,valid_groups))
         fit_n=int(len(train_idx)*.7)
         fit_idx=train_idx[:fit_n];cal_idx=train_idx[fit_n:]
         if len(cal_idx)<25 or len(np.unique(y_train[fit_idx]))<3 or len(np.unique(y_train[cal_idx]))<3:
