@@ -48,5 +48,12 @@ class RunnerTests(unittest.TestCase):
         self.assertNotIn('".pth"',package_source)
         self.assertIn("Keep every tracked source/data/model artifact",package_source)
 
+    def test_quantbet_neural_adapter_uses_native_probabilities(self):
+        adapter=(ROOT/"upstream_adapter.py").read_text(encoding="utf-8")
+        runner=(ROOT/"engine_runner.py").read_text(encoding="utf-8")
+        self.assertIn('probability_source="QuantBet native SuperSoccerNet"',adapter)
+        self.assertIn('source["integrationStatus"]="blocked_dependencies_not_installed"',runner)
+        self.assertIn('engines=["quantbet_safe","quantbet_value","quantbet_neural"]',runner)
+
 if __name__=="__main__":
     unittest.main()
