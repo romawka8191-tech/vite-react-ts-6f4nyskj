@@ -8,6 +8,17 @@ mod=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
 class RunnerTests(unittest.TestCase):
+    def test_eight_engine_agents_are_independent_and_paper_only(self):
+        from agent_team import build_agent_team, AGENT_SPECS
+        self.assertEqual(len(AGENT_SPECS),8)
+        sources=[{"id":"smart_odds","repository":"sparegk/smart-odds","commit":"abc","status":"source_checkout_compiled","integrationStatus":"native_library_executed_on_qba_fixtures"}]
+        team=build_agent_team(sources,{"smart_odds":{"train":{"roi":0.1},"test":{"roi":-0.1}}},"loaded")
+        self.assertEqual(team["agents"]["smart_odds"]["status"],"executed")
+        self.assertEqual(team["agents"]["sportsdata_agents"]["status"],"unavailable")
+        self.assertEqual(team["coordinator"]["aggregationStatus"],"not_started")
+        self.assertFalse(team["realMoneyExecution"])
+        self.assertFalse(team["coordinator"]["executionEnabled"])
+
     def test_normalizes_team_names(self):
         self.assertEqual(mod.norm_team("Arsenal FC"),"arsenal")
         self.assertEqual(mod.norm_team("Atlético de Madrid"),"atletico de madrid")
