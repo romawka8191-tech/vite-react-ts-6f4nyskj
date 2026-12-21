@@ -3,6 +3,7 @@ import { runStrategyLab } from "./quant.js";
 import { buildHistoricalSample, parseCSV } from "./historical-sample.js";
 import { compareTipsAuditPredictions } from "../lib/prediction-comparison.js";
 import { runTipsAuditBenchmark } from "./external-benchmark.js";
+import { runOlympusJournal } from "../lib/olympus-journal.js";
 import { engineRegistry, excludedSources } from "../lib/engine-registry.js";
 import { buildEngineAdapterRequest, adapterManifest } from "../lib/engine-adapter.js";
 const PATH="quantum-betting-analytics/agents-state.json";
@@ -11,6 +12,8 @@ const HIST_URL="https://raw.githubusercontent.com/Sharp-API/SharpAPI-Sample-Data
 const TIPS_CSV_PATH="quantum-betting-analytics/tipsaudit-predictions-all.csv";
 const TIPS_REPORT_PATH="quantum-betting-analytics/tipsaudit-benchmark-report.json";
 const TIPS_URL="https://raw.githubusercontent.com/tipsaudit/track-record-public/main/datasets/tipsaudit-predictions-all.csv";
+const OLYMPUS_PATH="quantum-betting-analytics/olympus-track-record-cache.json";
+const OLYMPUS_URL="https://app.olympus-bets.com/track_record.csv";
 async function read(){
   const b=await get(PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});
   if(!b)return {candidates:[],results:{}};
@@ -46,12 +49,32 @@ async function loadTipsAudit(refresh=false){
   await put(TIPS_REPORT_PATH,JSON.stringify(report),{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN,addRandomSuffix:false,allowOverwrite:true,contentType:"application/json"});
   return {report,csv};
 }
+async function loadOlympusJournal(refresh=false){
+ let cache=null;
+ if(!refresh){
+  try{const b=await get(OLYMPUS_PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});if(b)cache=JSON.parse(await new Response(b.stream).text());}catch(e){if(!/not found|does not exist|404/i.test(String(e?.message||e)))throw e;}
+ }
+ const fresh=cache?.csv&&Date.now()-Date.parse(cache.fetchedAt||"")<12*60*60*1000;
+ let csv=fresh?cache.csv:"";
+ if(!csv){
+  const response=await fetch(OLYMPUS_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"}});
+  if(!response.ok){if(cache?.csv)csv=cache.csv;else throw Error("Не удалось получить Olympus track_record.csv: HTTP "+response.status);}
+  else{
+   csv=await response.text();
+   const required=["date","league","market","matchup","model_prob","result","units_won"];
+   const header=csv.split(/\\r?\\n/,1)[0]||"";
+   if(required.some(k=>!header.split(",").includes(k)))throw Error("Формат Olympus CSV не совпал с опубликованной схемой; импорт остановлен.");
+   await put(OLYMPUS_PATH,JSON.stringify({fetchedAt:new Date().toISOString(),csv}),{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN,addRandomSuffix:false,allowOverwrite:true,contentType:"application/json"});
+  }
+ }
+ return runOlympusJournal(csv);
+}
 const number=(v,d,min,max)=>{const n=Number(v);return Number.isFinite(n)?Math.max(min,Math.min(max,n)):d};
 export default async function handler(req,res){
   res.setHeader("Cache-Control","no-store");
   if(req.method!=="GET")return res.status(405).json({ok:false,error:"Method not allowed"});
   try{
-    const [s,historical,tipsAudit]=await Promise.all([read(),loadHistorical(),loadTipsAudit(req.query?.refresh==="1")]);
+    const [s,historical,tipsAudit,olympusJournal]=await Promise.all([read(),loadHistorical(),loadTipsAudit(req.query?.refresh==="1"),loadOlympusJournal(req.query?.refresh==="1")]);
     const externalBenchmark=tipsAudit.report;
     const options={
       stake:number(req.query?.stake,1,.01,1000),
@@ -63,6 +86,7 @@ export default async function handler(req,res){
     const results={...(historical.results||{}),...(s.results||{})};
     const report=runStrategyLab(candidates,results,options);
     report.externalBenchmark=externalBenchmark;
+    report.olympusJournal=olympusJournal;
     report.predictionComparison=compareTipsAuditPredictions(parseCSV(tipsAudit.csv),candidates,results);
     const adapter=buildEngineAdapterRequest({
       engineId:"native_qba",candidates,results,
