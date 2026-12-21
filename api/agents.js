@@ -4,6 +4,7 @@ import { analyzeH2H } from "./quant.js";
 import { buildHistoricalSample } from "./historical-sample.js";
 import { runTipsAuditBenchmark } from "./external-benchmark.js";
 const PATH="quantum-betting-analytics/agents-state.json";
+const RUNNER_REPORT_URL="https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/runner-results/latest.json";
 const BASE="https://api.the-odds-api.com/v4";
 const DAILY_CAP=12;
 const HIST_PATH="quantum-betting-analytics/historical-sharpapi-2026-v2.json";
@@ -75,6 +76,15 @@ function labReport(s){
   }
   const quotes=rows.reduce((n,c)=>n+(c.quoteHistory?.length||1),0);
   return {status:"data_collection",observations:rows.length,uniqueEvents:groups.size,quoteSnapshots:quotes,resultsFetched:Object.keys(s.results||{}).length,completedEvents:trackedCompleted,calibratedEvents:evaluated,settledSelections,wins,losses,brierScore:evaluated?brierTotal/evaluated:null,logLoss:evaluated?logLossTotal/evaluated:null,unsettledEvents:Math.max(0,groups.size-trackedCompleted),backtestStatus:"not_ready",evaluation:"market_probability_calibration",note:"Калибровка считается только по матчам с проверенными итоговыми счётом обеих команд и полным набором рыночных исходов. Это не ROI и не доказательство прибыльной стратегии."};
+}
+async function loadRunnerTelemetry(){
+ try{
+  const response=await fetch(RUNNER_REPORT_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"}});
+  if(!response.ok)return null;
+  const report=await response.json();
+  if(report.schemaVersion!=="1.0"||report.mode!=="paper_research_only"||report.executionEnabled!==false||report.realMoneyExecution!==false)return null;
+  return {runAt:report.runAt,engineAgentTeam:report.engineAgentTeam||null,quantumMasterModel:report.quantumMasterModel||null};
+ }catch(_e){return null}
 }
 function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,daily:s.daily,scrapers:s.scrapers||{},catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalRejected:s.rejected?.length||0,lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentRejected:(s.rejected||[]).slice(0,30)}}
 async function collectOneResultSet(s,run){
@@ -227,7 +237,7 @@ async function execute(trigger){
 export default async function handler(req,res){
  res.setHeader("Cache-Control","no-store");
  try{
-  if(req.method==="GET"&&req.query?.status==="1"){const s=await read();return res.status(200).json({ok:true,state:pub(s)})}
+  if(req.method==="GET"&&req.query?.status==="1"){const [s,runner]=await Promise.all([read(),loadRunnerTelemetry()]);const state=pub(s);state.pythonRunnerAt=runner?.runAt||null;state.engineAgentTeam=runner?.engineAgentTeam||null;state.quantumMasterModel=runner?.quantumMasterModel||null;return res.status(200).json({ok:true,state})}
   const secret=process.env.CRON_SECRET;const cron=!!secret&&req.headers.authorization==="Bearer "+secret;
   const origin=req.headers.origin;const manual=req.method==="POST"&&(origin==="https://quantum-betting-analytics.vercel.app"||/^https?:\/\/localhost(?::\d+)?$/.test(origin||""));
   if(req.method==="GET"&&!cron)return res.status(401).json({ok:false,error:"Unauthorized"});
