@@ -212,6 +212,15 @@ def source_checkout_probe():
                 venv.EnvBuilder(with_pip=True,clear=True).create(env_dir)
                 py=env_dir/("Scripts/python.exe" if os.name=="nt" else "bin/python")
                 try:
+                    pre_args=spec.get("preInstall",[])
+                    if pre_args:
+                        pre=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check",*pre_args],capture_output=True,text=True,timeout=600)
+                        if pre.returncode!=0:
+                            item["dependenciesInstalled"]=False
+                            item["testStatus"]="preinstall_failed"
+                            item["notes"].append((pre.stdout+"\n"+pre.stderr)[-3000:])
+                            sources.append(item)
+                            continue
                     package_arg=str(project_root)+("[dev]" if spec.get("installExtra")=="dev" else "")
                     install=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check","-e",package_arg,"pytest","pytest-asyncio",*spec.get("extraPip",[])],capture_output=True,text=True,timeout=600)
                     if install.returncode!=0:
