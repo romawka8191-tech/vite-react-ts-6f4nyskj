@@ -66,9 +66,9 @@ export function poissonPMF(k,lambda){
   let p=Math.exp(-lambda);for(let i=1;i<=k;i++)p*=lambda/i;return p;
 }
 export function fitFootballModel(history,fixture){
-  let valid=(history||[]).filter(x=>x&&x.home&&x.away&&norm(x.home)!==norm(x.away)&&Number.isFinite(Number(x.homeGoals))&&Number.isFinite(Number(x.awayGoals))&&Number(x.homeGoals)>=0&&Number(x.awayGoals)>=0&&Number.isFinite(Date.parse(x.commenceTime||"")));
+  const targetTime=Date.parse(fixture?.commenceTime||"")||Date.now();
+  let valid=(history||[]).filter(x=>x&&x.home&&x.away&&norm(x.home)!==norm(x.away)&&Number.isFinite(Number(x.homeGoals))&&Number.isFinite(Number(x.awayGoals))&&Number(x.homeGoals)>=0&&Number(x.awayGoals)>=0&&Number.isFinite(Date.parse(x.commenceTime||""))&&Date.parse(x.commenceTime)<targetTime);
   if(fixture?.league)valid=valid.filter(x=>x.league===fixture.league);
-  valid=valid.filter(x=>Date.parse(x.commenceTime)<Date.now());
   if(valid.length<50)return {status:"insufficient_history",matches:valid.length,required:50,reason:"Нужно минимум 50 завершённых матчей до даты события в той же лиге."};
   const teams=[...new Set(valid.flatMap(x=>[x.home,x.away]))],cutoff=Math.max(...valid.map(x=>Date.parse(x.commenceTime)));
   const decayDays=180,weight=x=>Math.exp(-Math.max(0,cutoff-Date.parse(x.commenceTime))/(decayDays*86400000));
