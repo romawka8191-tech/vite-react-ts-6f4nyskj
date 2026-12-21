@@ -296,7 +296,7 @@ function renderOlympusJournal(root,x){
  const status=document.createElement("p");status.className="note";status.textContent="Загружаю опубликованный журнал и проверяю вероятности…";card.append(status);root.append(card);
  try{
   if(!x)throw Error("Внешний журнал не включён в ответ Strategy Lab");
-  status.textContent="Источник: "+x.source+" · "+x.license+" · CSV строк: "+x.rawRows+" · пригодных прогнозов: "+x.eligibleRows+" · исключено: "+x.excludedRows+" · период: "+(x.dateFrom||"—")+" — "+(x.dateTo||"—")+" · train/test: "+x.split.train+"/"+x.split.test+". Причины исключения: нет вероятности "+x.excludedReasons.missingProbability+", нерассчитанный/возврат "+x.excludedReasons.unresolvedOrVoidResult+", нет события "+x.excludedReasons.missingMatchup+", некорректная дата "+x.excludedReasons.invalidDate+".");
+  status.textContent="Источник: "+x.source+" · "+x.license+" · CSV строк: "+x.rawRows+" · пригодных прогнозов: "+x.eligibleRows+" · исключено: "+x.excludedRows+" · период: "+(x.dateFrom||"—")+" — "+(x.dateTo||"—")+" · train/test: "+x.split.train+"/"+x.split.test+". Причины исключения: нет вероятности "+x.excludedReasons.missingProbability+", нерассчитанный/возврат "+x.excludedReasons.unresolvedOrVoidResult+", нет события "+x.excludedReasons.missingMatchup+", некорректная дата "+x.excludedReasons.invalidDate+".";
   const meta=document.createElement("p");meta.className="meta";meta.textContent=x.attribution+" · "+x.methodology;card.append(meta);
   const metrics=document.createElement("div");metrics.className="grid";
   const fmt=(v,d=3)=>v==null?"—":Number(v).toFixed(d);
