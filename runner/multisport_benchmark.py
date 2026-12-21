@@ -28,6 +28,11 @@ PUBLISHER = "TVEvents.org / Live2Sport.com"
 LICENSE = "CC BY 4.0"
 ATTRIBUTION_URL = "https://tvevents.org/sports-api.php"
 USER_AGENT = "Quantum-Betting-Analytics-Python-Runner/1.0"
+DATASET_REVISION = "ee2dd5c"
+EXPECTED_SHA256 = "321e44ea3a987077faec981469f5aac6982330d237449a78272bb1b95c6b50db"
+PUBLISHER_DECLARED_ROWS = 331_831
+PUBLISHER_DECLARED_SPORTS = 26
+PUBLISHER_DECLARED_COMPETITIONS = 2_559
 MAX_BYTES = 100 * 1024 * 1024
 
 
@@ -252,6 +257,13 @@ def run(cache_path=None):
                 digest.update(chunk)
         file_sha256 = digest.hexdigest()
 
+    checksum_verified = file_sha256.lower() == EXPECTED_SHA256
+    if not checksum_verified:
+        raise ValueError(
+            "Dataset SHA-256 mismatch: expected pinned Live2Sport file "
+            + EXPECTED_SHA256 + ", received " + file_sha256
+        )
+
     with gzip.open(path, "rt", encoding="utf-8-sig", newline="") as source:
         reader = csv.DictReader(source)
         required = {
@@ -273,6 +285,13 @@ def run(cache_path=None):
         "attribution": PUBLISHER + " — " + ATTRIBUTION_URL,
         "datasetUrl": DATASET_CARD,
         "dataFileUrl": DATASET_URL,
+        "datasetRevision": DATASET_REVISION,
+        "expectedFileSha256": EXPECTED_SHA256,
+        "sourceChecksumVerified": checksum_verified,
+        "publisherDeclaredMatches": PUBLISHER_DECLARED_ROWS,
+        "publisherDeclaredSports": PUBLISHER_DECLARED_SPORTS,
+        "publisherDeclaredCompetitions": PUBLISHER_DECLARED_COMPETITIONS,
+        "publishedRowCountMatches": audit["sourceRows"] == PUBLISHER_DECLARED_ROWS,
         "dateRange": ["2026-01-01", "2026-12-08"],
         "retrievedAt": datetime.now(timezone.utc).isoformat(),
         "fileBytes": path.stat().st_size,
