@@ -52,7 +52,7 @@ function labReport(s){
     if(!home||!away||!Number.isFinite(home.score)||!Number.isFinite(away.score))continue;
     trackedCompleted++;
     const actual=home.score===away.score?"draw":home.score>away.score?home.name:away.name;
-    const usable=items.filter(x=>Number.isFinite(Number(x.consensusProbability))&&Number(x.consensusProbability)>=0);
+    const usable=items.filter(x=>x.completeMarket===true&&Number.isFinite(Number(x.consensusProbability))&&Number(x.consensusProbability)>=0);
     const expected=actual==="draw"?["draw","the draw","tie"]:null;
     const actualIndex=usable.findIndex(x=>expected?expected.includes(String(x.selection||"").trim().toLowerCase()):String(x.selection||"").trim().toLowerCase()===actual.toLowerCase());
     if(usable.length<2||actualIndex<0)continue;
