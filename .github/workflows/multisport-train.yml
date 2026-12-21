@@ -1,0 +1,53 @@
+name: QBA Live2Sport Model Training
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "runner/multisport_train.py"
+      - "runner/tests/test_multisport_train.py"
+      - ".github/workflows/multisport-train.yml"
+permissions:
+  contents: write
+concurrency:
+  group: qba-live2sport-model-training
+  cancel-in-progress: false
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        working-directory: runner
+        run: python -m unittest tests.test_multisport_train -v
+      - name: Download pinned archive and train per-sport calibration models
+        run: |
+          QBA_MULTISPORT_CACHE=/tmp/live2sport.csv.gz QBA_MULTISPORT_MODEL_OUTPUT=/tmp/live2sport-model.json python runner/multisport_train.py
+      - name: Enforce training safety contract
+        run: |
+          python - <<'PY'
+          import json
+          p=json.load(open("/tmp/live2sport-model.json",encoding="utf-8"))
+          assert p.get("status")=="trained",p
+          assert p.get("checksumVerified") is True
+          assert p.get("executionEnabled") is False
+          assert p.get("realMoneyExecution") is False
+          assert p.get("trainedSports",0)>0
+          assert p.get("overallTestBaseline",{}).get("matches",0)>0
+          print("Live2Sport calibration training and safety contract verified.")
+          PY
+      - name: Publish model report
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan multisport-model-results
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/live2sport-model.json multisport-model.json
+          git add multisport-model.json
+          git commit -m "Publish trained Live2Sport market calibration models"
+          git push origin HEAD:multisport-model-results --force
