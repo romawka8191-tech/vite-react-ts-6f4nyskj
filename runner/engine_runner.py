@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Paper-only QBA Python Runner. No order placement or live execution."""
 from __future__ import annotations
-import csv, datetime as dt, json, math, os, platform, random, re, subprocess, sys, time
+import csv, datetime as dt, json, math, os, platform, random, re, subprocess, sys, time, unicodedata
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -38,7 +38,8 @@ def number(value):
         return None
 
 def norm_team(value):
-    value = str(value or "").lower()
+    value = unicodedata.normalize("NFKD", str(value or "").lower())
+    value = "".join(ch for ch in value if not unicodedata.combining(ch))
     value = re.sub(r"\b(fc|afc|cf|sc|club|football club)\b", " ", value)
     value = re.sub(r"[^a-z0-9]+", " ", value)
     return " ".join(value.split())
