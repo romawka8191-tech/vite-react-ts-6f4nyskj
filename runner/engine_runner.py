@@ -213,7 +213,7 @@ def source_checkout_probe():
                 py=env_dir/("Scripts/python.exe" if os.name=="nt" else "bin/python")
                 try:
                     package_arg=str(project_root)+("[dev]" if spec.get("installExtra")=="dev" else "")
-                    install=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check","-e",package_arg,"pytest","pytest-asyncio"],capture_output=True,text=True,timeout=600)
+                    install=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check","-e",package_arg,"pytest","pytest-asyncio",*spec.get("extraPip",[])],capture_output=True,text=True,timeout=600)
                     if install.returncode!=0:
                         item["dependenciesInstalled"]=False
                         item["testStatus"]="dependency_install_failed"
@@ -224,7 +224,7 @@ def source_checkout_probe():
                         if tests.exists():
                             run=subprocess.run([str(py),"-m","pytest","-q",str(tests)],capture_output=True,text=True,timeout=600)
                             item["testStatus"]="upstream_tests_passed" if run.returncode==0 else "upstream_tests_failed"
-                            item["notes"].append((run.stdout+"\\n"+run.stderr)[-900:])
+                            item["notes"].append((run.stdout+"\\n"+run.stderr)[-3000:])
                         else:
                             item["testStatus"]="no_upstream_tests_directory"
                 except subprocess.TimeoutExpired:
