@@ -167,12 +167,12 @@ export function runStrategyLab(candidates,results,options={}){
     const p=probability,edge=Number(first.edgeVsConsensus??c.edgeVsConsensus),time=Date.parse(c.commenceTime||"");
     if(!(p>0&&p<1&&Number.isFinite(time)))continue;
     const row={eventId:c.eventId,commenceTime:c.commenceTime,selection:c.selection,odds,probability:p,edge:Number.isFinite(edge)?edge:null,won};
-    if(!(row.odds>1))continue;
     if(!grouped.has(c.eventId))grouped.set(c.eventId,[]);
     grouped.get(c.eventId).push(row);
   }
-  const events=[...grouped.values()].map(xs=>xs.sort((a,b)=>(b.edge??-Infinity)-(a.edge??-Infinity))[0]).sort((a,b)=>Date.parse(a.commenceTime)-Date.parse(b.commenceTime));
-  const split=chronologicalSplit(events,.7);
+  const eventGroups=[...grouped.entries()].map(([eventId,rows])=>({eventId,commenceTime:rows[0].commenceTime,rows})).sort((a,b)=>Date.parse(a.commenceTime)-Date.parse(b.commenceTime));
+  const split=chronologicalSplit(eventGroups,.7);
+  const trainIds=new Set(split.train.map(x=>x.eventId)),testIds=new Set(split.test.map(x=>x.eventId));
   const definitions=[
     {id:"value_2pct",name:"Value ≥ 2%",description:"Преимущество лучшей цены над рыночным консенсусом от 2%.",test:x=>x.edge!==null&&x.edge>=.02},
     {id:"value_5pct",name:"Value ≥ 5%",description:"Строгий порог рыночного ценового преимущества от 5%.",test:x=>x.edge!==null&&x.edge>=.05},
@@ -180,11 +180,15 @@ export function runStrategyLab(candidates,results,options={}){
     {id:"favourites",name:"Фавориты",description:"Рыночная вероятность от 55%, коэффициент не выше 2.00.",test:x=>x.probability>=.55&&x.odds<=2},
     {id:"underdog_value",name:"Аутсайдеры с value",description:"Вероятность до 35% и преимущество цены от 3%.",test:x=>x.probability<=.35&&x.edge!==null&&x.edge>=.03}
   ];
-  const strategies=definitions.map(d=>{
-    const all=events.filter(d.test),train=split.train.filter(d.test),test=split.test.filter(d.test);
-    return {id:d.id,name:d.name,description:d.description,all:strategyMetrics(all,opts),train:strategyMetrics(train,opts),test:strategyMetrics(test,opts),walkForward:{train:train.length,test:test.length,cutoff:split.cutoff,chronological:true},status:test.length>=30?"exploratory":"insufficient_test_sample",warning:"Исторический тест рыночных сигналов, а не независимый прогноз. Положительный результат не доказывает будущую прибыльность."};
+  const select=(groups,rule)=>groups.flatMap(g=>{
+    const eligible=g.rows.filter(rule.test).sort((a,b)=>(b.edge??-Infinity)-(a.edge??-Infinity));
+    return eligible.length?[eligible[0]]:[];
   });
-  return {status:"research_only",method:"chronological_70_30_match_level_walk_forward",source:"saved complete-market snapshots matched to verified final scores",options:opts,eligibleSettledEvents:events.length,split:{train:split.train.length,test:split.test.length,cutoff:split.cutoff,leakageSafe:split.leakageSafe},strategies,minimumTestEvents:30,readyForApproval:false,blockers:["Используются только сохранённые полные рынки и подтверждённые результаты; выборка может быть мала.","Вероятность взята из рыночного консенсуса, а не независимой модели.","Нет проверенной истории closing odds для полноценного CLV.","Пока тестируется только H2H; возвраты и специальные рынки не включены.","Корреляции плеч экспрессов не моделируются; тестер не регистрирует ставки."]};
+  const strategies=definitions.map(d=>{
+    const all=select(eventGroups,d),train=select(eventGroups.filter(g=>trainIds.has(g.eventId)),d),test=select(eventGroups.filter(g=>testIds.has(g.eventId)),d);
+    return {id:d.id,name:d.name,description:d.description,all:strategyMetrics(all,opts),train:strategyMetrics(train,opts),test:strategyMetrics(test,opts),walkForward:{train:train.length,test:test.length,cutoff:split.cutoff,chronological:true},status:test.length>=30?"exploratory":"insufficient_test_sample",warning:"Фильтр применяется до выбора одного исхода на матч. Исторический тест рыночных сигналов, а не независимый прогноз; малая выборка не доказывает будущую прибыльность."};
+  });
+  return {status:"research_only",method:"chronological_70_30_match_level_walk_forward",source:"verified pre-match odds snapshots matched to verified final scores",options:opts,eligibleSettledEvents:eventGroups.length,split:{train:split.train.length,test:split.test.length,cutoff:split.cutoff,leakageSafe:split.leakageSafe},strategies,minimumTestEvents:30,readyForApproval:false,blockers:["Используются только полные рынки и подтверждённые результаты; выборка может быть мала.","Вероятность взята из рыночного консенсуса, а не независимой модели.","Нет проверенной истории closing odds для полноценного CLV.","Пока тестируется только H2H; возвраты и специальные рынки не включены.","Корреляции плеч экспрессов не моделируются; тестер не регистрирует ставки."]};
 }
 export function evaluateSixLegCoupon(legs){
   if(!Array.isArray(legs)||legs.length!==6)return {eligible:false,reason:"В экспрессе должно быть ровно шесть событий."};
