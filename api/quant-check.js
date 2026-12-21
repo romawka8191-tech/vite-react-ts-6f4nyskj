@@ -1,5 +1,5 @@
 import { deVig, analyzeH2H, clv, resolveFixture, chronologicalSplit, fitFootballModel, evaluateSixLegCoupon } from "./quant.js";
-import { calibrationSummary, sequentialRiskMetrics, oddsStressTest, closingValueSummary } from "./research-toolkit.js";
+import { calibrationSummary, sequentialRiskMetrics, oddsStressTest, closingValueSummary } from "../lib/research-toolkit.js";
 function check(name,fn){try{const result=fn();if(result!==true)throw Error("assertion failed");return {name,ok:true}}catch(e){return {name,ok:false,error:String(e?.message||e)}}}
 export default async function handler(req,res){
   res.setHeader("Cache-Control","no-store");
