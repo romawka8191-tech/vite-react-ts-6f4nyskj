@@ -45,6 +45,15 @@ export function runTipsAuditBenchmark(csvText){
     importedAt:new Date().toISOString(),
     methodology:"Flat 1-unit stake per recorded pick, actual prediction_odds_taken, result graded from the published 1/X/2 result. Chronological 70/30 split by kickoff. No commission or slippage deducted.",
     split:{train:train.length,test:test.length,cutoff:cutoff===null?null:new Date(cutoff).toISOString(),chronological:true},
+    recentPredictions:clean.slice(-60).reverse().map(r=>({
+      id:r.id,kickoff:r.kickoff_utc,league:r.league,country:r.country,
+      home:r.home,away:r.away,pick:r.prediction_pick,
+      odds:Number(r.prediction_odds_taken),
+      probability:probabilityFor(r),
+      probabilities:{home:Number(r.fair_prob_home),draw:Number(r.fair_prob_draw),away:Number(r.fair_prob_away)},
+      result:r.result,won:didWin(r),clvPct:r.prediction_clv_pct===""?null:Number(r.prediction_clv_pct),
+      sourceRecordHash:r.record_hash
+    })),
     overall:metric(clean),
     strategies:strategies.map(s=>({id:s.id,name:s.name,description:s.description,all:metric(clean.filter(s.test)),train:metric(train.filter(s.test)),test:metric(test.filter(s.test))})),
     caveats:[
