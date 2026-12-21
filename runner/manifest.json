@@ -23,9 +23,16 @@
       "branch": "main",
       "license": "MIT",
       "role": "agent orchestration and provider integration",
-      "probe": "source_only",
+      "probe": "install_test",
       "commit": "77e8d0da4bac53aa398a15d40f4330f8403f4fdd",
-      "restriction": "Agent orchestration/provider integration, not a standalone betting strategy. Source compile only; provider adapters require separately authorized API credentials."
+      "restriction": "Agent orchestration/provider integration, not a standalone betting strategy; live provider tests remain disabled.",
+      "extraPip": [
+        "numpy"
+      ],
+      "pytestArgs": [
+        "-m",
+        "unit or contract"
+      ]
     },
     {
       "id": "odds_harvester",
