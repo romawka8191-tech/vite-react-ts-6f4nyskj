@@ -22,6 +22,7 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(model["train"]["footInsightsBaseline"]["n"],1)
         self.assertFalse(model["realMoneyExecution"])
         self.assertFalse(model["executionEnabled"])
+        self.assertIn("requires at least two independent historical datasets", model["promotionGate"]["reasons"])
 
     def test_eight_engine_agents_are_independent_and_paper_only(self):
         from agent_team import build_agent_team, AGENT_SPECS
