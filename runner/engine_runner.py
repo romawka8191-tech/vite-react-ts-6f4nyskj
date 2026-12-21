@@ -274,7 +274,7 @@ def run_native_upstream_adapters(report, joined, split):
             source_path=Path(source["_sourcePath"])/source.get("pythonPath","")
             run_env["PYTHONPATH"]=str(source_path)+os.pathsep+run_env.get("PYTHONPATH","")
         if source_id=="quantbet":
-            engines=["quantbet_safe","quantbet_value"]
+            engines=["quantbet_safe","quantbet_value","quantbet_neural"]
         elif source_id=="forecasting_platform":
             engines=["forecasting_calibration"]
         else:
@@ -346,7 +346,12 @@ def main():
         if not joined:report["data"]["status"]="no_exact_overlap"
         report["upstreamEngineResults"]=run_native_upstream_adapters(report,joined,cut)
         for engine_result in report["upstreamEngineResults"].values():
-            engine_result["promotionGate"]=promotion_gate(engine_result["train"],engine_result["test"],engine_result["test"].get("bootstrap95"))
+            if engine_result.get("profiles"):
+                for profile_result in engine_result["profiles"].values():
+                    profile_result["promotionGate"]=promotion_gate(profile_result["train"],profile_result["test"],profile_result["test"].get("bootstrap95"))
+                engine_result["promotionGate"]=promotion_gate(engine_result["train"],engine_result["test"],engine_result["test"].get("bootstrap95"))
+            else:
+                engine_result["promotionGate"]=promotion_gate(engine_result["train"],engine_result["test"],engine_result["test"].get("bootstrap95"))
         report["shield"]={"status":"blocked","executionEnabled":False,"realMoneyExecution":False,
             "reason":"No engine currently passes the QBA sample, train/test, uncertainty, drawdown and independent-dataset research gate."}
         for source in report["sources"]:
