@@ -43,6 +43,17 @@ The workflow writes one JSON report to the isolated runner-results branch. Verce
 
 The branch is not used as a deployment source and does not trigger a production deployment.
 
+## Profitability promotion gate
+
+The QBA internal research gate requires all of the following before an engine can be considered for extended paper validation:
+- At least 500 out-of-sample test bets.
+- Positive train ROI and positive test ROI after the configured costs.
+- The lower bound of the 95% bootstrap interval for test ROI must be above zero.
+- Test maximum drawdown must not exceed 25 units on the 100-unit reference bank.
+- At least two independent historical datasets must support the result.
+
+This is an internal QBA risk-control policy, not a rule from School Stavok. Passing it would still not automatically unlock Shield or permit real-money execution.
+ 
 ## Safety gates
 
 - Paper/research mode only.
