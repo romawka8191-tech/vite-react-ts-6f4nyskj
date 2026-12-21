@@ -27,7 +27,9 @@
       "commit": "77e8d0da4bac53aa398a15d40f4330f8403f4fdd",
       "restriction": "Agent orchestration/provider integration, not a standalone betting strategy; live provider tests remain disabled.",
       "extraPip": [
-        "numpy"
+        "numpy",
+        "pandas",
+        "sportsdata-mcp>=0.27"
       ],
       "pytestArgs": [
         "-m",
