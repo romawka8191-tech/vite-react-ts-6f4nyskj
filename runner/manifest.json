@@ -26,7 +26,11 @@
       "role": "agent orchestration and provider integration",
       "probe": "install_test",
       "commit": "77e8d0da4bac53aa398a15d40f4330f8403f4fdd",
-      "installExtra": "dev"
+      "installExtra": "dev",
+      "pytestArgs": [
+        "-m",
+        "not live_only"
+      ]
     },
     {
       "id": "odds_harvester",
