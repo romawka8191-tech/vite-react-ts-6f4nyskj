@@ -280,7 +280,10 @@ lines.push(...q.blockers.map(x=>"Lab gate: "+x));}}catch(_e){lines.push("Исс�
 }
 document.getElementById("runAgents").onclick=async()=>{
  const b=document.getElementById("runAgents"),box=document.getElementById("agentStatus");b.disabled=true;b.textContent="Команда работает…";
- try{const r=await fetch("/api/agents",{method:"POST",headers:{"Content-Type":"application/json"}});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.run?.error||j.error||"Agent run failed");await 
+ try{const r=await fetch("/api/agents",{method:"POST",headers:{"Content-Type":"application/json"}});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.run?.error||j.error||"Agent run failed");await refreshAgentStatus();box.textContent="Цикл завершён.\\n"+box.textContent}
+ catch(e){box.textContent="Цикл не завершён: "+e.message+"\\nПроверьте ODDS_API_KEY и квоту поставщика."}
+ finally{b.disabled=false;b.textContent="Запустить команду"}
+};
 async function runStrategyLabUI(){
  const button=document.getElementById("runStrategyLab"),status=document.getElementById("strategyStatus"),root=document.getElementById("strategyResults"),summary=document.getElementById("strategySummary");
  button.disabled=true;button.textContent="Тестирую…";status.textContent="Получаю подтверждённые исторические данные…";root.replaceChildren();summary.replaceChildren();
@@ -355,11 +358,6 @@ async function runStrategyLabUI(){
  finally{button.disabled=false;button.textContent="Запустить математический тест"}
 }
 document.getElementById("runStrategyLab").onclick=runStrategyLabUI;
-
-refreshAgentStatus();box.textContent="Цикл завершён.\\n"+box.textContent}
- catch(e){box.textContent="Цикл не завершён: "+e.message+"\\nПроверьте ODDS_API_KEY и квоту поставщика."}
- finally{b.disabled=false;b.textContent="Запустить команду"}
-};
 refreshAgentStatus();
 setInterval(refreshAgentStatus,60000);
 render();loadCloud();
