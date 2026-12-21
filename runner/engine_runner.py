@@ -243,7 +243,7 @@ def run_native_upstream_adapters(report, joined, split):
     results={}
     for source in report["sources"]:
         engine=source["id"]
-        if engine not in ("backtestbuddy","betting_backtester") or not source.get("dependenciesInstalled"):
+        if engine not in ("smart_odds","backtestbuddy","betting_backtester") or not source.get("dependenciesInstalled"):
             continue
         py=Path(source["_venvPath"])/("Scripts/python.exe" if os.name=="nt" else "bin/python")
         output=Path("/tmp")/("qba-"+engine+"-result.json")
