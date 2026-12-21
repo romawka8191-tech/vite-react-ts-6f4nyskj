@@ -50,6 +50,7 @@ export function compareTipsAuditPredictions(csvRows,qbaCandidates=[],qbaResults=
     const extTop=Object.entries(extInQba).filter(([,p])=>Number.isFinite(p)).sort((a,b)=>b[1]-a[1])[0];
     const qbaActual=actualResult(qbaResults[first.eventId],first.home,first.away,false);
     const extActual=row.result;
+    const extActualInQba=swapped?(extActual==="1"?"2":extActual==="2"?"1":"X"):extActual;
     const qbaTopPick=qbaTop?.[0]==="home"?"1":qbaTop?.[0]==="draw"?"X":"2";
     const extTopPick=extTop?.[0]==="home"?"1":extTop?.[0]==="draw"?"X":"2";
     comparisons.push({
@@ -62,7 +63,7 @@ export function compareTipsAuditPredictions(csvRows,qbaCandidates=[],qbaResults=
       qbaResult:qbaActual,externalResult:extActual,
       qbaCorrect:qbaActual?extPick.split("").some(k=>k===qbaActual):null,
       externalCorrect:extPick.split("").includes(extActual),
-      resultAgreement:qbaActual? qbaActual===extActual:null,
+      resultAgreement:qbaActual? qbaActual===extActualInQba:null,
       orientation:swapped?"swapped":"same",
       source:"TipsAudit public track record"
     });
