@@ -110,7 +110,12 @@
       "restriction": "Full upstream PyTorch package, training CSV, pretrained checkpoint and mappings are retained. The native SuperSoccerNet is trained in an isolated CPU environment; out-of-time QBA scoring is restricted to post-training fixtures with supported team and competition histories. Unsupported fixtures abstain.",
       "commit": "a0c232493f9946d1795cca8af1bf8eff89180172",
       "testFiles": [],
-      "installExtra": "dev"
+      "installExtra": "dev",
+      "preInstall": [
+        "torch>=2.0",
+        "--extra-index-url",
+        "https://download.pytorch.org/whl/cpu"
+      ]
     }
   ],
   "excluded": [
