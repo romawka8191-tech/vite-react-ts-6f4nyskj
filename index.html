@@ -99,7 +99,10 @@ async function refreshAgentStatus(){
  "Последний цикл: "+(run.status||"нет")+" · "+(run.scannedSport?.title||run.scannedSport?.key||"рынок не выбран"),
  "Событий: "+(run.eventCount??0)+" · кандидатов: "+(run.candidateCount??0)+" · допущено: "+(run.approvedCount??0),
  "Ошибки: "+(s.lastError?.message||"нет"),
- "Lab: "+(s.lab?.status||"нет данных")+" · подтверждённых выборов: "+(s.lab?.settledSelections??0)+" · уникальных матчей: "+(s.lab?.uniqueSettledEvents??0),
+ "Lab: "+(s.lab?.status||"нет данных")+" · уникальных исходов: "+(s.lab?.observations??0)+" · снимков котировок: "+(s.lab?.quoteSnapshots??0),
+ "Результаты: "+(s.resultEvents??0)+" матчей сохранено · расчётных исходов: "+(s.lab?.settledSelections??0)+" · уникальных матчей: "+(s.lab?.uniqueSettledEvents??0),
+ "Победы: "+(s.lab?.wins??0)+" · поражения: "+(s.lab?.losses??0)+" · частота исходов: "+(s.lab?.hitRate==null?"пока не рассчитана":(s.lab.hitRate*100).toFixed(1)+"%"),
+ "Бэктест: "+(s.lab?.backtestStatus||"не готов")+" — до достаточной истории не запускается, Shield закрыт.",
  "Результаты: "+(s.resultEvents??0)+" матчей сохранено · победы: "+(s.lab?.wins??0)+" · поражения: "+(s.lab?.losses??0)+" · ничьи: "+(s.lab?.draws??0),
  "Незавершённых наблюдений: "+(s.lab?.unsettled??0)+" · частота исходов: "+(s.lab?.hitRate==null?"пока не рассчитана":(s.lab.hitRate*100).toFixed(1)+"%")
  ];
