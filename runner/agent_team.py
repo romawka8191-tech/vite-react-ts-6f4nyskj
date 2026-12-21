@@ -26,6 +26,8 @@ def build_agent_team(sources, engine_results, data_status):
     for source_id, name, task, result_key, limitation in AGENT_SPECS:
         source = by_source.get(source_id, {})
         result = engine_results.get(result_key) if result_key else None
+        if source_id == "quantbet":
+            result = {k: v for k, v in engine_results.items() if k.startswith("quantbet_")} or None
         if result is not None:
             status, output = "executed", result
         elif source.get("integrationStatus") == "blocked_dependencies_not_installed":
