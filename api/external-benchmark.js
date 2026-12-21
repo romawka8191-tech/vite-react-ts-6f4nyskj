@@ -7,6 +7,20 @@ const probabilityFor=row=>{
   return values.reduce((a,b)=>a+b,0);
 };
 const didWin=row=>row.prediction_pick.split("").includes(row.result);
+const qbaMarketFavorite=row=>{
+  const p={1:Number(row.fair_prob_home),X:Number(row.fair_prob_draw),2:Number(row.fair_prob_away)};
+  const pick=Object.entries(p).filter(([,v])=>Number.isFinite(v)).sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
+  const odds=Number(pick==="1"?row.best_soft_home:pick==="X"?row.best_soft_draw:row.best_soft_away);
+  return {pick,probability:pick?p[pick]:null,odds:Number.isFinite(odds)&&odds>1?odds:null,won:pick===row.result};
+};
+const baselineMetric=rows=>{
+  let wins=0,profit=0,bank=0,peak=0,drawdown=0,oddsTotal=0,n=0;
+  for(const row of rows){
+    const b=qbaMarketFavorite(row);if(!b.pick||!b.odds)continue;
+    const pnl=b.won?b.odds-1:-1;wins+=b.won?1:0;profit+=pnl;bank+=pnl;peak=Math.max(peak,bank);drawdown=Math.max(drawdown,peak-bank);oddsTotal+=b.odds;n++;
+  }
+  return {n,wins,losses:n-wins,hitRate:n?wins/n:null,profitUnits:profit,roi:n?profit/n:null,averageOdds:n?oddsTotal/n:null,maxDrawdownUnits:drawdown};
+};
 const metric=rows=>{
   let wins=0,profit=0,bank=0,peak=0,drawdown=0,clvTotal=0,clvN=0,clvPositive=0,probTotal=0;
   for(const row of rows){
@@ -51,9 +65,17 @@ export function runTipsAuditBenchmark(csvText){
       odds:Number(r.prediction_odds_taken),
       probability:probabilityFor(r),
       probabilities:{home:Number(r.fair_prob_home),draw:Number(r.fair_prob_draw),away:Number(r.fair_prob_away)},
-      result:r.result,won:didWin(r),clvPct:r.prediction_clv_pct===""?null:Number(r.prediction_clv_pct),
+      qbaMarketFavorite:qbaMarketFavorite(r),result:r.result,won:didWin(r),clvPct:r.prediction_clv_pct===""?null:Number(r.prediction_clv_pct),
       sourceRecordHash:r.record_hash
     })),
+    headToHead:{
+      comparisonMethod:"QBA market-favorite replay on the same TipsAudit fixtures; favorite is the maximum Pinnacle fair probability, price is the source best-soft price. This is a market baseline, not a stored independent QBA prediction.",
+      externalJournal:{all:metric(clean),train:metric(train),test:metric(test)},
+      qbaMarketFavorite:{all:baselineMetric(clean),train:baselineMetric(train),test:baselineMetric(test)},
+      pickAgreement:{n:clean.length,exactSinglePicks:clean.filter(r=>r.prediction_pick.length===1&&r.prediction_pick===qbaMarketFavorite(r).pick).length,externalPickIncludesFavorite:clean.filter(r=>r.prediction_pick.includes(qbaMarketFavorite(r).pick||"")).length},
+      externalWinsVsBaseline:clean.filter(r=>didWin(r)&&!qbaMarketFavorite(r).won).length,
+      baselineWinsVsExternal:clean.filter(r=>!didWin(r)&&qbaMarketFavorite(r).won).length
+    },
     overall:metric(clean),
     strategies:strategies.map(s=>({id:s.id,name:s.name,description:s.description,all:metric(clean.filter(s.test)),train:metric(train.filter(s.test)),test:metric(test.filter(s.test))})),
     caveats:[
