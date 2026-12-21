@@ -11,10 +11,10 @@ OUTPUT=Path(sys.argv[2] if len(sys.argv)>2 else "/tmp/qba-upstream-sources.zip")
 SKIP={".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
       ".venv", "venv", "node_modules", "dist", "build", ".tox", ".idea"}
 def ignore(directory, names):
-    ignored={n for n in names if n in SKIP or n.endswith((".pyc",".pyo",".csv",".parquet",".db",".sqlite",".zip",".pt",".pth",".onnx"))}
-    if Path(directory).as_posix().endswith("src/sportsdata_agents/interfaces"):
-        ignored.add("racingboard")
-    return ignored
+    # Keep every tracked source/data/model artifact, including CSV/Parquet datasets,
+    # SQLite ledgers, archives and PyTorch/ONNX checkpoints. Only transient build
+    # products, caches and VCS metadata are excluded.
+    return {n for n in names if n in SKIP or n.endswith((".pyc",".pyo"))}
 
 with tempfile.TemporaryDirectory() as temp:
     staging=Path(temp)/"upstream"
