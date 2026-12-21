@@ -349,7 +349,7 @@ function renderPythonRunner(root,runner){
  const title=document.createElement("b");title.textContent="Python Runner · восемь upstream-проектов";card.append(title);
  const p=document.createElement("p");p.className="note";
  if(!runner?.available){p.textContent="Runner ещё не опубликовал первый отчёт: "+(runner?.status||"ожидание")+" "+(runner?.error||"");card.append(p);root.append(card);return;}
- p.textContent="Последний цикл: "+new Date(runner.runAt).toLocaleString("ru-RU")+" · Python "+runner.pythonVersion+" · режим "+runner.mode+" · денежное исполнение отключено.";
+ p.textContent="Последний цикл: "+new Date(runner.runAt).toLocaleString("ru-RU")+" · Python "+runner.pythonVersion+" · режим "+runner.mode+" · обновление каждые 6 часов · денежное исполнение отключено.";
  card.append(p);
  const d=runner.data||{};const data=document.createElement("p");data.className="note";
  data.textContent="Данные: "+(d.status||"—")+" · FootInsights 1X2 до kickoff "+(d.footInsightsEligiblePreKickoff1x2??"—")+" · TipsAudit с котировками "+(d.tipsAuditEventsWithOddsAndProbabilities??"—")+" · точные общие матчи "+(d.matchedSameFixtures??"—")+" · train/test "+(d.train??"—")+"/"+(d.test??"—")+".";
