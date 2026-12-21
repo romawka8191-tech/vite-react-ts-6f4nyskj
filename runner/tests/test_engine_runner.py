@@ -8,6 +8,21 @@ mod=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
 class RunnerTests(unittest.TestCase):
+    def test_master_model_only_blends_matching_independent_forecasts(self):
+        from datetime import datetime, timezone
+        row={"home":"alpha","away":"beta","kickoff":datetime(2026,1,1,tzinfo=timezone.utc),
+             "p":{"home":0.6,"draw":0.2,"away":0.2},"market_p":{"home":0.5,"draw":0.25,"away":0.25},
+             "odds":{"home":2.0,"draw":3.5,"away":4.0},"actual":"home","pick":"home"}
+        key="alpha|beta|2026-01-01T00:00:00+00:00"
+        neural={"predictions":{"train":[{"fixtureKey":key,"probabilities":{"home":0.8,"draw":0.1,"away":0.1}}],
+                               "test":[]}}
+        model=mod.build_quantum_master_model([row],1,{"quantbet_neural":neural})
+        self.assertEqual(model["train"]["matchedForecasts"],1)
+        self.assertEqual(model["train"]["forecast"]["n"],1)
+        self.assertEqual(model["train"]["footInsightsBaseline"]["n"],1)
+        self.assertFalse(model["realMoneyExecution"])
+        self.assertFalse(model["executionEnabled"])
+
     def test_eight_engine_agents_are_independent_and_paper_only(self):
         from agent_team import build_agent_team, AGENT_SPECS
         self.assertEqual(len(AGENT_SPECS),8)
