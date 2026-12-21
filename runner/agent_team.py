@@ -1,0 +1,71 @@
+"""Eight isolated engine-agent contracts and the master coordinator summary."""
+from __future__ import annotations
+
+AGENT_SPECS = [
+    ("smart_odds", "OddsQuant Agent", "Value and market-price analysis", "smart_odds",
+     "Uses the licensed OddsQuant adapter on matched historical fixtures."),
+    ("sportsdata_agents", "SportsData Agent", "Provider orchestration and data contracts", None,
+     "Upstream contract/tests only; no live provider credentials or independent forecast."),
+    ("odds_harvester", "OddsHarvester Agent", "Permitted odds ingestion", None,
+     "Source/test probe only; no unauthorized OddsPortal scraping or live ingestion."),
+    ("backtestbuddy", "BacktestBuddy Agent", "Sequential bankroll backtesting", "backtestbuddy",
+     "Runs the native BacktestBuddy library on the common QBA fixture set."),
+    ("betting_backtester", "BettingBacktester Agent", "Walk-forward event-ledger backtesting", "betting_backtester",
+     "Runs the native betting-backtester library on the common QBA fixture set."),
+    ("forecasting_platform", "Forecasting Platform Agent", "Probability calibration research", "forecasting_calibration",
+     "Current adapter calibrates external probabilities; it is not the upstream full feature model."),
+    ("multi_sport_odds", "Multi-Sport Data Agent", "Historical odds-source documentation", None,
+     "Documentation/examples only; no licensed actor or provider is executed."),
+    ("quantbet", "QuantBet Agent", "Native model and SAFE/VALUE strategy research", "quantbet",
+     "Runs available native SAFE/VALUE/neural adapters; unavailable submodels remain explicit."),
+]
+
+def build_agent_team(sources, engine_results, data_status):
+    by_source = {x.get("id"): x for x in sources}
+    agents = {}
+    for source_id, name, task, result_key, limitation in AGENT_SPECS:
+        source = by_source.get(source_id, {})
+        result = engine_results.get(result_key) if result_key else None
+        if result is not None:
+            status, output = "executed", result
+        elif source.get("integrationStatus") == "blocked_dependencies_not_installed":
+            status, output = "blocked_dependencies", None
+        elif source.get("integrationStatus") == "adapter_execution_failed":
+            status, output = "execution_failed", None
+        elif source.get("testStatus") == "upstream_tests_passed":
+            status, output = "contract_tested_not_executed", None
+        elif source.get("status") == "docs_only_source_pinned":
+            status, output = "reference_only", None
+        elif source.get("status"):
+            status, output = "source_checked_not_executed", None
+        else:
+            status, output = "unavailable", None
+        agents[source_id] = {
+            "agentName": name, "status": status, "singleResponsibility": task,
+            "sourceRepository": source.get("repository"), "sourceCommit": source.get("commit"),
+            "sourceProbe": source.get("status"), "testStatus": source.get("testStatus"),
+            "integrationStatus": source.get("integrationStatus"),
+            "output": output, "limitations": [limitation],
+            "executionEnabled": False, "realMoneyExecution": False,
+        }
+    counts = {}
+    for agent in agents.values():
+        counts[agent["status"]] = counts.get(agent["status"], 0) + 1
+    executed = counts.get("executed", 0)
+    coordinator = {
+        "name": "Quantum Master Coordinator",
+        "status": "collecting_engine_outputs" if executed else "waiting_for_engine_outputs",
+        "agentsTotal": len(agents), "agentsExecuted": executed,
+        "statusCounts": counts, "dataStatus": data_status,
+        "aggregationStatus": "not_started",
+        "reason": (
+            "Current adapters emit backtest/benchmark summaries, not a common per-event "
+            "probability vector. The predictive ensemble must abstain until forecast-capable "
+            "agents emit timestamped, fixture-keyed probabilities and the meta-model is "
+            "trained on time-ordered out-of-fold predictions."
+        ),
+        "nextGate": "common_prediction_contract_and_leakage_safe_out_of_fold_meta_training",
+        "executionEnabled": False, "realMoneyExecution": False,
+    }
+    return {"agents": agents, "coordinator": coordinator,
+            "paperOnly": True, "realMoneyExecution": False}
