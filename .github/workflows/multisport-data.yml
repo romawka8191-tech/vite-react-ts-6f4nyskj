@@ -26,7 +26,7 @@ jobs:
       - name: Test import and validation logic
         run: python -m unittest runner.tests.test_multisport_benchmark -v
       - name: Download, checksum, validate and benchmark Live2Sport
-        run: python runner/multisport_benchmark.py > /tmp/live2sport-report.json
+        run: QBA_MULTISPORT_CACHE=/tmp/live2sport.csv.gz python runner/multisport_benchmark.py > /tmp/live2sport-report.json
       - name: Enforce source and safety contract
         run: |
           python - <<'PY'
@@ -60,6 +60,7 @@ jobs:
           git checkout --orphan multisport-results
           git rm -rf . >/dev/null 2>&1 || true
           cp /tmp/live2sport-report.json multisport.json
-          git add multisport.json
+          cp /tmp/live2sport.csv.gz live2sport_2026.csv.gz
+          git add multisport.json live2sport_2026.csv.gz
           git commit -m "Publish verified Live2Sport multi-sport benchmark"
           git push origin HEAD:multisport-results --force
