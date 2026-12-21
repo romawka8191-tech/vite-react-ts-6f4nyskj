@@ -99,9 +99,12 @@
       "branch": "main",
       "license": "MIT",
       "role": "market baseline, calibrated model and paper ledger",
-      "probe": "source_only",
-      "restriction": "Preserve its documented negative paper-trading result; no profitability assumption.",
-      "commit": "a0c232493f9946d1795cca8af1bf8eff89180172"
+      "probe": "source_test_only",
+      "restriction": "Only pure SAFE/VALUE selection and staking tests run without torch; the neural model/feature pipeline is not run because matched data lacks its feature matrix. Preserve its documented negative paper result.",
+      "commit": "a0c232493f9946d1795cca8af1bf8eff89180172",
+      "testFiles": [
+        "tests/test_strategy.py"
+      ]
     }
   ],
   "excluded": [
