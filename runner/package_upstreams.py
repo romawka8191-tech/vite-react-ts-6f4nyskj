@@ -35,15 +35,15 @@ with tempfile.TemporaryDirectory() as temp:
                 if p.is_dir(): shutil.copytree(p,dst/name,ignore=ignore)
                 elif p.is_file(): shutil.copy2(p,dst/name)
             (dst/"QBA_SOURCE_NOTICE.txt").write_text(
-                "Documentation/examples snapshot only. Do not copy or execute third-party actor code or data.\\n"
-                f"Upstream: https://github.com/{spec['repo']}\\nPinned commit: {spec.get('commit','not recorded')}\\n"
-                f"Declared license scope: {spec['license']}\\n",encoding="utf-8")
+                "Documentation/examples snapshot only. Do not copy or execute third-party actor code or data.\n"
+                f"Upstream: https://github.com/{spec['repo']}\nPinned commit: {spec.get('commit','not recorded')}\n"
+                f"Declared license scope: {spec['license']}\n",encoding="utf-8")
         else:
             shutil.copytree(src,dst,dirs_exist_ok=True,ignore=ignore)
             (dst/"QBA_SOURCE_NOTICE.txt").write_text(
-                f"Upstream: https://github.com/{spec['repo']}\\nPinned commit: {spec.get('commit','not recorded')}\\n"
-                f"Declared license: {spec['license']}\\nOriginal license file retained where present.\\n"
-                + ("The separately maintained RacingBoard sub-app is excluded from this snapshot.\\n" if spec["id"]=="sportsdata_agents" else ""),encoding="utf-8")
+                f"Upstream: https://github.com/{spec['repo']}\nPinned commit: {spec.get('commit','not recorded')}\n"
+                f"Declared license: {spec['license']}\nOriginal license file retained where present.\n"
+                + ("The separately maintained RacingBoard sub-app is excluded from this snapshot.\n" if spec["id"]=="sportsdata_agents" else ""),encoding="utf-8")
         included.append({"id":spec["id"],"repo":spec["repo"],"commit":spec.get("commit"),
                          "scope":"docs_examples_only" if spec["probe"]=="docs_only" else "full_source"})
     (staging/"README.md").write_text(
@@ -55,7 +55,7 @@ with tempfile.TemporaryDirectory() as temp:
         "- OddsPortal scraping is not enabled.\n"
         "- Two unlicensed candidate repositories are intentionally excluded; see docs/UPSTREAM_LICENSE_AUDIT.md.\n",
         encoding="utf-8")
-    (staging/"SOURCES.json").write_text(json.dumps({"included":included,"missing":missing},indent=2)+"\\n",encoding="utf-8")
+    (staging/"SOURCES.json").write_text(json.dumps({"included":included,"missing":missing},indent=2)+"\n",encoding="utf-8")
     OUTPUT.parent.mkdir(parents=True,exist_ok=True)
     with zipfile.ZipFile(OUTPUT,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
         for p in staging.rglob("*"):
