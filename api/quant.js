@@ -15,7 +15,7 @@ export function deVig(outcomes){
   const exponent=(lo+hi)/2,pow=raw.map(p=>Math.pow(p,exponent)),sum=pow.reduce((a,b)=>a+b,0);
   return rows.map((o,i)=>({name:o.name,odds:o.odds,rawProbability:raw[i],proportionalProbability:proportional[i],powerProbability:pow[i]/sum,overround,exponent}));
 }
-const norm=s=>String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+const norm=s=>{const n=String(s||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");return ["the draw","tie"].includes(n)?"draw":n};
 function expectedH2H(event){
   const soccer=String(event.sport_key||"").startsWith("soccer_");
   return soccer?[String(event.home_team||""),String(event.away_team||""),"Draw"]:[String(event.home_team||""),String(event.away_team||"")];
@@ -38,7 +38,7 @@ export function analyzeH2H(event,checkedAt,maxQuoteAgeMinutes=20){
     const best=quotes.reduce((a,b)=>b.odds>a.odds?b:a);
     const proportional=median(quotes.map(q=>q.proportionalProbability)),power=median(quotes.map(q=>q.powerProbability));
     const completeBooks=books.filter(b=>b.complete).length;
-    return {eventId:event.id,sportKey:event.sport_key,sportTitle:event.sport_title,event:String(event.home_team||"")+" — "+String(event.away_team||""),home:event.home_team,away:event.away_team,commenceTime:event.commence_time,market:"h2h",selection:name,bestOdds:best.odds,bookmaker:best.book,quoteUpdatedAt:best.updatedAt,consensusProbability:proportional,powerConsensusProbability:power,fairOdds:proportional?1/proportional:null,edgeVsConsensus:proportional?proportional*best.odds-1:null,booksCompared:quotes.length,completeMarket:completeBooks>0&&quotes.length===completeBooks,completeBooks,booksFresh:books.length,marketOverroundMedian:median(books.map(b=>b.outcomes.find(o=>norm(o.name)===norm(name))?.overround).filter(Number.isFinite)),checkedAt,interpretation:"Свежие котировки сравниваются после снятия маржи. Это рыночный консенсус, не независимый прогноз.",quoteSet:quotes.map(q=>({book:q.book,odds:q.odds,updatedAt:q.updatedAt,proportionalProbability:q.proportionalProbability,powerProbability:q.powerProbability}))};
+    return {eventId:event.id,sportKey:event.sport_key,sportTitle:event.sport_title,event:String(event.home_team||"")+" — "+String(event.away_team||""),home:event.home_team,away:event.away_team,commenceTime:event.commence_time,market:"h2h",selection:name,bestOdds:best.odds,bookmaker:best.book,quoteUpdatedAt:best.updatedAt,consensusProbability:proportional,powerConsensusProbability:power,fairOdds:proportional?1/proportional:null,edgeVsConsensus:proportional?proportional*best.odds-1:null,booksCompared:quotes.length,completeMarket:books.length>0&&completeBooks===books.length&&quotes.length===books.length,completeBooks,booksFresh:books.length,marketOverroundMedian:median(books.map(b=>b.outcomes.find(o=>norm(o.name)===norm(name))?.overround).filter(Number.isFinite)),checkedAt,interpretation:"Свежие котировки сравниваются после снятия маржи. Это рыночный консенсус, не независимый прогноз.",quoteSet:quotes.map(q=>({book:q.book,odds:q.odds,updatedAt:q.updatedAt,proportionalProbability:q.proportionalProbability,powerProbability:q.powerProbability}))};
   }).filter(Boolean);
 }
 export function resolveFixture(a,b,windowHours=6){
