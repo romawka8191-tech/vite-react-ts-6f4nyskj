@@ -40,8 +40,9 @@ jobs:
           assert p.get("publisherDeclaredSports") == 26
           assert p.get("publisherDeclaredCompetitions") == 2559
           assert p.get("audit", {}).get("sourceRows") == 331831, p.get("audit")
-          assert p.get("audit", {}).get("sports") == 26, p.get("audit")
-          assert p.get("audit", {}).get("competitions") == 2559, p.get("audit")
+          assert p.get("audit", {}).get("sourceSports") == 26, p.get("audit")
+          assert p.get("audit", {}).get("sourceCompetitions") == 2559, p.get("audit")
+          assert p.get("audit", {}).get("eligibleRows", 0) > 0, p.get("audit")
           print("Live2Sport rows, coverage, checksum and safety contract verified.")
           PY
       - name: Upload immutable dataset audit report
