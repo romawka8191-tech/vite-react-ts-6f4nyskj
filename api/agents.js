@@ -11,8 +11,10 @@ async function read(){
 }
 async function write(s){s.updatedAt=new Date().toISOString();await put(PATH,JSON.stringify(s),{access:"private",token:token(),addRandomSuffix:false,allowOverwrite:true,contentType:"application/json"})}
 function reset(s){if(s.daily.day!==day()){s.daily={day:day(),calls:0};s.quotaStop=false}}
-async function api(s,url){
-  reset(s);if(s.daily.calls>=DAILY_CAP)throw Error("Защитный лимит The Odds API: 12 запросов за UTC-день.");
+async function api(s,url,kind="scout"){
+  reset(s);
+  if(s.daily.calls>=DAILY_CAP)throw Error("Защитный лимит The Odds API: 12 запросов за UTC-день.");
+  if(kind==="scout"&&s.daily.calls>=8)throw Error("Дневной резерв сохранён для получения результатов: новые сканы приостановлены после 8 запросов.");
   const key=process.env.ODDS_API_KEY;if(!key)throw Error("ODDS_API_KEY не настроен.");
   const u=new URL(url);u.searchParams.set("apiKey",key);
   const r=await fetch(u);s.daily.calls++;
@@ -32,20 +34,24 @@ function analyse(e,at){
 }
 function attachOutcome(c,result){
   if(!result||!result.completed||!Array.isArray(result.scores))return c;
-  const score=result.scores.find(x=>x.name===c.selection);
+  const normalized=String(c.selection||"").trim().toLowerCase();
+  const isDrawPick=["draw","tie","the draw"].includes(normalized);
+  const score=result.scores.find(x=>String(x.name||"").trim().toLowerCase()===normalized);
+  const nums=result.scores.map(x=>Number(x.score));
+  if(nums.length<2||nums.some(x=>!Number.isFinite(x)))return {...c,resultStatus:"completed_unreadable_score",resultCheckedAt:result.checkedAt};
+  const tied=Math.max(...nums)===Math.min(...nums);
+  if(isDrawPick)return {...c,resultStatus:"settled",outcome:tied?"win":"loss",resultSource:result.source,resultCheckedAt:result.checkedAt};
   if(!score)return {...c,resultStatus:"completed_no_selection_score",resultCheckedAt:result.checkedAt};
-  const own=Number(score.score);
-  const other=result.scores.filter(x=>x.name!==c.selection).map(x=>Number(x.score));
-  if(!Number.isFinite(own)||!other.length||other.some(x=>!Number.isFinite(x)))return {...c,resultStatus:"completed_unreadable_score",resultCheckedAt:result.checkedAt};
-  const max=Math.max(...other);
-  return {...c,resultStatus:"settled",selectionScore:own,opponentMaxScore:max,outcome:own>max?"win":own<max?"loss":"draw",resultSource:result.source,resultCheckedAt:result.checkedAt};
+  const own=Number(score.score),max=Math.max(...result.scores.filter(x=>x!==score).map(x=>Number(x.score)));
+  return {...c,resultStatus:"settled",selectionScore:own,opponentMaxScore:max,outcome:own>max?"win":"loss",resultSource:result.source,resultCheckedAt:result.checkedAt};
 }
 function labReport(s){
   const rows=(s.candidates||[]).map(c=>attachOutcome(c,s.results?.[c.eventId]));
   const settled=rows.filter(c=>c.resultStatus==="settled");
-  const wins=settled.filter(c=>c.outcome==="win").length,losses=settled.filter(c=>c.outcome==="loss").length,draws=settled.filter(c=>c.outcome==="draw").length;
+  const wins=settled.filter(c=>c.outcome==="win").length,losses=settled.filter(c=>c.outcome==="loss").length;
   const unique=new Set(settled.map(c=>c.eventId)).size;
-  return {status:"data_collection",observations:rows.length,settledSelections:settled.length,uniqueSettledEvents:unique,wins,losses,draws,hitRate:settled.length?(wins+draws*.5)/settled.length:null,unsettled:rows.filter(c=>!c.resultStatus).length,note:"Это описательная статистика зарегистрированных рыночных кандидатов, а не подтверждение прибыльной стратегии. Повторные котировки одного исхода не являются независимыми ставками."};
+  const quotes=rows.reduce((n,c)=>n+(c.quoteHistory?.length||1),0);
+  return {status:"data_collection",observations:rows.length,quoteSnapshots:quotes,settledSelections:settled.length,uniqueSettledEvents:unique,wins,losses,draws:0,hitRate:settled.length?wins/settled.length:null,unsettled:rows.filter(c=>!c.resultStatus).length,backtestStatus:"not_ready",note:"Уникальные исходы считаются один раз; повторные котировки хранятся как история цены. Это пока forward paper test, не доказательство прибыльности."};
 }
 function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,daily:s.daily,catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalRejected:s.rejected?.length||0,lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentRejected:(s.rejected||[]).slice(0,30)}}
 async function collectOneResultSet(s,run){
@@ -54,7 +60,7 @@ async function collectOneResultSet(s,run){
   const sports=[...new Set(pending.map(c=>c.sportKey).filter(Boolean))].sort((a,b)=>(Date.parse(s.scoreChecks?.[a]||"1970-01-01")-Date.parse(s.scoreChecks?.[b]||"1970-01-01")));
   const sport=sports.find(k=>!s.scoreChecks?.[k]||now-Date.parse(s.scoreChecks[k])>=2*60*60*1000);
   if(!sport||s.daily.calls>=DAILY_CAP||s.quotaStop){run.agents.ResultCollector={status:sport?"waiting_quota":"waiting_events",pendingEvents:new Set(pending.map(c=>c.eventId)).size,note:sport?"Ожидает свободной API-квоты.":"Нет начавшихся матчей с незаполненным результатом."};return}
-  const q=await api(s,BASE+"/sports/"+encodeURIComponent(sport)+"/scores/?daysFrom=3&dateFormat=iso");
+  const q=await api(s,BASE+"/sports/"+encodeURIComponent(sport)+"/scores/?daysFrom=3&dateFormat=iso","results");
   const checkedAt=new Date().toISOString();s.scoreChecks[sport]=checkedAt;
   let saved=0;
   for(const e of q.data||[]){
@@ -77,18 +83,32 @@ async function execute(trigger){
   const q=await api(s,BASE+"/sports/"+encodeURIComponent(sport.key)+"/odds/?regions=eu,uk,us&markets=h2h&oddsFormat=decimal&dateFormat=iso");run.apiRemaining=q.remaining;
   const at=new Date().toISOString();const upcoming=(q.data||[]).filter(e=>Date.parse(e.commence_time)>Date.now());run.eventCount=upcoming.length;
   run.agents.Scout={status:"completed",sport:sport.title,events:upcoming.length,source:"The Odds API",checkedAt:at};
-  const candidates=upcoming.flatMap(e=>analyse(e,at));run.candidateCount=candidates.length;
+  const scanned=upcoming.flatMap(e=>analyse(e,at));
+  const candidates=[];
+  for(const item of scanned){
+    const key=item.eventId+"|"+item.market+"|"+item.selection;
+    const existing=(s.candidates||[]).find(x=>x.candidateKey===key);
+    if(existing){
+      existing.lastOdds=item.bestOdds;existing.lastBookmaker=item.bookmaker;existing.lastQuoteUpdatedAt=item.quoteUpdatedAt;existing.lastCheckedAt=at;
+      existing.quoteHistory=[...(existing.quoteHistory||[{odds:existing.bestOdds,bookmaker:existing.bookmaker,checkedAt:existing.checkedAt,quoteUpdatedAt:existing.quoteUpdatedAt}]),{odds:item.bestOdds,bookmaker:item.bookmaker,checkedAt:at,quoteUpdatedAt:item.quoteUpdatedAt}].slice(-30);
+    }else{
+      const freshCandidate={...item,candidateKey:key,firstOdds:item.bestOdds,firstBookmaker:item.bookmaker,firstCheckedAt:at,lastOdds:item.bestOdds,lastBookmaker:item.bookmaker,lastCheckedAt:at,quoteHistory:[{odds:item.bestOdds,bookmaker:item.bookmaker,checkedAt:at,quoteUpdatedAt:item.quoteUpdatedAt}]};
+      candidates.push(freshCandidate);
+    }
+  }
+  run.candidateCount=scanned.length;run.newUniqueCandidates=candidates.length;run.updatedExistingCandidates=scanned.length-candidates.length;
   run.agents.Analyst={status:"completed",candidates:candidates.length,note:"Лучшие цены сопоставлены с нормализованным консенсусом букмекеров; собственная вероятность не заявляется."};
   const rejected=candidates.map(c=>({c,reasons:[...(Date.parse(c.commenceTime)<=Date.now()?["Событие уже началось."]:[]),...(!(c.bestOdds>1)?["Некорректный коэффициент."]:[]),...(!c.bookmaker||!c.checkedAt?["Нет источника/времени котировки."]:[]),"Lab собирает историю; стратегия ещё не подтверждена."]}));
   run.approvedCount=0;run.rejectedCount=rejected.length;
   run.agents.Lab={...labReport(s),status:"data_collection",note:"Собираются исторические котировки и подтверждённые результаты. Прибыльность стратегии пока не подтверждена."};
   run.agents.Shield={status:"blocked",approved:0,rejected:rejected.length,note:"Без пройденного бэктеста купоны не регистрируются. Реальные ставки отключены."};
-  s.candidates=[...candidates.map(c=>({...c,decision:"rejected",runId:run.id,rejectionReasons:rejected.find(x=>x.c===c)?.reasons||[]})),...(s.candidates||[])].slice(0,3000);
+  const newKeys=new Set(candidates.map(c=>c.candidateKey));
+  s.candidates=[...candidates.map(c=>({...c,decision:"watching",runId:run.id,rejectionReasons:["Lab собирает историю; Shield закрыт до проверки стратегии."]})),...(s.candidates||[])].slice(0,3000);
   s.rejected=[...rejected.map(x=>({event:x.c.event,selection:x.c.selection,reason:x.reasons.join(" "),checkedAt:at,runId:run.id})),...(s.rejected||[])].slice(0,3000);
-  run.agents.Journal={status:"completed",candidatesLogged:candidates.length,rejectedLogged:rejected.length};
+  run.agents.Journal={status:"completed",newUniqueCandidates:candidates.length,updatedQuoteSeries:run.updatedExistingCandidates,rejectedLogged:rejected.length};
   await collectOneResultSet(s,run);
   run.agents.Lab={...labReport(s),status:"data_collection",note:"Сбор и сверка результатов выполняются автоматически. Показатели описательные; решение о стратегии и допуске не принимается."};
-  run.agents.Coordinator={status:"completed",sequence:["Scout","Analyst","ResultCollector","Lab","Shield","Journal"],note:"Рыночные снимки и результаты сохраняются; Shield остаётся заблокированным."};
+  run.agents.Coordinator={status:"completed",sequence:["Scout","Analyst","ResultCollector","Lab","Shield","Journal"],note:"Уникальные исходы дедуплицированы, котировки накапливаются во временном ряду; Shield остаётся заблокированным."};
   run.status="completed";run.finishedAt=new Date().toISOString();s.lastRun=run;s.lastError=null;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)};
  }catch(e){run.status="error";run.error=String(e?.message||e);run.finishedAt=new Date().toISOString();run.agents.Coordinator={status:"error",note:"Остановлено безопасно; причина записана."};s.lastRun=run;s.lastError={message:run.error,at:run.finishedAt};s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:false,run,state:pub(s)}}
 }
