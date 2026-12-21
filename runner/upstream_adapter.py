@@ -267,10 +267,16 @@ def run_forecasting_calibration(train_rows, test_rows):
     }
 
 def main():
-    runner={"backtestbuddy":run_backtestbuddy,"betting_backtester":run_betting_backtester,"smart_odds":run_oddsquant,"quantbet_safe":lambda part,name:run_quantbet(part,name,"safe"),"quantbet_value":lambda part,name:run_quantbet(part,name,"value")}[engine]
-    result={"engine":engine,"status":"executed","train":runner(train,"train"),"test":runner(test,"test"),
+    if engine=="forecasting_calibration":
+        result=run_forecasting_calibration(train,test)
+        result.update({"engine":engine,"status":"executed",
             "sourceDataset":"FootInsights pre-kickoff 1X2 probabilities joined to TipsAudit best-soft prices/results",
-            "selection":"One bet per match maximum; train/test chronologically separated; paper only"}
+            "selection":"Leakage-safe walk-forward calibration on training data; untouched chronological holdout; one selection per event; paper only"})
+    else:
+        runner={"backtestbuddy":run_backtestbuddy,"betting_backtester":run_betting_backtester,"smart_odds":run_oddsquant,"quantbet_safe":lambda part,name:run_quantbet(part,name,"safe"),"quantbet_value":lambda part,name:run_quantbet(part,name,"value")}[engine]
+        result={"engine":engine,"status":"executed","train":runner(train,"train"),"test":runner(test,"test"),
+                "sourceDataset":"FootInsights pre-kickoff 1X2 probabilities joined to TipsAudit best-soft prices/results",
+                "selection":"One bet per match maximum; train/test chronologically separated; paper only"}
     if engine=="betting_backtester":
         result["resultEncoding"]="Minimal synthetic score tuples encode only the already verified 1X2 outcome for the event contract; they are not actual match scores."
     OUT.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n")
