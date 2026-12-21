@@ -65,3 +65,9 @@ test("football model excludes matches on or after fixture kickoff",()=>{
   assert.equal(m.status,"insufficient_history");
   assert.equal(m.matches,31);
 });
+
+test("fixture resolver detects reversed home-away orientation",()=>{
+  const r=resolveFixture({home:"Ajax",away:"PSV",commenceTime:"2026-12-22T18:00:00Z"},{home:"PSV",away:"Ajax",commenceTime:"2026-12-22T18:10:00Z"});
+  assert.equal(r.matched,true);
+  assert.equal(r.orientation,"swapped");
+});
