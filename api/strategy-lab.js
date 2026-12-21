@@ -17,6 +17,7 @@ const OLYMPUS_PATH="quantum-betting-analytics/olympus-track-record-cache.json";
 const OLYMPUS_URL="https://app.olympus-bets.com/track_record.csv";
 const FOOTINSIGHTS_PATH="quantum-betting-analytics/footinsights-predictions-cache.json";
 const FOOTINSIGHTS_URL="https://footinsights.com/data/predictions.csv";
+const PYTHON_RUNNER_URL="https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/runner-results/latest.json";
 async function read(){
   const b=await get(PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});
   if(!b)return {candidates:[],results:{}};
@@ -92,12 +93,21 @@ async function loadFootInsights(refresh=false){
  }
  return {csv,error,sourceUrl:FOOTINSIGHTS_URL};
 }
+async function loadPythonRunner(){
+ try{
+  const response=await fetch(PYTHON_RUNNER_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"}});
+  if(!response.ok)return {available:false,status:"waiting_for_first_run",httpStatus:response.status};
+  const report=await response.json();
+  if(report.schemaVersion!=="1.0"||report.mode!=="paper_research_only"||report.realMoneyExecution!==false||report.executionEnabled!==false)throw Error("Python Runner report failed safety contract validation.");
+  return {available:true,status:"report_available",reportUrl:PYTHON_RUNNER_URL,...report};
+ }catch(e){return {available:false,status:"unavailable",error:String(e?.message||e)};}
+}
 const number=(v,d,min,max)=>{const n=Number(v);return Number.isFinite(n)?Math.max(min,Math.min(max,n)):d};
 export default async function handler(req,res){
   res.setHeader("Cache-Control","no-store");
   if(req.method!=="GET")return res.status(405).json({ok:false,error:"Method not allowed"});
   try{
-    const [s,historical,tipsAudit,olympusJournal,footInsights]=await Promise.all([read(),loadHistorical(),loadTipsAudit(req.query?.refresh==="1"),loadOlympusJournal(req.query?.refresh==="1"),loadFootInsights(req.query?.refresh==="1")]);
+    const [s,historical,tipsAudit,olympusJournal,footInsights,pythonRunner]=await Promise.all([read(),loadHistorical(),loadTipsAudit(req.query?.refresh==="1"),loadOlympusJournal(req.query?.refresh==="1"),loadFootInsights(req.query?.refresh==="1"),loadPythonRunner()]);
     const externalBenchmark=tipsAudit.report;
     const options={
       stake:number(req.query?.stake,1,.01,1000),
@@ -112,6 +122,7 @@ export default async function handler(req,res){
     report.olympusJournal=olympusJournal;
     report.footInsights=runFootInsightsJournal(parseCSV(footInsights.csv),parseCSV(tipsAudit.csv));
     report.footInsightsImportError=footInsights.error;
+    report.pythonRunner=pythonRunner;
     report.predictionComparison=compareTipsAuditPredictions(parseCSV(tipsAudit.csv),candidates,results);
     const adapter=buildEngineAdapterRequest({
       engineId:"native_qba",candidates,results,
@@ -120,12 +131,12 @@ export default async function handler(req,res){
     });
     report.engineAdapter={
       ...adapterManifest(engineRegistry),
-      runnerConfigured:Boolean(process.env.QBA_PYTHON_RUNNER_URL&&process.env.QBA_PYTHON_RUNNER_SECRET),
+      runnerConfigured:pythonRunner.available,
       dataset:adapter.summary,
       excludedSources,
-      note:"Единый контракт и нормализация данных реализованы. Отправка внешним движкам выключена до развёртывания и проверки изолированного Python Runner."
+      note:"Python Runner работает через изолированные GitHub Actions jobs и публикует неизменяемый отчёт. Восемь upstream-репозиториев проходят checkout/compile probe; только результаты, которые явно помечены как executed, считаются исполнением движка. Денежное исполнение отключено."
     };
-    report.engineRegistry=engineRegistry.map(x=>({...x,executionStatus:"not_executable_yet"}));
+    report.engineRegistry=engineRegistry.map(x=>{const source=pythonRunner.report?.sources?.find(v=>v.id===x.id);return {...x,executionStatus:source?.status||"awaiting_first_runner",sourceCommit:source?.commit||null,pythonFiles:source?.pythonFiles??null,compileOk:source?.compileOk??null,testStatus:source?.testStatus||"not_run"};});
     report.dataSources={
       historical:{source:historical.source,sourceUrl:historical.sourceUrl,license:historical.license,attribution:historical.attribution,importedAt:historical.importedAt,sourceRows:historical.sourceRows,eligibleRows:historical.eligibleRows,events:historical.events,candidateRows:historical.candidates?.length||0},
       liveCollection:{observations:s.candidates?.length||0,uniqueEvents:new Set((s.candidates||[]).map(x=>x.eventId)).size,verifiedResults:Object.keys(s.results||{}).length}
