@@ -414,6 +414,12 @@ function renderPythonRunner(root,runner){
    const err=document.createElement("p");err.className="note";err.textContent="Мультиспортивный датасет пока недоступен: "+(multi.error||multi.status||"неизвестная ошибка")+". Восемь основных движков продолжают работать независимо.";mbox.append(err);
   }
   card.append(mbox);
+ }else if(runner.available){
+  const mbox=document.createElement("div");mbox.className="history";
+  const mh=document.createElement("b");mh.textContent="Мультиспорт · Live2Sport market calibration";mbox.append(mh);
+  const pending=document.createElement("p");pending.className="note";pending.textContent="Лицензированный источник зарегистрирован, модуль проверки и отдельный отчёт добавлены в Python Runner. Ожидается первый полный запуск; пока датасет не считается загруженным, проверенным или протестированным.";mbox.append(pending);
+  const source=document.createElement("a");source.href="https://huggingface.co/datasets/live2sport/global_sports_matches_2026";source.target="_blank";source.rel="noopener noreferrer";source.textContent="Паспорт датасета и CC BY 4.0";mbox.append(source);
+  card.append(mbox);
  }
  if(keys.length){
   const st=document.createElement("p");st.className="note";st.textContent="Бумажный replay на совпавших футбольных матчах · фиксированная ставка 1 unit · комиссия 2% · проскальзывание 50 bps:";card.append(st);
