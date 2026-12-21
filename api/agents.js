@@ -14,7 +14,7 @@ function reset(s){if(s.daily.day!==day()){s.daily={day:day(),calls:0};s.quotaSto
 async function api(s,url,kind="scout"){
   reset(s);
   if(s.daily.calls>=DAILY_CAP)throw Error("Защитный лимит The Odds API: 12 запросов за UTC-день.");
-  if(kind==="scout"&&s.daily.calls>=5)throw Error("Дневной резерв сохранён для получения результатов: новые сканы приостановлены после 8 запросов.");
+  if(kind==="scout"&&s.daily.calls>=8)throw Error("Дневной резерв сохранён для получения результатов: новые сканы приостановлены после 8 запросов.");
   const key=process.env.ODDS_API_KEY;if(!key)throw Error("ODDS_API_KEY не настроен.");
   const u=new URL(url);u.searchParams.set("apiKey",key);
   const r=await fetch(u);s.daily.calls++;
@@ -46,39 +46,32 @@ function attachOutcome(c,result){
   return {...c,resultStatus:"settled",selectionScore:own,opponentMaxScore:max,outcome:own>max?"win":"loss",resultSource:result.source,resultCheckedAt:result.checkedAt};
 }
 function labReport(s){
-  const rows=(s.candidates||[]);
-  const groups=new Map();
-  for(const c of rows){
-    if(!groups.has(c.eventId))groups.set(c.eventId,[]);
-    groups.get(c.eventId).push(c);
-  }
-  let evaluated=0,brierTotal=0,logLossTotal=0;
-  const evaluatedIds=[];
+  const rows=s.candidates||[],groups=new Map();
+  for(const c of rows){if(!groups.has(c.eventId))groups.set(c.eventId,[]);groups.get(c.eventId).push(c)}
+  let evaluated=0,brierTotal=0,logLossTotal=0,trackedCompleted=0,settledSelections=0,wins=0,losses=0;
+  for(const c of rows){const a=attachOutcome(c,s.results?.[c.eventId]);if(a.resultStatus==="settled"){settledSelections++;if(a.outcome==="win")wins++;else losses++}}
   for(const [eventId,items] of groups){
     const result=s.results?.[eventId];
     if(!result?.completed||!Array.isArray(result.scores)||result.scores.length<2)continue;
     const scores=result.scores.map(x=>({name:String(x.name||"").trim(),score:Number(x.score)}));
-    if(scores.some(x=>!Number.isFinite(x.score)))continue;
-    const max=Math.max(...scores.map(x=>x.score));
-    const winners=scores.filter(x=>x.score===max);
-    let actual;
-    if(winners.length>1){
-      const draw=items.find(x=>["draw","the draw","tie"].includes(String(x.selection||"").trim().toLowerCase()));
-      if(!draw)continue;
-      actual=String(draw.selection);
-    }else actual=winners[0].name;
+    const home=scores.find(x=>x.name.toLowerCase()===String(result.home||"").trim().toLowerCase());
+    const away=scores.find(x=>x.name.toLowerCase()===String(result.away||"").trim().toLowerCase());
+    if(!home||!away||!Number.isFinite(home.score)||!Number.isFinite(away.score))continue;
+    trackedCompleted++;
+    const actual=home.score===away.score?"draw":home.score>away.score?home.name:away.name;
     const usable=items.filter(x=>Number.isFinite(Number(x.consensusProbability))&&Number(x.consensusProbability)>=0);
-    if(usable.length<2||!usable.some(x=>String(x.selection).toLowerCase()===actual.toLowerCase()))continue;
-    const sum=usable.reduce((n,x)=>n+Number(x.consensusProbability),0);
-    if(!(sum>0))continue;
-    const probs=usable.map(x=>Number(x.consensusProbability)/sum);
-    const actualIndex=usable.findIndex(x=>String(x.selection).toLowerCase()===actual.toLowerCase());
-    const brier=probs.reduce((n,p,i)=>n+(p-(i===actualIndex?1:0))**2,0)/probs.length;
-    const logLoss=-Math.log(Math.max(1e-15,probs[actualIndex]));
-    brierTotal+=brier;logLossTotal+=logLoss;evaluated++;evaluatedIds.push(eventId);
+    const expected=actual==="draw"?["draw","the draw","tie"]:null;
+    const actualIndex=usable.findIndex(x=>expected?expected.includes(String(x.selection||"").trim().toLowerCase()):String(x.selection||"").trim().toLowerCase()===actual.toLowerCase());
+    if(usable.length<2||actualIndex<0)continue;
+    const probs=usable.map(x=>Number(x.consensusProbability));
+    const sum=probs.reduce((a,b)=>a+b,0);if(!(sum>0))continue;
+    const normalized=probs.map(p=>p/sum);
+    const brier=normalized.reduce((n,p,i)=>n+(p-(i===actualIndex?1:0))**2,0);
+    const logLoss=-Math.log(Math.max(1e-15,normalized[actualIndex]));
+    brierTotal+=brier;logLossTotal+=logLoss;evaluated++;
   }
   const quotes=rows.reduce((n,c)=>n+(c.quoteHistory?.length||1),0);
-  return {status:"data_collection",observations:rows.length,uniqueEvents:groups.size,quoteSnapshots:quotes,completedEvents:Object.keys(s.results||{}).length,calibratedEvents:evaluated,brierScore:evaluated?brierTotal/evaluated:null,logLoss:evaluated?logLossTotal/evaluated:null,unsettledEvents:Math.max(0,groups.size-evaluated),backtestStatus:"not_ready",evaluation:"market_probability_calibration",note:"Оценивается калибровка рыночных вероятностей по завершённым матчам. Это не ROI и не доказательство прибыльной стратегии."};
+  return {status:"data_collection",observations:rows.length,uniqueEvents:groups.size,quoteSnapshots:quotes,resultsFetched:Object.keys(s.results||{}).length,completedEvents:trackedCompleted,calibratedEvents:evaluated,settledSelections,wins,losses,brierScore:evaluated?brierTotal/evaluated:null,logLoss:evaluated?logLossTotal/evaluated:null,unsettledEvents:Math.max(0,groups.size-trackedCompleted),backtestStatus:"not_ready",evaluation:"market_probability_calibration",note:"Калибровка считается только по матчам с проверенными итоговыми счётом обеих команд и полным набором рыночных исходов. Это не ROI и не доказательство прибыльной стратегии."};
 }
 function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,daily:s.daily,catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalRejected:s.rejected?.length||0,lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentRejected:(s.rejected||[]).slice(0,30)}}
 async function collectOneResultSet(s,run){
@@ -91,7 +84,7 @@ async function collectOneResultSet(s,run){
   const checkedAt=new Date().toISOString();s.scoreChecks[sport]=checkedAt;
   let saved=0;
   for(const e of q.data||[]){
-    if(e.completed&&Array.isArray(e.scores)&&e.id){s.results[e.id]={eventId:e.id,sportKey:sport,home:e.home_team,away:e.away_team,commenceTime:e.commence_time,completed:true,scores:e.scores,source:"The Odds API Scores",checkedAt};saved++}
+    if(e.completed&&Array.isArray(e.scores)&&e.id){const vals=e.scores.map(x=>({name:String(x.name||"").trim(),score:Number(x.score)}));const h=vals.find(x=>x.name.toLowerCase()===String(e.home_team||"").trim().toLowerCase());const a=vals.find(x=>x.name.toLowerCase()===String(e.away_team||"").trim().toLowerCase());if(h&&a&&Number.isFinite(h.score)&&Number.isFinite(a.score)){s.results[e.id]={eventId:e.id,sportKey:sport,home:e.home_team,away:e.away_team,commenceTime:e.commence_time,completed:true,scores:e.scores,homeScore:h.score,awayScore:a.score,source:"The Odds API Scores",checkedAt};saved++}}
   }
   run.apiRemainingAfterScores=q.remaining;
   run.agents.ResultCollector={status:"completed",sport,eventsReturned:(q.data||[]).length,finalResultsSaved:saved,checkedAt,source:"The Odds API Scores"};
@@ -102,7 +95,7 @@ async function execute(trigger){
  try{
   const at=new Date().toISOString();
   let scanned=[];
-  if(s.daily.calls<5&&!s.quotaStop){
+  if(s.daily.calls<8&&!s.quotaStop){
    if(!s.catalog||Date.now()-Date.parse(s.catalog.checkedAt)>86400000){
     const catalogResponse=await api(s,BASE+"/sports/","scout");s.catalog={checkedAt:new Date().toISOString(),sports:(catalogResponse.data||[]).filter(x=>x.active&&!x.has_outrights).map(x=>({key:x.key,title:x.title,group:x.group}))};run.catalogRefreshed=true;run.apiRemaining=catalogResponse.remaining;
    }
