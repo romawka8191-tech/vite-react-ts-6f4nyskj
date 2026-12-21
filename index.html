@@ -332,6 +332,22 @@ async function runStrategyLabUI(){
    extMeta.textContent="Источник: "+ext.source+" · "+ext.license+" · записей в CSV: "+ext.sourceRows+" · рассчитано ставок: "+ext.eligibleRows+" · пропусков/возвратов: "+ext.voidRows+" · несовпадений результата: "+ext.mismatchedOutcomeRows+" · изменённый порядок команд: "+ext.reversedTeamRows+" · период: "+(ext.dateFrom||"—")+" — "+(ext.dateTo||"—")+".";
    extCard.append(extMeta);
    const extAttribution=document.createElement("p");extAttribution.className="meta";extAttribution.textContent=ext.attribution+" · "+ext.methodology;extCard.append(extAttribution);
+   const h2h=ext.headToHead;
+   if(h2h){
+    const h2hTitle=document.createElement("p");h2hTitle.className="note";h2hTitle.textContent="Сравнение на одних и тех же "+(h2h.externalJournal.all.n||0)+" матчах: прогноз внешнего журнала против QBA Market Favorite.";extCard.append(h2hTitle);
+    const h2hMeta=document.createElement("p");h2hMeta.className="meta";h2hMeta.textContent=h2h.comparisonMethod+" · Совпадение одиночного выбора: "+h2h.pickAgreement.exactSinglePicks+" · Внешний прогноз содержит фаворита рынка: "+h2h.pickAgreement.externalPickIncludesFavorite+".";extCard.append(h2hMeta);
+    const h2hWrap=document.createElement("div");h2hWrap.className="tablewrap";const h2hTable=document.createElement("table");
+    const hh=document.createElement("tr");["Выборка","Система","Прогнозов","Проходимость","ROI","Прибыль, ед.","Просадка, ед."].forEach(x=>{const th=document.createElement("th");th.textContent=x;hh.append(th)});h2hTable.append(hh);
+    const fmt=x=>x==null?"—":(x*100).toFixed(2)+"%";
+    for(const period of ["all","train","test"]){
+     const label=period==="all"?"Вся история":period==="train"?"Train 70%":"Test 30%";
+     for(const [name,obj] of [["TipsAudit",h2h.externalJournal[period]],["QBA Market Favorite",h2h.qbaMarketFavorite[period]]]){
+      const tr=document.createElement("tr");[label,name,obj.n,fmt(obj.hitRate),fmt(obj.roi),Number(obj.profitUnits||0).toFixed(2),Number(obj.maxDrawdownUnits||0).toFixed(2)].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td)});h2hTable.append(tr);
+     }
+    }
+    h2hWrap.append(h2hTable);extCard.append(h2hWrap);
+    const warning=document.createElement("p");warning.className="note";warning.textContent="Важно: QBA Market Favorite — воспроизведённый рыночный baseline по максимальной вероятности Pinnacle из этого же внешнего набора, а не сохранённый прогноз нашего текущего агента. Он нужен для честного сравнения на одинаковых матчах.";extCard.append(warning);
+   }
    const extTableWrap=document.createElement("div");extTableWrap.className="tablewrap";
    const extTable=document.createElement("table");
    const extHead=document.createElement("tr");["Стратегия источника","Всего ставок","ROI всего","Тестовых ставок","ROI test","Hit rate test"].forEach(x=>{const th=document.createElement("th");th.textContent=x;extHead.append(th)});extTable.append(extHead);
@@ -345,12 +361,12 @@ async function runStrategyLabUI(){
    if(ext.recentPredictions?.length){
     const recentTitle=document.createElement("p");recentTitle.className="note";recentTitle.textContent="Последние 60 подтверждённых прогнозов из подключённого журнала (по времени матча):";extCard.append(recentTitle);
     const recentWrap=document.createElement("div");recentWrap.className="tablewrap";const recentTable=document.createElement("table");
-    const rh=document.createElement("tr");["Дата","Матч","Выбор","Коэффициент","Вероятность","Результат","CLV"].forEach(x=>{const th=document.createElement("th");th.textContent=x;rh.append(th)});recentTable.append(rh);
+    const rh=document.createElement("tr");["Дата","Матч","TipsAudit","QBA фаворит","Коэфф. TipsAudit","Коэфф. фаворита","Вероятность TipsAudit","Результат","CLV"].forEach(x=>{const th=document.createElement("th");th.textContent=x;rh.append(th)});recentTable.append(rh);
     ext.recentPredictions.forEach(x=>{
      const tr=document.createElement("tr");
      const pick=x.pick==="1"?"П1":x.pick==="X"?"Х":x.pick==="2"?"П2":x.pick;
      const actual=x.result==="1"?"П1":x.result==="X"?"Х":"П2";
-     const vals=[new Date(x.kickoff).toLocaleString("ru-RU"),x.home+" — "+x.away,pick,Number(x.odds).toFixed(3),(x.probability*100).toFixed(1)+"%",actual+" · "+(x.won?"выигрыш":"проигрыш"),x.clvPct==null?"—":Number(x.clvPct).toFixed(2)+"%"];
+     const fav=x.qbaMarketFavorite||{};const favLabel=fav.pick==="1"?"П1":fav.pick==="X"?"Х":"П2";const vals=[new Date(x.kickoff).toLocaleString("ru-RU"),x.home+" — "+x.away,pick,favLabel,Number(x.odds).toFixed(3),fav.odds==null?"—":Number(fav.odds).toFixed(3),(x.probability*100).toFixed(1)+"%",actual+" · "+(x.won?"выигрыш":"проигрыш"),x.clvPct==null?"—":Number(x.clvPct).toFixed(2)+"%"];
      vals.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td)});recentTable.append(tr);
     });
     recentWrap.append(recentTable);extCard.append(recentWrap);
