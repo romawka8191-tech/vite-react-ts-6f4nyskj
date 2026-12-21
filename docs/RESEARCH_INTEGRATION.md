@@ -33,7 +33,7 @@ Require all of: canonical event identity; complete market; fresh timestamped odd
 
 ## Follow-up implementation — six requested workstreams
 
-1. **Forecasting:** added an experimental football team-strength Poisson model with shrinkage and an approximate low-score Dixon–Coles correction. It requires at least 30 prior verified matches and only uses matches earlier than the target fixture. It is not enabled as a pick generator. Other sports intentionally remain unmodelled until sport-specific history and score semantics are available.
+1. **Forecasting:** added an experimental football team-strength Poisson model with shrinkage and an fixed-parameter Dixon–Coles-style low-score correction. It requires at least 30 prior verified matches and only uses matches earlier than the target fixture. It is not enabled as a pick generator. Other sports intentionally remain unmodelled until sport-specific history and score semantics are available.
 2. **Strategy comparison:** research endpoint compares market-favourite, market-underdog and 2%, 5%, 10% market-consensus edge baselines. These are exploratory market heuristics, not independent value models.
 3. **Backtest:** fixed 1-unit stake, chronological 70/30 split, hit rate, unit ROI, drawdown and deterministic match-level bootstrap interval. Results are descriptive because the sample is selected, incomplete and based on market probabilities. Do not interpret as a validated strategy.
 4. **CLV:** first-vs-latest quote movement is recorded; strict close-line proxy only counts snapshots captured within 30 minutes before kickoff. A full multi-book closing-line feed is still required.
