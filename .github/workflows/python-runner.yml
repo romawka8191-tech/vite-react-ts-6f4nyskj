@@ -54,26 +54,32 @@ jobs:
     steps:
       - name: Checkout QBA
         uses: actions/checkout@v4
-      - name: Skip stale runner publications
+      - name: Check runner freshness
+        id: freshness
         run: |
           set -euo pipefail
           git fetch origin main
           CURRENT_SHA="$(git rev-parse origin/main)"
           if [ "$GITHUB_SHA" != "$CURRENT_SHA" ]; then
-            echo "Stale runner commit $GITHUB_SHA; current main is $CURRENT_SHA. Report will not overwrite newer results."
-            exit 0
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            echo "Stale runner commit $GITHUB_SHA; current main is $CURRENT_SHA."
+          else
+            echo "stale=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Download runner report
+        if: steps.freshness.outputs.stale != 'true'
         uses: actions/download-artifact@v4
         with:
           name: qba-python-runner-report
           path: report
       - name: Download upstream source snapshot
+        if: steps.freshness.outputs.stale != 'true'
         uses: actions/download-artifact@v4
         with:
           name: qba-upstream-sources
           path: source-archive
       - name: Vendor pinned upstream sources into QBA
+        if: steps.freshness.outputs.stale != 'true'
         run: |
           set -euo pipefail
           git checkout -B upstream-sources
@@ -88,6 +94,7 @@ jobs:
           fi
           git checkout main
       - name: Publish latest report to isolated branch
+        if: steps.freshness.outputs.stale != 'true'
         env:
           GH_TOKEN: \${{ github.token }}
         run: |
