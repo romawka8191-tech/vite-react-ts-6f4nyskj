@@ -107,3 +107,17 @@ test("strategy lab pairs first odds with the same first probability snapshot",()
   assert.equal(report.strategies.find(x=>x.id==="favourites").all.n,0);
   assert.equal(report.strategies.find(x=>x.id==="value_2pct").all.n,0);
 });
+
+test("strategy rules filter selections before one-pick-per-match deduplication",()=>{
+  const eventId="filter-order",home="Home",away="Away";
+  const candidates=[
+    {eventId,commenceTime:"2025-01-01T00:00:00Z",home,away,selection:home,firstOdds:1.8,consensusProbability:.6,edgeVsConsensus:.08,completeMarket:true,quoteHistory:[{odds:1.8,consensusProbability:.6,edgeVsConsensus:.08,completeMarket:true}]},
+    {eventId,commenceTime:"2025-01-01T00:00:00Z",home,away,selection:away,firstOdds:3,consensusProbability:.4,edgeVsConsensus:.2,completeMarket:true,quoteHistory:[{odds:3,consensusProbability:.4,edgeVsConsensus:.2,completeMarket:true}]}
+  ];
+  const results={[eventId]:{completed:true,home,away,scores:[{name:home,score:2},{name:away,score:0}]}};
+  const report=runStrategyLab(candidates,results);
+  assert.equal(report.strategies.find(x=>x.id==="favourites").all.n,1);
+  assert.equal(report.strategies.find(x=>x.id==="value_5pct").all.n,1);
+  assert.equal(report.strategies.find(x=>x.id==="favourites").all.wins,1);
+  assert.equal(report.strategies.find(x=>x.id==="value_5pct").all.wins,0);
+});
