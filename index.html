@@ -422,6 +422,30 @@ function renderPythonRunner(root,runner){
   const source=document.createElement("a");source.href="https://huggingface.co/datasets/live2sport/global_sports_matches_2026";source.target="_blank";source.rel="noopener noreferrer";source.textContent="Паспорт датасета и CC BY 4.0";mbox.append(source);
   card.append(mbox);
  }
+ const trained=runner.multiSportModelTraining;
+ if(trained){
+  const tbox=document.createElement("div");tbox.className="history";
+  const th=document.createElement("b");th.textContent="Live2Sport · обученная калибровка вероятностей по видам спорта";tbox.append(th);
+  const status=document.createElement("p");status.className="note";
+  if(trained.status==="trained"){
+   const base=trained.overallTestBaseline||{},cal=trained.overallTestCalibrated||{};
+   status.textContent="Статус: обучение подтверждено · видов спорта обучено "+(trained.trainedSports??0)+" · тестовых матчей "+(base.matches??0)+" · Log Loss рынка "+fmtMetric(base.logLoss)+" → модели "+fmtMetric(cal.logLoss)+" · Brier "+fmtMetric(base.brierScore)+" → "+fmtMetric(cal.brierScore)+".";
+   tbox.append(status);
+   const tabwrap=document.createElement("div");tabwrap.className="tablewrap";const tab=document.createElement("table");const hr=document.createElement("tr");
+   ["Вид спорта","Train","Validation","Test","T","Test LL рынок","Test LL модель","Δ LL"].forEach(x=>{const h=document.createElement("th");h.textContent=x;hr.append(h)});tab.append(hr);
+   Object.entries(trained.sports||{}).sort((a,b)=>(b[1].testMatches||0)-(a[1].testMatches||0)).forEach(([sport,v])=>{
+    if(v.status!=="trained")return;
+    const tr=document.createElement("tr");const vals=[sport,v.trainMatches,v.validationMatches,v.testMatches,v.temperature,fmtMetric(v.testBaseline?.logLoss),fmtMetric(v.testCalibrated?.logLoss),fmtMetric(v.testLogLossDelta)];
+    vals.forEach(x=>{const td=document.createElement("td");td.textContent=String(x??"—");tr.append(td)});tab.append(tr);
+   });tabwrap.append(tab);tbox.append(tabwrap);
+   const caveat=document.createElement("p");caveat.className="note";caveat.textContent="Это обученная температурная калибровка закрывающих рыночных вероятностей, а не независимый прогноз исходов. Обучение — первые 60% хронологии, validation — следующие 20%, test — последние 20% по каждому виду спорта. ROI и прибыль не рассчитываются: нет времени котировок и подтверждённых исполнимых букмекерских цен.";
+   tbox.append(caveat);
+   const link=document.createElement("a");link.href=trained.reportUrl||"https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/multisport-model-results/multisport-model.json";link.target="_blank";link.rel="noopener noreferrer";link.textContent="Открыть полный отчёт обучения";tbox.append(link);
+  }else{
+   status.textContent="Обучение пока не опубликовано: "+(trained.error||trained.status||"ожидается запуск workflow")+". Денежное исполнение отключено.";tbox.append(status);
+  }
+  card.append(tbox);
+ }
  if(keys.length){
   const st=document.createElement("p");st.className="note";st.textContent="Бумажный replay на совпавших футбольных матчах · фиксированная ставка 1 unit · комиссия 2% · проскальзывание 50 bps:";card.append(st);
   const tw=document.createElement("div");tw.className="tablewrap";const t=document.createElement("table");const th=document.createElement("tr");["Стратегия","Test ставок","Hit","ROI","Прибыль","Max DD","Bootstrap 95%","Shield"].forEach(v=>{const x=document.createElement("th");x.textContent=v;th.append(x)});t.append(th);
