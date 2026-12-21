@@ -18,6 +18,7 @@ const OLYMPUS_URL="https://app.olympus-bets.com/track_record.csv";
 const FOOTINSIGHTS_PATH="quantum-betting-analytics/footinsights-predictions-cache.json";
 const FOOTINSIGHTS_URL="https://footinsights.com/data/predictions.csv";
 const PYTHON_RUNNER_URL="https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/runner-results/latest.json";
+const MULTISPORT_REPORT_URL="https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/multisport-results/multisport.json";
 async function read(){
   const b=await get(PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});
   if(!b)return {candidates:[],results:{}};
@@ -93,6 +94,15 @@ async function loadFootInsights(refresh=false){
  }
  return {csv,error,sourceUrl:FOOTINSIGHTS_URL};
 }
+async function loadMultiSportBenchmark(){
+ try{
+  const response=await fetch(MULTISPORT_REPORT_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"}});
+  if(!response.ok)return {status:"waiting_for_first_import",httpStatus:response.status,sourceUrl:"https://huggingface.co/datasets/live2sport/global_sports_matches_2026"};
+  const report=await response.json();
+  if(report.status!=="evaluated"||report.sourceChecksumVerified!==true||report.executionEnabled!==false||report.realMoneyExecution!==false)throw Error("Live2Sport report failed checksum or paper-only contract validation.");
+  return {...report,reportUrl:MULTISPORT_REPORT_URL};
+ }catch(e){return {status:"unavailable",error:String(e?.message||e),executionEnabled:false,realMoneyExecution:false};}
+}
 async function loadPythonRunner(){
  try{
   const response=await fetch(PYTHON_RUNNER_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"}});
@@ -107,7 +117,7 @@ export default async function handler(req,res){
   res.setHeader("Cache-Control","no-store");
   if(req.method!=="GET")return res.status(405).json({ok:false,error:"Method not allowed"});
   try{
-    const [s,historical,tipsAudit,olympusJournal,footInsights,pythonRunner]=await Promise.all([read(),loadHistorical(),loadTipsAudit(req.query?.refresh==="1"),loadOlympusJournal(req.query?.refresh==="1"),loadFootInsights(req.query?.refresh==="1"),loadPythonRunner()]);
+    const [s,historical,tipsAudit,olympusJournal,footInsights,pythonRunner,multiSportMarketCalibration]=await Promise.all([read(),loadHistorical(),loadTipsAudit(req.query?.refresh==="1"),loadOlympusJournal(req.query?.refresh==="1"),loadFootInsights(req.query?.refresh==="1"),loadPythonRunner(),loadMultiSportBenchmark()]);
     const externalBenchmark=tipsAudit.report;
     const options={
       stake:number(req.query?.stake,1,.01,1000),
@@ -122,7 +132,7 @@ export default async function handler(req,res){
     report.olympusJournal=olympusJournal;
     report.footInsights=runFootInsightsJournal(parseCSV(footInsights.csv),parseCSV(tipsAudit.csv));
     report.footInsightsImportError=footInsights.error;
-    report.pythonRunner=pythonRunner;
+    report.pythonRunner={...pythonRunner,multiSportMarketCalibration};
     report.predictionComparison=compareTipsAuditPredictions(parseCSV(tipsAudit.csv),candidates,results);
     const adapter=buildEngineAdapterRequest({
       engineId:"native_qba",candidates,results,
@@ -138,6 +148,7 @@ export default async function handler(req,res){
     };
     report.engineRegistry=engineRegistry.map(x=>{const source=pythonRunner.sources?.find(v=>v.id===x.id);return {...x,executionStatus:source?.integrationStatus||source?.status||"awaiting_first_runner",sourceCommit:source?.commit||null,pythonFiles:source?.pythonFiles??null,compileOk:source?.compileOk??null,testStatus:source?.testStatus||"not_run"};});
     report.dataSources={
+      multiSportMarketCalibration:{status:multiSportMarketCalibration.status,source:"Live2Sport / TVEvents.org",sourceUrl:"https://huggingface.co/datasets/live2sport/global_sports_matches_2026",license:"CC BY 4.0",publisherDeclaredMatches:331831,publisherDeclaredSports:26,publisherDeclaredCompetitions:2559,importedRows:multiSportMarketCalibration.audit?.eligibleRows??null,sourceRows:multiSportMarketCalibration.audit?.sourceRows??null,checksumVerified:multiSportMarketCalibration.sourceChecksumVerified??false},
       historical:{source:historical.source,sourceUrl:historical.sourceUrl,license:historical.license,attribution:historical.attribution,importedAt:historical.importedAt,sourceRows:historical.sourceRows,eligibleRows:historical.eligibleRows,events:historical.events,candidateRows:historical.candidates?.length||0},
       liveCollection:{observations:s.candidates?.length||0,uniqueEvents:new Set((s.candidates||[]).map(x=>x.eventId)).size,verifiedResults:Object.keys(s.results||{}).length}
     };
