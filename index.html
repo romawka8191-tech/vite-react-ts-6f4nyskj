@@ -85,5 +85,5 @@ document.getElementById("checkResults").onclick=async()=>{const btn=document.get
 ];
 document.getElementById("agentDetails").innerHTML=prompts.map((p,i)=>'<div class="card section"><div class="row"><h2>'+(i+1)+'. '+p[0]+'</h2><button data-copy="'+i+'">Копировать инструкцию</button></div><div class="agentprompt">'+p[1]+'</div></div>').join("");
 document.getElementById("agentDetails").onclick=e=>{const b=e.target.closest("[data-copy]");if(b)navigator.clipboard.writeText(prompts[Number(b.dataset.copy)][1]).then(()=>b.textContent="Скопировано")};
-render();
+render();loadCloud();
 </script></body></html>
