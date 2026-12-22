@@ -306,9 +306,16 @@ def cluster_bootstrap_mean(rows: list[dict[str, Any]], metric: str, seed: int = 
                            samples: int = 2000) -> dict[str, Any]:
     groups: dict[str, list[float]] = defaultdict(list)
     for row in rows:
-        event = row["event"]
-        day = event["kickoff"][:10] if isinstance(event["kickoff"], str) else event["kickoff"].date().isoformat()
-        groups[f'{event["competition_id"]}|{day}'].append(float(row[metric]))
+        if "event" in row:
+            event = row["event"]
+            competition = event["competition_id"]
+            kickoff = event["kickoff"]
+        else:
+            competition = row["competition_id"]
+            kickoff = row["kickoff"]
+        parsed_kickoff = parse_dt(kickoff) if isinstance(kickoff, str) else kickoff
+        day = parsed_kickoff.date().isoformat() if parsed_kickoff else "unknown"
+        groups[f'{competition}|{day}'].append(float(row[metric]))
     if len(groups) < 2:
         return {"low": None, "high": None, "clusters": len(groups), "method": "unavailable"}
     keys = sorted(groups)
