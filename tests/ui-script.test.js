@@ -25,3 +25,11 @@ test("engine agent tiles show native specialist execution evidence", () => {
   assert.match(html, /bookmakerRowsParsed/);
   assert.match(html, /eligibleRows/);
 });
+
+test("engine result table distinguishes event bootstrap from league-day cluster CI", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /Event bootstrap 95%/);
+  assert.match(html, /Cluster CI 95%/);
+  assert.match(html, /m\.clusterBootstrap95/);
+  assert.match(html, /именно он используется для решения о продвижении движка/);
+});
