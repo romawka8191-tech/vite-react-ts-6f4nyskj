@@ -50,6 +50,16 @@ class ProfitabilityResearchGateTests(unittest.TestCase):
         self.assertEqual(result["status"], "exploratory")
         self.assertIn("chronological validation ROI is not positive", result["advisory"])
 
+    def test_missing_drawdown_cannot_pass_stage_two(self):
+        result = profitability_research_gate(
+            {"selectedMetrics": {"bets": 100, "roi": 0.02}},
+            {"bets": 150, "roi": 0.03},
+            independent_roi_datasets=2,
+        )
+        self.assertEqual(result["status"], "exploratory")
+        self.assertIsNone(result["drawdownPctOfReferenceBank"])
+        self.assertIn("maximum drawdown is missing", result["advisory"])
+
     def test_500_bet_manual_review_requires_positive_cluster_lower_bound(self):
         result = profitability_research_gate(
             {"selectedMetrics": {"bets": 120, "roi": 0.02}},
