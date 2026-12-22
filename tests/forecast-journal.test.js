@@ -99,6 +99,11 @@ test("canonical event identifiers and deterministic storage paths are stable", (
   assert.match(_test.settlementPath(id), /^forecast-settlements\/v1\//);
 });
 
+test("open-matchday event IDs use an independent provider namespace", () => {
+  const sourceEvent = { ...event, provider: "open-matchday", providerEventId: "omd-abc" };
+  assert.equal(_test.canonicalEventId(sourceEvent), "open-matchday:soccer_epl:fixture-123");
+});
+
 test("feature snapshots match native T-26h cutoff and exclude late-checked results", () => {
   const history = Array.from({ length: 5 }, (_, index) => ({
     leagueId: "39", kickoffMs: Date.parse(`2026-12-${19 + index}T15:00:00Z`),
@@ -124,6 +129,23 @@ test("training CSV loader keeps only checksum-verified model competitions and ma
   assert.equal(history.length, 1);
   assert.equal(history[0].leagueId, "39");
   assert.equal(history[0].home, "Alpha");
+});
+
+test("pinned open-matchday results enter history only after their published commit time", () => {
+  const published = "2026-12-22T17:54:16Z";
+  const result = {
+    eventId: "omd-result-1", sportKey: "soccer_epl", home: "Alpha", away: "Beta",
+    commenceTime: "2026-12-21T19:00:00Z", checkedAt: published,
+    completed: true, scores: [{ name: "Alpha", score: "2" }, { name: "Beta", score: "1" }],
+    source: "oladeeayo/open-matchday@commit-sha",
+  };
+  const mappings = { teams: { Alpha: 0, Beta: 1 }, leagues: { "39": 0 } };
+  const beforePublication = _test.historyFromResults({ one: result }, Date.parse("2026-12-22T17:00:00Z"), mappings);
+  const afterPublication = _test.historyFromResults({ one: result }, Date.parse("2026-12-23T00:00:00Z"), mappings);
+  assert.equal(beforePublication.length, 0);
+  assert.equal(afterPublication.length, 1);
+  assert.equal(afterPublication[0].checkedAt, "2026-12-22T17:54:16.000Z");
+  assert.equal(afterPublication[0].source, "oladeeayo/open-matchday@commit-sha");
 });
 
 test("frozen inference returns a valid 1X2 vector and abstains on unsupported teams", () => {

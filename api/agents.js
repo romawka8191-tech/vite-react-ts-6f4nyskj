@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { registerIndependentForecasts } from "../lib/forecast-journal.js";
 import { buildCachedForecastInputs } from "../lib/cached-forecast-inputs.js";
 import { chooseScoutSport } from "../lib/scout-priority.js";
+import { fetchLatestOpenMatchdaySnapshot, linkCachedQuotesToOpenMatchdayEvents } from "../lib/open-matchday.js";
 import { exportLedgerPage, isAuthorizedLedgerExport } from "../lib/forecast-export.js";
 import { analyzeH2H } from "./quant.js";
 import { buildHistoricalSample } from "./historical-sample.js";
@@ -18,6 +19,9 @@ const TIPS_CSV_PATH="quantum-betting-analytics/tipsaudit-predictions-all.csv";
 const TIPS_REPORT_PATH="quantum-betting-analytics/tipsaudit-benchmark-report.json";
 const TIPS_URL="https://raw.githubusercontent.com/tipsaudit/track-record-public/main/datasets/tipsaudit-predictions-all.csv";
 const SCRAPER_TTL=24*60*60*1000;
+const OPEN_MATCHDAY_CACHE_PATH="quantum-betting-analytics/open-matchday-snapshot.json";
+const OPEN_MATCHDAY_TTL=6*60*60*1000;
+const OPEN_MATCHDAY_MAX_STALE=36*60*60*1000;
 const day=()=>new Date().toISOString().slice(0,10);
 const fresh=()=>({version:2,catalog:null,cursor:0,priorityCursor:0,priorityBurst:0,daily:{day:day(),calls:0},runs:[],candidates:[],rejected:[],results:{},scoreChecks:{},lastRun:null,lastError:null,scrapers:{},forecastJournalSummary:null});
 const token=()=>process.env.BLOB_READ_WRITE_TOKEN;
@@ -132,6 +136,41 @@ async function saveBlob(path,content,contentType){
   await put(path,content,{access:"private",token:token(),addRandomSuffix:false,allowOverwrite:true,contentType});
 }
 const sha256=value=>createHash("sha256").update(value).digest("hex");
+
+async function loadOpenMatchdaySnapshot(s,run,now=new Date().toISOString()){
+  const nowMs=Date.parse(now);
+  let cached=null;
+  try{
+    const raw=await readBlobText(OPEN_MATCHDAY_CACHE_PATH);
+    if(raw)cached=JSON.parse(raw);
+  }catch(error){
+    run.agents.OpenMatchdayCacheRead={status:"error",error:String(error?.message||error)};
+  }
+  const cachedAt=cached?.fetchedAt?Date.parse(cached.fetchedAt):NaN;
+  const cacheAge=Number.isFinite(cachedAt)?Math.max(0,nowMs-cachedAt):Infinity;
+  if(cached?.schemaVersion===1&&cached.sourceCommitAt&&Date.parse(cached.sourceCommitAt)<=nowMs&&cacheAge<OPEN_MATCHDAY_TTL){
+    const summary={status:"cached",source:"open-matchday",sourceUrl:"https://github.com/oladeeayo/open-matchday",license:"personal research / non-commercial with attribution",sourceCommit:cached.sourceCommit,sourceCommitAt:cached.sourceCommitAt,fetchedAt:cached.fetchedAt,checkedAt:now,fixtureRows:cached.diagnostics?.fixtureRows||0,resultRows:cached.diagnostics?.resultRows||0,fileSha256:cached.fileSha256,attribution:cached.attribution,modelInputsDoNotIncludeBookmakerOdds:true};
+    s.scrapers.openMatchday=summary;run.agents.OpenMatchday=summary;
+    return cached;
+  }
+  try{
+    const snapshot=await fetchLatestOpenMatchdaySnapshot({now});
+    await saveBlob(OPEN_MATCHDAY_CACHE_PATH,JSON.stringify(snapshot),"application/json");
+    const summary={status:"refreshed",source:"open-matchday",sourceUrl:"https://github.com/oladeeayo/open-matchday",license:"personal research / non-commercial with attribution",sourceCommit:snapshot.sourceCommit,sourceCommitAt:snapshot.sourceCommitAt,fetchedAt:snapshot.fetchedAt,checkedAt:now,fixtureRows:snapshot.diagnostics.fixtureRows,resultRows:snapshot.diagnostics.resultRows,fileSha256:snapshot.fileSha256,attribution:snapshot.attribution,modelInputsDoNotIncludeBookmakerOdds:true};
+    s.scrapers.openMatchday=summary;run.agents.OpenMatchday=summary;
+    return snapshot;
+  }catch(error){
+    const errorText=String(error?.message||error);
+    if(cached?.schemaVersion===1&&cached.sourceCommitAt&&Date.parse(cached.sourceCommitAt)<=nowMs&&cacheAge<=OPEN_MATCHDAY_MAX_STALE){
+      const summary={status:"cached_stale",source:"open-matchday",sourceUrl:"https://github.com/oladeeayo/open-matchday",license:"personal research / non-commercial with attribution",sourceCommit:cached.sourceCommit,sourceCommitAt:cached.sourceCommitAt,fetchedAt:cached.fetchedAt,checkedAt:now,ageHours:Math.round(cacheAge/3600000*10)/10,fixtureRows:cached.diagnostics?.fixtureRows||0,resultRows:cached.diagnostics?.resultRows||0,fileSha256:cached.fileSha256,attribution:cached.attribution,warning:errorText,modelInputsDoNotIncludeBookmakerOdds:true};
+      s.scrapers.openMatchday=summary;run.agents.OpenMatchday=summary;
+      return cached;
+    }
+    const summary={status:"error",source:"open-matchday",checkedAt:now,error:errorText,fixtureRows:0,resultRows:0,modelInputsDoNotIncludeBookmakerOdds:true};
+    s.scrapers.openMatchday=summary;run.agents.OpenMatchday=summary;
+    return null;
+  }
+}
 async function runScraperHub(s,run){
   const checkedAt=new Date().toISOString(),sources={},errors=[];
   // SharpAPI: licensed historical odds snapshot; kept separate from live QBA signals.
@@ -197,25 +236,35 @@ async function execute(trigger){
   await runScraperHub(s,run);
   const journalAt=new Date().toISOString();
   const cached=buildCachedForecastInputs(s.candidates||[],journalAt);
+  const openMatchday=await loadOpenMatchdaySnapshot(s,run,journalAt);
+  const forecastEvents=openMatchday?.events?.length?openMatchday.events:cached.events;
+  const historicalResults={...(openMatchday?.historicalResults||{}),...(s.results||{})};
+  const quoteLinks=openMatchday?.events?.length
+    ?linkCachedQuotesToOpenMatchdayEvents(cached.quoteRows,openMatchday.events)
+    :{rows:cached.quoteRows,diagnostics:{inputQuoteRows:cached.quoteRows.length,linkedQuoteRows:0,unmatchedQuoteRows:0}};
   try{
    const journal=await registerIndependentForecasts({
-    events:cached.events,
+    events:forecastEvents,
     candidates:s.candidates||[],
-    historicalResults:s.results||{},
-    scannedQuotes:cached.quoteRows,
+    historicalResults,
+    scannedQuotes:quoteLinks.rows,
     now:journalAt
    });
    run.agents.ForecastRegistrar={
     ...journal,
     cacheDiagnostics:cached.diagnostics,
+    quoteLinkDiagnostics:quoteLinks.diagnostics,
+    fixtureSource:openMatchday?.sourceCommit?"open-matchday":"cached-scout",
+    fixtureSourceCommit:openMatchday?.sourceCommit||null,
     status:journal.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",
-    mode:"cached_fixture_quota_pause"
+    mode:openMatchday?.events?.length?"open_matchday_quota_pause":"cached_fixture_quota_pause"
    };
-   s.forecastJournalSummary={checkedAt:journalAt,cacheDiagnostics:cached.diagnostics,...journal};
+   s.forecastJournalSummary={checkedAt:journalAt,cacheDiagnostics:cached.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,fixtureSource:openMatchday?.sourceCommit?"open-matchday":"cached-scout",fixtureSourceCommit:openMatchday?.sourceCommit||null,...journal};
   }catch(error){
    run.agents.ForecastRegistrar={
-    status:"error",mode:"cached_fixture_quota_pause",
-    cacheDiagnostics:cached.diagnostics,error:String(error?.message||error)
+    status:"error",mode:"quota_pause",cacheDiagnostics:cached.diagnostics,
+    fixtureSource:openMatchday?.sourceCommit?"open-matchday":"cached-scout",
+    error:String(error?.message||error)
    };
   }
   run.agents.Coordinator={
@@ -277,16 +326,24 @@ async function execute(trigger){
   try{
    const journalAt=new Date().toISOString();
    const cached=buildCachedForecastInputs(s.candidates||[],journalAt);
+   const openMatchday=await loadOpenMatchdaySnapshot(s,run,journalAt);
+   const forecastEvents=openMatchday?.events?.length?openMatchday.events:cached.events;
+   const historicalResults={...(openMatchday?.historicalResults||{}),...(s.results||{})};
+   const quoteLinks=openMatchday?.events?.length
+     ?linkCachedQuotesToOpenMatchdayEvents(cached.quoteRows,openMatchday.events)
+     :{rows:cached.quoteRows,diagnostics:{inputQuoteRows:cached.quoteRows.length,linkedQuoteRows:0,unmatchedQuoteRows:0}};
    const journal=await registerIndependentForecasts({
-    events:cached.events,candidates:s.candidates||[],historicalResults:s.results||{},
-    scannedQuotes:cached.quoteRows,now:journalAt
+    events:forecastEvents,candidates:s.candidates||[],historicalResults,
+    scannedQuotes:quoteLinks.rows,now:journalAt
    });
    run.agents.ForecastRegistrar={
-    ...journal,cacheDiagnostics:cached.diagnostics,
+    ...journal,cacheDiagnostics:cached.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,
+    fixtureSource:openMatchday?.sourceCommit?"open-matchday":"cached-scout",
+    fixtureSourceCommit:openMatchday?.sourceCommit||null,
     status:journal.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",
-    mode:"current_and_cached_fixtures"
+    mode:openMatchday?.events?.length?"open_matchday_and_cached_quotes":"current_and_cached_fixtures"
    };
-   s.forecastJournalSummary={checkedAt:journalAt,cacheDiagnostics:cached.diagnostics,...journal};
+   s.forecastJournalSummary={checkedAt:journalAt,cacheDiagnostics:cached.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,fixtureSource:openMatchday?.sourceCommit?"open-matchday":"cached-scout",fixtureSourceCommit:openMatchday?.sourceCommit||null,...journal};
   }catch(error){run.agents.ForecastRegistrar={status:"error",error:String(error?.message||error)}}
   run.agents.Lab={...labReport(s),status:"data_collection",note:"Сбор и сверка результатов выполняются автоматически. Показатели описательные; решение о стратегии и допуске не принимается."};
   run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","Analyst","ResultCollector","ForecastRegistrar","Lab","Shield","Journal"],note:"Независимые прогнозы публикуются в отдельный неизменяемый журнал; рыночные котировки хранятся отдельно; Shield остаётся заблокированным."};
