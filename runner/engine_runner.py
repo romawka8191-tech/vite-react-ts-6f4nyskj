@@ -403,9 +403,10 @@ def run_native_upstream_adapters(report, joined, split, forecast_rows=None, fore
         else:
             engines=[source_id]
         source_ok=True
+        blocked_engines=[]
         for engine in engines:
             if engine != "quantbet_neural" and not joined:
-                source["integrationStatus"]="blocked_no_verified_timestamped_prices"
+                blocked_engines.append(engine)
                 continue
             if engine == "quantbet_neural" and not forecast_rows:
                 source["integrationStatus"]="blocked_no_forecast_fixtures"
@@ -422,7 +423,14 @@ def run_native_upstream_adapters(report, joined, split, forecast_rows=None, fore
             except subprocess.TimeoutExpired:
                 source_ok=False
                 source["notes"].append(engine+" adapter execution exceeded thirty minutes.")
-        source["integrationStatus"]="native_library_executed_on_qba_fixtures" if source_ok else "adapter_execution_failed"
+        if not source_ok:
+            source["integrationStatus"]="adapter_execution_failed"
+        elif blocked_engines:
+            source["integrationStatus"]="partially_executed_forecast_only"
+            source["blockedEngines"]=blocked_engines
+            source["notes"].append("Strategy adapters blocked because verified timestamped prices were unavailable; forecast-only adapters may still run.")
+        else:
+            source["integrationStatus"]="native_library_executed_on_qba_fixtures"
     return results
 
 def promotion_gate(train, test, ci, independent_datasets=1):
