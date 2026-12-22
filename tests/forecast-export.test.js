@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { exportLedgerPage } from "../api/forecast-export.js";
+import handler, { exportLedgerPage } from "../api/forecast-export.js";
 
 function memoryStorage(records, hasMore = false, cursor = null) {
   return {
@@ -27,4 +27,26 @@ test("export reads records under fixed prefixes and returns pagination metadata"
   assert.equal(result.hasMore, true);
   assert.equal(result.cursor, "next-token");
   assert.match(result.immutablePrefix, /^forecast-ledger\/v1\//);
+});
+
+
+test("HTTP export route rejects requests without the protected CRON_SECRET", async () => {
+  const previous = process.env.CRON_SECRET;
+  delete process.env.CRON_SECRET;
+  const req = { method: "GET", query: { kind: "forecasts" }, headers: {} };
+  const response = {
+    headers: {},
+    statusCode: 200,
+    body: null,
+    setHeader(name, value) { this.headers[name] = value; },
+    status(code) { this.statusCode = code; return this; },
+    json(body) { this.body = body; return this; },
+  };
+  try {
+    await handler(req, response);
+    assert.equal(response.statusCode, 401);
+    assert.equal(response.body.error, "Unauthorized");
+  } finally {
+    if (previous !== undefined) process.env.CRON_SECRET = previous;
+  }
 });
