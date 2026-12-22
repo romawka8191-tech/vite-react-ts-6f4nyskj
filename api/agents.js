@@ -97,7 +97,28 @@ async function loadRunnerTelemetry(){
   if(!response.ok)return null;
   const report=await response.json();
   if(report.schemaVersion!=="1.0"||!runnerVersionSupported(report.runnerVersion)||report.mode!=="paper_research_only"||report.executionEnabled!==false||report.realMoneyExecution!==false)return null;
-  return {runAt:report.runAt,engineAgentTeam:report.engineAgentTeam||null,quantumMasterModel:report.quantumMasterModel||null};
+  const bus=report.agentBus||null;
+  const registry=report.researchRegistry||null;
+  return {
+   runAt:report.runAt,
+   engineAgentTeam:report.engineAgentTeam||null,
+   quantumMasterModel:report.quantumMasterModel||null,
+   agentBus:bus?{
+    status:bus.status,
+    runtimeComponentsDiscovered:bus.runtimeComponentsDiscovered,
+    messagesPublished:bus.messagesPublished,
+    messagesReceived:bus.messagesReceived,
+    messagesAcknowledged:bus.messagesAcknowledged,
+    messagesRejected:bus.messagesRejected,
+    coordinator:{
+     status:bus.coordinator?.status,
+     unresolvedDependencies:bus.coordinator?.unresolvedDependencies||[],
+     componentsWithResults:bus.coordinator?.componentsWithResults??0,
+     componentsWithoutResults:bus.coordinator?.componentsWithoutResults??0
+    }
+   }:null,
+   researchRegistry:registry?{version:registry.version,studyCount:registry.studyCount,dataSourceCount:(registry.dataSources||[]).length}:null
+  };
  }catch(_e){return null}
 }
 function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,forecastJournal:s.forecastJournalSummary||null,daily:s.daily,scrapers:s.scrapers||{},catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalRejected:s.rejected?.length||0,lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentRejected:(s.rejected||[]).slice(0,30)}}
@@ -353,7 +374,7 @@ async function execute(trigger){
 export default async function handler(req,res){
  res.setHeader("Cache-Control","no-store");
  try{
-  if(req.method==="GET"&&req.query?.status==="1"){const [s,runner]=await Promise.all([read(),loadRunnerTelemetry()]);const state=pub(s);state.pythonRunnerAt=runner?.runAt||null;state.engineAgentTeam=runner?.engineAgentTeam||null;state.quantumMasterModel=runner?.quantumMasterModel||null;return res.status(200).json({ok:true,state})}
+  if(req.method==="GET"&&req.query?.status==="1"){const [s,runner]=await Promise.all([read(),loadRunnerTelemetry()]);const state=pub(s);state.pythonRunnerAt=runner?.runAt||null;state.engineAgentTeam=runner?.engineAgentTeam||null;state.quantumMasterModel=runner?.quantumMasterModel||null;state.agentBus=runner?.agentBus||null;state.researchRegistry=runner?.researchRegistry||null;return res.status(200).json({ok:true,state})}
   if(req.method==="GET"&&req.query?.ledgerKind){const secret=process.env.CRON_SECRET;if(!isAuthorizedLedgerExport(req,secret))return res.status(401).json({ok:false,error:"Unauthorized"});const page=await exportLedgerPage({kind:String(req.query.ledgerKind),cursor:typeof req.query.cursor==="string"?req.query.cursor:undefined,limit:req.query.limit});return res.status(200).json({ok:true,...page})}
   const secret=process.env.CRON_SECRET;const cron=!!secret&&req.headers.authorization==="Bearer "+secret;
   const origin=req.headers.origin;const manual=req.method==="POST"&&(origin==="https://quantum-betting-analytics.vercel.app"||/^https?:\/\/localhost(?::\d+)?$/.test(origin||""));

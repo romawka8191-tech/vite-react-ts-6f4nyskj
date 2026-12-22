@@ -30,9 +30,38 @@ def _status(output, fallback="unavailable"):
         return output.get("status") or ("executed" if output else fallback)
     return "executed" if output is not None else fallback
 
+def coordinate_messages(messages, nodes, context_id):
+    """Validate every envelope at the coordinator and issue explicit receipts."""
+    node_ids = {node.get("nodeId") for node in nodes}
+    accepted, rejected, seen = [], [], set()
+    for envelope in messages:
+        message_id = envelope.get("messageId")
+        unsigned = {key: value for key, value in envelope.items() if key != "messageId"}
+        sender = envelope.get("from")
+        payload = envelope.get("payload") or {}
+        reason = None
+        if envelope.get("to") != "quantum_master_coordinator": reason = "wrong_recipient"
+        elif envelope.get("contextId") != context_id: reason = "context_mismatch"
+        elif sender not in node_ids: reason = "unknown_sender"
+        elif payload.get("nodeId") != sender: reason = "sender_payload_mismatch"
+        elif message_id != _digest(unsigned): reason = "message_digest_mismatch"
+        elif sender in seen: reason = "duplicate_sender"
+        elif payload.get("executionEnabled") is not False or payload.get("realMoneyExecution") is not False: reason = "unsafe_execution_flags"
+        if reason:
+            rejected.append({"messageId": message_id, "from": sender, "reason": reason})
+            continue
+        seen.add(sender)
+        accepted.append({"messageId": message_id, "from": sender, "status": "acknowledged"})
+    missing = sorted(node_ids - seen)
+    return {"status": "all_acknowledged" if not rejected and not missing and len(accepted) == len(messages) else "partial",
+            "messagesReceived": len(accepted), "messagesRejected": len(rejected),
+            "messagesExpected": len(node_ids), "missingSenders": missing,
+            "receipts": accepted, "rejected": rejected}
+
+
 def build_agent_bus(agent_team, run_context=None, engine_results=None,
                     specialist_results=None, sources=None, master_model=None,
-                    strategies=None, research_components=None):
+                    strategies=None, research_components=None, pipeline_components=None):
     """Discover all runtime nodes and publish one immutable envelope per node."""
     run_context = run_context or {}
     engine_results = engine_results or {}
@@ -40,7 +69,9 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
     sources = sources or []
     strategies = strategies or {}
     research_components = research_components or {}
+    pipeline_components = pipeline_components or {}
     team_agents = (agent_team or {}).get("agents") or {}
+    source_ids = {source.get("id") for source in sources if isinstance(source, dict) and source.get("id")}
     context = {
         "runId": str(run_context.get("runId") or "unversioned-run"),
         "datasetSnapshotSha256": run_context.get("datasetSnapshotSha256"),
@@ -80,17 +111,23 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
             agent.get("status", "unavailable"), agent.get("sourceCommit"),
             "top_level_agent",
             output.get("independentForecasts", 0) if isinstance(output, dict) else 0,
-            ["run:shared_dataset"],
+            ["run:shared_dataset"] + (["source:" + agent_id] if agent_id in source_ids else []),
             agent.get("limitations", []),
         )
 
     # All native engine adapters, including QuantBet SAFE/VALUE/NEURAL etc.
     for engine_id, output in engine_results.items():
+        source_for_engine = ("forecasting_platform" if engine_id == "forecasting_calibration"
+                             else "quantbet" if engine_id.startswith("quantbet_")
+                             else engine_id)
+        engine_dependencies = ["run:shared_dataset"]
+        if source_for_engine in source_ids:
+            engine_dependencies.append("source:" + source_for_engine)
         register(
             "engine:" + engine_id, engine_id, "native_engine_output", output,
             _status(output), None, "native_engine",
             output.get("independentForecasts", 0) if isinstance(output, dict) else 0,
-            ["run:shared_dataset"],
+            engine_dependencies,
         )
         # Profiles are separate policy modules, not independent forecast models.
         profiles = output.get("profiles", {}) if isinstance(output, dict) else {}
@@ -107,7 +144,8 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
         register(
             "specialist:" + specialist_id, specialist_id,
             "specialist_quality_or_data_task", output, _status(output),
-            None, "specialist", 0, ["run:shared_dataset"],
+            None, "specialist", 0,
+            ["run:shared_dataset"] + (["source:" + specialist_id] if specialist_id in source_ids else []),
         )
 
     for source in sources:
@@ -149,6 +187,16 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
             ["Research calibration is not a betting strategy or independent model forecast."],
         )
 
+    # Concrete pipeline stages are first-class nodes, separate from model outputs.
+    for component_id, component in pipeline_components.items():
+        register(
+            "pipeline:" + str(component_id), str(component_id),
+            "runtime_pipeline_stage", component,
+            _status(component), None, "pipeline_component", 0,
+            (component.get("dependsOn") or ["run:shared_dataset"]) if isinstance(component, dict) else ["run:shared_dataset"],
+            (component.get("notes", []) if isinstance(component, dict) else []),
+        )
+
     register(
         "run:shared_dataset", "Shared immutable run context",
         "common_point_in_time_input_snapshot", context, "ready",
@@ -167,6 +215,24 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
         envelope["messageId"] = _digest(envelope)
         messages.append(envelope)
 
+    # The coordinator verifies envelopes and emits receipts; it does not mirror send counts.
+    coordinator = coordinate_messages(messages, list(nodes.values()), context_id)
+    dependency_edges = []
+    unresolved_dependencies = []
+    for node in nodes.values():
+        for dependency in node["dependsOn"]:
+            edge = {"from": dependency, "to": node["nodeId"], "resolved": dependency in nodes}
+            dependency_edges.append(edge)
+            if not edge["resolved"]:
+                unresolved_dependencies.append(edge)
+    coordinator["dependencyEdges"] = dependency_edges
+    coordinator["unresolvedDependencies"] = unresolved_dependencies
+    coordinator["status"] = ("all_acknowledged" if coordinator["status"] == "all_acknowledged"
+                             and not unresolved_dependencies else "partial")
+    runtime_nodes = [node for node in nodes.values() if node["nodeId"] != "run:shared_dataset"]
+    coordinator["componentsWithResults"] = sum(1 for node in runtime_nodes if node["resultAvailable"])
+    coordinator["componentsWithoutResults"] = sum(1 for node in runtime_nodes if not node["resultAvailable"])
+
     counts = {}
     types = {}
     for node in nodes.values():
@@ -175,14 +241,17 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
 
     return {
         "schemaVersion": "2.0",
-        "status": "connected" if messages else "empty",
+        "status": "connected" if coordinator["status"] == "all_acknowledged" else ("partial" if messages else "empty"),
         "mode": "paper_research_only",
         "context": context,
         "contextId": context_id,
         "agentsExpected": len(team_agents),
         "runtimeComponentsDiscovered": len(nodes) - 1,
         "messagesPublished": len(messages),
-        "messagesReceived": len(messages),
+        "messagesReceived": coordinator["messagesReceived"],
+        "messagesRejected": coordinator["messagesRejected"],
+        "messagesAcknowledged": len(coordinator["receipts"]),
+        "coordinator": coordinator,
         "statusCounts": counts,
         "componentTypeCounts": types,
         "nodes": list(nodes.values()),
@@ -191,10 +260,10 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
             "topology": "dynamic_component_registry_shared_snapshot_fan_out_coordinator_fan_in",
             "inventoryScope": ["top_level_agents", "native_engines", "strategy_profiles",
                                "specialists", "source_adapters", "master_model",
-                               "legacy_strategies", "research_components"],
+                               "legacy_strategies", "research_components", "pipeline_components"],
             "peerPredictionForwarding": False,
             "derivedProbabilitiesAreIndependentForecasts": False,
-            "reason": "All components publish provenance-tagged results to the coordinator; derived models and strategy profiles cannot masquerade as independent forecasts.",
+            "reason": "Every envelope is digest-checked and acknowledged; unresolved dependencies and missing results remain explicit. Derived models and strategy profiles are never counted as independent forecasts.",
         },
         "executionEnabled": False,
         "realMoneyExecution": False,
