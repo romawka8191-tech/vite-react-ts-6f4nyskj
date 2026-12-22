@@ -263,7 +263,8 @@ def profitability_research_gate(validation_metrics, test_metrics, independent_ro
     validation_roi = (validation_metrics or {}).get("selectedMetrics", {}).get("roi")
     test_bets = int((test_metrics or {}).get("bets", 0) or 0)
     test_roi = (test_metrics or {}).get("roi")
-    drawdown = float((test_metrics or {}).get("maxDrawdownUnits", 0) or 0)
+    raw_drawdown = (test_metrics or {}).get("maxDrawdownUnits")
+    drawdown = float(raw_drawdown) if raw_drawdown is not None else None
     cluster_ci = (test_metrics or {}).get("clusterBootstrap95") or {}
     reasons = []
     advisory = []
@@ -276,7 +277,7 @@ def profitability_research_gate(validation_metrics, test_metrics, independent_ro
         stage2_checks = [
             (validation_roi is not None and validation_roi > 0, "chronological validation ROI is not positive"),
             (test_roi is not None and test_roi > 0, "untouched chronological test ROI is not positive"),
-            (drawdown <= 50, "maximum drawdown exceeds 50% of the 100-unit reference bankroll"),
+            (drawdown is not None and drawdown <= 50, "maximum drawdown is missing or exceeds 50% of the 100-unit reference bankroll"),
         ]
         failed = [message for passed, message in stage2_checks if not passed]
         if not failed:
@@ -290,7 +291,7 @@ def profitability_research_gate(validation_metrics, test_metrics, independent_ro
             (test_roi is not None and test_roi > 0, "untouched chronological test ROI is not positive"),
             (cluster_ci.get("low") is not None and cluster_ci.get("low") > 0,
              "league-day cluster-bootstrap 95% lower bound is not above zero"),
-            (drawdown <= 25, "maximum drawdown exceeds 25% of the 100-unit reference bankroll"),
+            (drawdown is not None and drawdown <= 25, "maximum drawdown is missing or exceeds 25% of the 100-unit reference bankroll"),
         ]
         failed = [message for passed, message in final_checks if not passed]
         if not failed:
@@ -309,7 +310,7 @@ def profitability_research_gate(validation_metrics, test_metrics, independent_ro
         "sampleBets": test_bets,
         "validationRoi": validation_roi,
         "testRoi": test_roi,
-        "drawdownPctOfReferenceBank": round(drawdown, 4),
+        "drawdownPctOfReferenceBank": round(drawdown, 4) if drawdown is not None else None,
         "clusterBootstrap95": cluster_ci or None,
         "uncertaintyMethod": "league + UTC kickoff date cluster bootstrap" if cluster_ci else None,
         "independentRoiDatasets": independent_roi_datasets,
