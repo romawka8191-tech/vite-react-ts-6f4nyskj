@@ -77,28 +77,48 @@ def valid_foot(rows):
     return out, audit
 
 def valid_tips(rows):
+    """Accept market prices only when their actual capture time is present and pre-kickoff."""
     grouped = {}
+    audit = {"rows": len(rows), "missing_quote_timestamp": 0, "quote_not_pre_kickoff": 0,
+             "missing_or_invalid_market_fields": 0, "reversed_teams": 0, "eligible_quotes": 0}
+    timestamp_fields = ("odds_timestamp", "quote_timestamp", "snapshot_timestamp",
+                        "price_timestamp", "captured_at", "recorded_at")
     for r in rows:
-        ko = parse_time(r.get("kickoff_utc",""))
+        ko = parse_time(r.get("kickoff_utc", ""))
         if not ko or pick(r.get("result")) is None:
+            audit["missing_or_invalid_market_fields"] += 1
             continue
-        if str(r.get("teams_reversed_after_logging","")).strip().lower() in ("1","true","yes"):
+        if str(r.get("teams_reversed_after_logging", "")).strip().lower() in ("1", "true", "yes"):
+            audit["reversed_teams"] += 1
+            continue
+        raw_quote_time = next((r.get(k) for k in timestamp_fields if r.get(k)), None)
+        quote_time = parse_time(raw_quote_time or "")
+        if not quote_time:
+            audit["missing_quote_timestamp"] += 1
+            continue
+        if quote_time >= ko:
+            audit["quote_not_pre_kickoff"] += 1
             continue
         home, away = norm_team(r.get("home")), norm_team(r.get("away"))
         if not home or not away:
+            audit["missing_or_invalid_market_fields"] += 1
             continue
-        probs = [number(r.get(k)) for k in ("fair_prob_home","fair_prob_draw","fair_prob_away")]
-        odds = [number(r.get(k)) for k in ("best_soft_home","best_soft_draw","best_soft_away")]
+        probs = [number(r.get(k)) for k in ("fair_prob_home", "fair_prob_draw", "fair_prob_away")]
+        odds = [number(r.get(k)) for k in ("best_soft_home", "best_soft_draw", "best_soft_away")]
         if any(x is None or x <= 0 for x in probs) or any(x is None or x <= 1 for x in odds):
+            audit["missing_or_invalid_market_fields"] += 1
             continue
         total = sum(probs)
         if total <= 0:
+            audit["missing_or_invalid_market_fields"] += 1
             continue
-        key = (home,away)
-        grouped.setdefault(key,[]).append({"kickoff":ko,"actual":pick(r.get("result")),
-            "p":dict(zip(("home","draw","away"),[x/total for x in probs])),
-            "odds":dict(zip(("home","draw","away"),odds))})
-    return grouped
+        key = (home, away)
+        grouped.setdefault(key, []).append({"kickoff": ko, "quote_timestamp": quote_time,
+            "actual": pick(r.get("result")),
+            "p": dict(zip(("home", "draw", "away"), [x / total for x in probs])),
+            "odds": dict(zip(("home", "draw", "away"), odds))})
+        audit["eligible_quotes"] += 1
+    return grouped, audit
 
 def dedupe_foot_fixtures(foot):
     """Keep one pre-kickoff prediction per fixture, preferring the latest publication."""
@@ -125,7 +145,7 @@ def join_same_fixtures(foot, tips):
         t=min(matches,key=lambda x:abs((x["kickoff"]-f["kickoff"]).total_seconds()))
         if f["actual"] != t["actual"]:
             continue
-        joined.append({**f,"market_p":t["p"],"odds":t["odds"],"tips_kickoff":t["kickoff"].isoformat()})
+        joined.append({**f,"market_p":t["p"],"odds":t["odds"],"quote_timestamp":t["quote_timestamp"].isoformat(),"tips_kickoff":t["kickoff"].isoformat()})
     return sorted(joined,key=lambda x:x["kickoff"])
 
 def brier(rows, field):
@@ -396,14 +416,14 @@ def main():
         foot,duplicate_foot_rows=dedupe_foot_fixtures(foot)
         foot_audit["duplicateFixtureRowsDropped"]=duplicate_foot_rows
         foot_audit["uniqueFixturesAfterDeduplication"]=len(foot)
-        tips=valid_tips(tips_raw)
+        tips,tips_audit=valid_tips(tips_raw)
         joined=join_same_fixtures(foot,tips)
         cut=int(len(joined)*.7); train,test=joined[:cut],joined[cut:]
         report["data"]={"status":"loaded","footInsightsRows":len(foot_raw),"tipsAuditRows":len(tips_raw),
-            "footInsightsEligiblePreKickoff1x2":len(foot),"tipsAuditEventsWithOddsAndProbabilities":sum(len(v) for v in tips.values()),
+            "footInsightsEligiblePreKickoff1x2":len(foot),"tipsAuditEventsWithOddsAndProbabilities":sum(len(v) for v in tips.values()),"tipsQuoteTimestampAudit":tips_audit,
             "matchedSameFixtures":len(joined),"train":len(train),"test":len(test),
             "testCutoff":test[0]["kickoff"].isoformat() if test else None,"footInsightsAudit":foot_audit,
-            "joinRule":"normalized home/away names, same orientation, kickoff within six hours; settled outcomes must agree",
+            "joinRule":"normalized home/away names, same orientation, kickoff within six hours; actual quote timestamp must be present and strictly pre-kickoff; settled outcomes must agree",
             "sourceUrls":{"footInsights":FOOT_URL,"tipsAudit":TIPS_URL}}
         report["forecastComparison"]={"train":{"footInsights":forecast_metrics(train,"p","pick"),"market":forecast_metrics(train,"market_p","market_pick") if False else None},
             "test":{"footInsights":forecast_metrics(test,"p","pick"),"market":forecast_metrics(test,"market_p","market_pick") if False else None}}
