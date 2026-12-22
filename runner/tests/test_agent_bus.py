@@ -93,6 +93,60 @@ class AgentBusTests(unittest.TestCase):
         self.assertEqual(receipt["rejected"][0]["reason"], "context_mismatch")
         self.assertEqual(receipt["messagesReceived"], len(messages) - 1)
 
+
+    def test_full_runtime_inventory_has_resolved_graph_and_coordinator_receipts(self):
+        source_ids = list(AGENT_CHANNELS)
+        sources = [{"id": source_id, "status": "source_checkout_compiled", "commit": "pinned-" + source_id}
+                   for source_id in source_ids]
+        agents = {source_id: {"agentName": source_id, "status": "executed",
+                              "singleResponsibility": "isolated agent", "output": {"status": "executed"}}
+                  for source_id in source_ids}
+        engines = {
+            "smart_odds": {"status": "executed"},
+            "backtestbuddy": {"status": "executed"},
+            "betting_backtester": {"status": "executed"},
+            "forecasting_calibration": {"status": "executed"},
+            "quantbet_safe": {"status": "executed"},
+            "quantbet_value": {"status": "executed"},
+            "quantbet_neural": {"status": "executed", "profiles": {"safe": {"status": "evaluated"}}},
+        }
+        pipeline = {
+            "research_registry": {"status": "loaded"},
+            "source_checkout_and_license_probe": {"status": "completed"},
+            "point_in_time_snapshot_verification": {"status": "verified", "dependsOn": ["pipeline:source_checkout_and_license_probe"]},
+            "quote_timestamp_validation": {"status": "verified", "dependsOn": ["pipeline:point_in_time_snapshot_verification"]},
+            "fixture_matching": {"status": "matched", "dependsOn": ["pipeline:quote_timestamp_validation"]},
+            "forecast_evaluation": {"status": "evaluated", "dependsOn": ["pipeline:fixture_matching"]},
+            "strategy_backtests": {"status": "evaluated", "dependsOn": ["pipeline:fixture_matching"]},
+            "native_engine_execution": {"status": "executed", "dependsOn": ["pipeline:fixture_matching", "pipeline:source_checkout_and_license_probe"]},
+            "promotion_gates": {"status": "evaluated", "dependsOn": ["pipeline:native_engine_execution", "pipeline:strategy_backtests"]},
+            "shield_safety_gate": {"status": "blocked", "executionEnabled": False, "realMoneyExecution": False,
+                                   "dependsOn": ["pipeline:promotion_gates"]},
+        }
+        bus = build_agent_bus(
+            {"agents": agents}, {"runId": "full-runtime", "fixtureCount": 40},
+            engine_results=engines,
+            specialist_results={"sportsdata_agents": {"status": "executed"},
+                                 "odds_harvester": {"status": "executed"},
+                                 "multi_sport_odds": {"status": "evaluated"}},
+            sources=sources,
+            master_model={"status": "evaluated_forecast_only"},
+            strategies={"market_favorite": {"status": "evaluated"}},
+            research_components={"multi_sport_market_calibration": {"status": "evaluated"},
+                                 "prospective_forecast_ledger": {"status": "waiting_for_future_sample"}},
+            pipeline_components=pipeline,
+        )
+        self.assertEqual(bus["status"], "connected")
+        self.assertEqual(bus["messagesPublished"], bus["messagesAcknowledged"])
+        self.assertEqual(bus["messagesRejected"], 0)
+        self.assertEqual(bus["coordinator"]["unresolvedDependencies"], [])
+        self.assertEqual(bus["coordinator"]["componentsWithResults"] + bus["coordinator"]["componentsWithoutResults"],
+                         bus["runtimeComponentsDiscovered"])
+        self.assertIn("engine:quantbet_neural", {node["nodeId"] for node in bus["nodes"]})
+        self.assertIn("pipeline:shield_safety_gate", {node["nodeId"] for node in bus["nodes"]})
+        self.assertFalse(bus["executionEnabled"])
+        self.assertFalse(bus["realMoneyExecution"])
+
     def test_context_and_message_ids_are_deterministic(self):
         agents = {key: {"status": "executed", "output": {}} for key in AGENT_CHANNELS}
         team = {"agents": agents}
