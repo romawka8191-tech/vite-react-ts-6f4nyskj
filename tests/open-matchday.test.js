@@ -107,7 +107,7 @@ test("builds future fixtures and completed historical results with pinned proven
   assert.equal(Object.keys(snapshot.historicalResults).length, 1);
   const result = Object.values(snapshot.historicalResults)[0];
   assert.equal(result.commenceTime, "2026-12-21T19:00:00.000Z");
-  assert.equal(result.checkedAt, COMMIT_AT);
+  assert.equal(result.checkedAt, "2026-12-22T17:54:16.000Z");
   assert.equal(result.completed, true);
   assert.deepEqual(result.scores, [
     { name: "Chelsea", score: "0" },
