@@ -62,7 +62,6 @@ def run_backtestbuddy(part, name):
     return m
 
 def run_betting_backtester(part, name):
-    from datetime import timedelta
     from betting_backtester.backtester import Backtester, BetOrder, Side
     from betting_backtester.models import Selection, SelectionOdds, OddsSnapshot, OddsAvailable, MatchResult, MatchSettled
     from betting_backtester.commission import NetWinningsCommission
@@ -88,7 +87,10 @@ def run_betting_backtester(part, name):
         by_id[mid]=r
         kickoff=__import__("datetime").datetime.fromisoformat(r["kickoff"].replace("Z","+00:00"))
         odds={k:float(r["odds"][k])*(1-.005) for k in ("home","draw","away")}
-        snap=OddsSnapshot(match_id=mid,timestamp=kickoff-timedelta(minutes=5),
+        quote_timestamp=__import__('datetime').datetime.fromisoformat(r['quote_timestamp'].replace('Z','+00:00'))
+        if quote_timestamp.tzinfo is None or quote_timestamp >= kickoff:
+            raise ValueError('BettingBacktester requires a verified timezone-aware pre-kickoff quote timestamp.')
+        snap=OddsSnapshot(match_id=mid,timestamp=quote_timestamp,
             home=SelectionOdds(back_price=odds["home"],lay_price=odds["home"]),
             draw=SelectionOdds(back_price=odds["draw"],lay_price=odds["draw"]),
             away=SelectionOdds(back_price=odds["away"],lay_price=odds["away"]))
