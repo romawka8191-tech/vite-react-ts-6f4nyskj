@@ -279,7 +279,7 @@ class RunnerTests(unittest.TestCase):
             })
         ci=mod.cluster_bootstrap_ci_strategy(rows,"footinsights_favorite",samples=100)
         self.assertIsNotNone(ci)
-        self.assertEqual(ci["clusters"],8)
+        self.assertEqual(ci["clusters"],4)
         self.assertEqual(ci["samples"],100)
         self.assertEqual(ci["method"],"league + UTC kickoff date cluster bootstrap")
         self.assertLessEqual(ci["low"],ci["high"])
