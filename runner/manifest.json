@@ -1,5 +1,5 @@
 {
-  "runnerVersion": "0.2.2",
+  "runnerVersion": "0.2.3",
   "schedule": "0 */6 * * *",
   "mode": "paper_research_only",
   "executionEnabled": false,
@@ -145,6 +145,9 @@
   "replayIntegrity": {
     "fixtureDeduplication": "One latest pre-kickoff forecast per normalized home/away/league/UTC date; duplicates counted in footInsightsAudit.",
     "publicationGuard": "Only the latest main-branch commit may publish runner-results/latest.json.",
-    "pytorchRuntime": "CPU-only PyTorch wheels for QuantBet."
+    "pytorchRuntime": "CPU-only PyTorch wheels for QuantBet.",
+    "experimentProtocol": "docs/ENGINE_EXPERIMENT_PROTOCOL.md",
+    "quoteTimestampGuard": "Market quote rows without a recognized timezone-aware quote timestamp strictly before kickoff are rejected; fabricated kickoff-relative timestamps are prohibited.",
+    "engineAttribution": "Forecast quality, selection policy, and staking policy are evaluated separately; shared probability inputs are not counted as independent forecast sources."
   }
 }
