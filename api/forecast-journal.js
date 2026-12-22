@@ -98,3 +98,53 @@ async function fetchVerified(url, expectedSha256) {
   const bytes = Buffer.from(await response.arrayBuffer());
   const actual = sha256(bytes);
   if (actual !== expectedSha256) throw new Error(`Pinned model artifact checksum mismatch: expected ${expectedSha256}, got ${actual}`);
+  return bytes;
+}
+
+let cachedModelPromise = null;
+export async function loadFrozenQuantBetModel() {
+  if (!cachedModelPromise) {
+    cachedModelPromise = (async () => {
+      const [runtimeBytes, supportBytes, trainingBytes] = await Promise.all([
+        fetchVerified(RUNTIME_URL, MODEL_RUNTIME_SHA256),
+        fetchVerified(SUPPORT_URL, MODEL_SUPPORT_SHA256),
+        fetchVerified(TRAINING_DATA_URL, MODEL_TRAINING_DATA_SHA256),
+      ]);
+      const runtime = JSON.parse(gunzipSync(runtimeBytes).toString("utf8"));
+      const support = JSON.parse(supportBytes.toString("utf8"));
+      if (runtime.schema !== 1 || runtime.weights_sha256 !== MODEL_WEIGHTS_SHA256 || runtime.mappings_sha256 !== MODEL_MAPPINGS_SHA256) {
+        throw new Error("Frozen QuantBet runtime provenance does not match the pinned checkpoint");
+      }
+      if (support.runtime !== MODEL_RUNTIME_SHA256 || support.weights !== MODEL_WEIGHTS_SHA256 || support.mappings !== MODEL_MAPPINGS_SHA256) {
+        throw new Error("Frozen QuantBet support table provenance mismatch");
+      }
+      const trainingHistory = parseTrainingCsv(trainingBytes.toString("utf8"), runtime.maps);
+      return { runtime, support, trainingHistory, metadata: modelMetadata() };
+    })().catch((error) => {
+      cachedModelPromise = null;
+      throw error;
+    });
+  }
+  return cachedModelPromise;
+}
+
+export function modelMetadata() {
+  return {
+    modelVersion: MODEL_VERSION,
+    sourceRepository: "aykan2004/quantbet",
+    sourceCommit: "a0c232493f9946d1795cca8af1bf8eff89180172",
+    vendoredSourceCommit: MODEL_SOURCE_COMMIT,
+    weightsSha256: MODEL_WEIGHTS_SHA256,
+    mappingsSha256: MODEL_MAPPINGS_SHA256,
+    runtimeSha256: MODEL_RUNTIME_SHA256,
+    supportSha256: MODEL_SUPPORT_SHA256,
+    trainingDataSha256: MODEL_TRAINING_DATA_SHA256,
+  };
+}
+
+function linear(input, weights, biases) {
+  return weights.map((row, i) => row.reduce((sum, value, j) => sum + value * input[j], biases[i]));
+}
+const sigmoid = (value) => 1 / (1 + Math.exp(-Math.max(-500, Math.min(500, value))));
+
+export function buildQuantBetFeatures(history, home, away, leagueId, asOfMs) {
