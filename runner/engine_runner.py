@@ -910,6 +910,48 @@ def main():
             "multi_sport_market_calibration": report.get("multiSportMarketCalibration"),
             "prospective_forecast_ledger": report.get("prospectiveForecastEvaluation"),
         },
+        pipeline_components={
+            "research_registry": {
+                "status": "loaded" if report.get("researchRegistry") else "unavailable",
+                "version": (report.get("researchRegistry") or {}).get("version"),
+                "studyCount": (report.get("researchRegistry") or {}).get("studyCount", 0),
+                "dataSourceCount": len((report.get("researchRegistry") or {}).get("dataSources", [])),
+            },
+            "source_checkout_and_license_probe": {
+                "status": "completed" if report.get("sources") else "unavailable",
+                "sourceCount": len(report.get("sources", [])),
+            },
+            "point_in_time_snapshot_verification": {
+                "status": "verified" if (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRowsWithVerifiedPreKickoffAppearance", 0) else "partial_or_unavailable",
+                **(report.get("data", {}).get("tipsSnapshotVerification") or {}),
+            },
+            "quote_timestamp_validation": {
+                "status": "verified" if (report.get("data", {}).get("tipsQuoteTimestampAudit") or {}).get("eligible_quotes", 0) else "unavailable",
+                **(report.get("data", {}).get("tipsQuoteTimestampAudit") or {}),
+            },
+            "fixture_matching": {
+                "status": "matched" if report.get("data", {}).get("matchedSameFixturesWithVerifiedPrices", 0) else "no_exact_overlap",
+                "matchedFixtures": report.get("data", {}).get("matchedSameFixturesWithVerifiedPrices", 0),
+            },
+            "forecast_evaluation": {
+                "status": "evaluated" if report.get("forecastComparison") else "unavailable",
+                "result": report.get("forecastComparison", {}),
+            },
+            "strategy_backtests": {
+                "status": "evaluated" if report.get("strategies") else "unavailable",
+                "strategyCount": len(report.get("strategies", {})),
+            },
+            "native_engine_execution": {
+                "status": "executed" if report.get("upstreamEngineResults") else "unavailable",
+                "engineCount": len(report.get("upstreamEngineResults", {})),
+            },
+            "promotion_gates": {
+                "status": "evaluated" if report.get("upstreamEngineResults") else "unavailable",
+                "engineCount": len(report.get("upstreamEngineResults", {})),
+                "passed": sum(1 for item in (report.get("upstreamEngineResults") or {}).values() if (item.get("promotionGate") or {}).get("passed") is True),
+            },
+            "shield_safety_gate": report.get("shield", {"status": "blocked", "executionEnabled": False, "realMoneyExecution": False}),
+        },
     )
     OUT.parent.mkdir(parents=True,exist_ok=True)
     OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
