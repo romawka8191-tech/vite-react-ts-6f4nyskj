@@ -9,3 +9,18 @@ test("index.html browser script parses before any UI handlers are attached", () 
   assert.ok(match, "index.html must contain the application script");
   assert.doesNotThrow(() => new Script(match[1], { filename: "index.html" }));
 });
+
+test("Strategy Lab renders the pinned research registry and replication queue", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /runner\.researchRegistry/);
+  assert.match(html, /research\.experimentQueue/);
+  assert.match(html, /Новые исследования и очередь репликации/);
+  assert.match(html, /Multi-Sport Live2Sport/);
+});
+
+test("engine agent tiles show native specialist execution evidence", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /agentSpecsLoaded/);
+  assert.match(html, /bookmakerRowsParsed/);
+  assert.match(html, /eligibleRows/);
+});
