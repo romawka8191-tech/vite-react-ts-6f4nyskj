@@ -8,7 +8,7 @@ import {
   inferQuantBetProbabilities,
   registerIndependentForecasts,
   _test,
-} from "../api/forecast-journal.js";
+} from "../lib/forecast-journal.js";
 
 class MemoryBlob {
   constructor() { this.rows = new Map(); }
