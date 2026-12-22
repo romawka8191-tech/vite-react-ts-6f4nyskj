@@ -14,15 +14,53 @@ forecast_split=int(payload.get("forecastSplit",split))
 forecast_train,forecast_test=forecast_rows[:forecast_split],forecast_rows[forecast_split:]
 OUT=Path(output_path)
 
-def metrics_from_ledger(ledger):
+def ledger_context(row):
+    kickoff=row.get("kickoff","")
+    if hasattr(kickoff,"isoformat"): kickoff=kickoff.isoformat()
+    kickoff=str(kickoff)
+    try:
+        from datetime import datetime, timezone
+        dt=datetime.fromisoformat(kickoff.replace("Z","+00:00"))
+        if dt.tzinfo is None: dt=dt.replace(tzinfo=timezone.utc)
+        day=dt.astimezone(timezone.utc).date().isoformat()
+    except Exception:
+        day="unknown"
+    competition=str(row.get("league") or "unknown").strip() or "unknown"
+    return {"competition":competition,"gameDayUtc":day,
+            "cluster":competition.lower()+"|"+day,"kickoff":kickoff}
+
+def _ledger_summary(ledger):
     stake=sum(float(x.get("stake",0) or 0) for x in ledger)
     pnl=sum(float(x.get("net_pnl",x.get("profit",0)) or 0) for x in ledger)
     wins=sum(bool(x.get("won",x.get("win",False))) for x in ledger)
+    return {"bets":len(ledger),"wins":wins,"hitRate":wins/len(ledger) if ledger else None,
+            "stakedUnits":stake,"profitUnits":pnl,"roi":pnl/stake if stake else None}
+
+def _ledger_breakdowns(ledger):
+    def grouped(field):
+        groups={}
+        for item in ledger:
+            key=str(item.get(field) or "unknown")
+            groups.setdefault(key,[]).append(item)
+        return {key:_ledger_summary(value) for key,value in sorted(groups.items())}
+    ordered=sorted(ledger,key=lambda x:str(x.get("kickoff") or ""))
+    windows={}
+    if ordered:
+        for i in range(4):
+            lo=i*len(ordered)//4
+            hi=(i+1)*len(ordered)//4
+            part=ordered[lo:hi]
+            if part:
+                windows["Q"+str(i+1)]={"start":part[0].get("kickoff"),"end":part[-1].get("kickoff"),**_ledger_summary(part)}
+    return {"byCompetition":grouped("competition"),"byGameDayUtc":grouped("gameDayUtc"),
+            "chronologicalQuartiles":windows}
+
+def metrics_from_ledger(ledger):
+    summary=_ledger_summary(ledger)
     peak=100.0; bank=100.0; dd=0.0
     for x in ledger:
         bank += float(x.get("net_pnl",x.get("profit",0)) or 0)
         peak=max(peak,bank); dd=max(dd,peak-bank)
-    roi=pnl/stake if stake else None
     ci=None
     if len(ledger)>=2:
         rng=random.Random(7319); samples=[]
@@ -33,9 +71,9 @@ def metrics_from_ledger(ledger):
             if sample_stake:samples.append(sample_pnl/sample_stake)
         samples.sort()
         if samples:ci={"low":samples[int(.025*(len(samples)-1))],"high":samples[int(.975*(len(samples)-1))]}
-    return {"bets":len(ledger),"wins":wins,"hitRate":wins/len(ledger) if ledger else None,
-            "stakedUnits":stake,"profitUnits":pnl,"roi":roi,"bootstrap95":ci,
-            "maxDrawdownUnits":dd,"endingBankroll":100+pnl}
+    return {**summary,"bootstrap95":ci,"clusterBootstrap95":cluster_bootstrap_ci(ledger),
+            "maxDrawdownUnits":dd,"endingBankroll":100+summary["profitUnits"],
+            "breakdowns":_ledger_breakdowns(ledger)}
 
 def run_backtestbuddy(part, name):
     import pandas as pd
@@ -58,7 +96,8 @@ def run_backtestbuddy(part, name):
         if float(r.get("bt_stake",0) or 0)<=0:continue
         gross=float(r.get("bt_profit",0) or 0)
         commission=max(0.0,gross)*0.02
-        ledger.append({"stake":float(r["bt_stake"]),"profit":gross-commission,"won":bool(r["bt_win"])})
+        source=part[int(_) ] if isinstance(_,int) and 0<=int(_)<len(part) else {}
+        ledger.append({"stake":float(r["bt_stake"]),"profit":gross-commission,"won":bool(r["bt_win"]),**ledger_context(source)})
     m=metrics_from_ledger(ledger)
     m["library"]="BacktestBuddy"
     m["libraryVersion"]=getattr(btb,"__version__","unknown")
@@ -104,7 +143,7 @@ def run_betting_backtester(part, name):
         events.append(MatchSettled(result=MatchResult(match_id=mid,timestamp=kickoff+timedelta(hours=2),home_goals=hg,away_goals=ag)))
     raw=Backtester(event_source=Source(),strategy=ValueStrategy(),commission_model=NetWinningsCommission(rate=.02),
                    starting_bankroll=100.0,seed=0).run()
-    ledger=[{"stake":x.stake,"net_pnl":x.net_pnl,"won":x.net_pnl>0} for x in raw.ledger]
+    ledger=[{"stake":x.stake,"net_pnl":x.net_pnl,"won":x.net_pnl>0,**ledger_context(by_id.get(x.match_id,{}))} for x in raw.ledger]
     m=metrics_from_ledger(ledger)
     m["rejectedOrders"]=len(raw.rejections)
     m["library"]="betting-backtester"
@@ -134,7 +173,7 @@ def run_oddsquant(part, name):
         else:
             pnl=-1.0
             won=False
-        ledger.append({"stake":1.0,"profit":pnl,"won":won})
+        ledger.append({"stake":1.0,"profit":pnl,"won":won,**ledger_context(r)})
     m=metrics_from_ledger(ledger)
     from importlib.metadata import version
     m["library"]="OddsQuant"
@@ -169,7 +208,7 @@ def run_quantbet(part, name, profile_name, probability_source="FootInsights pre-
         else:
             pnl=-stake
             won=False
-        ledger.append({"stake":stake,"profit":pnl,"won":won})
+        ledger.append({"stake":stake,"profit":pnl,"won":won,**ledger_context(r)})
         bankroll+=pnl
     m=metrics_from_ledger(ledger)
     m["library"]="QuantBet"
@@ -233,7 +272,7 @@ def run_forecasting_calibration(train_rows, test_rows):
             kickoff_value=r.get("kickoff","")
             kickoff_text=kickoff_value.isoformat() if hasattr(kickoff_value,"isoformat") else str(kickoff_value)
             cluster=str(r.get("league","")).strip().lower()+"|"+kickoff_text[:10]
-            ledger.append({"stake":1.0,"profit":pnl,"won":won,"cluster":cluster})
+            ledger.append({"stake":1.0,"profit":pnl,"won":won,**ledger_context(r),"cluster":cluster})
         m=metrics_from_ledger(ledger)
         m["clusterBootstrap95"]=cluster_bootstrap_ci(ledger)
         m["edgeThreshold"]=edge_threshold
@@ -538,16 +577,31 @@ def run_quantbet_neural(train_rows, test_rows):
         scored_train, rejected_train = score_rows(train_rows)
         scored_test, rejected_test = score_rows(test_rows)
         def forecast_only_metrics(items):
-            if not items:
-                return {"n":0,"hit_rate":None,"brier":None,"log_loss":None,"roi":None}
-            brier_score=0.0; loss=0.0; hits=0
+            def quality(part):
+                if not part:return {"n":0,"hit_rate":None,"brier":None,"log_loss":None,"roi":None}
+                brier_score=0.0; loss=0.0; hits=0
+                for item in part:
+                    p=item["p"]; actual=item["actual"]
+                    brier_score += sum((p[k]-(1.0 if k==actual else 0.0))**2 for k in ("home","draw","away"))
+                    loss -= math.log(max(1e-12,min(1-1e-12,p[actual])))
+                    hits += max(p,key=p.get)==actual
+                return {"n":len(part),"hit_rate":hits/len(part),"brier":brier_score/len(part),
+                        "log_loss":loss/len(part),"roi":None}
+            if not items:return {**quality(items),"breakdowns":{"byCompetition":{},"byGameDayUtc":{},"chronologicalQuartiles":{}}}
+            by_comp={};by_day={}
             for item in items:
-                p=item["p"]; actual=item["actual"]
-                brier_score += sum((p[k]-(1.0 if k==actual else 0.0))**2 for k in ("home","draw","away"))
-                loss -= math.log(max(1e-12,min(1-1e-12,p[actual])))
-                hits += max(p,key=p.get)==actual
-            return {"n":len(items),"hit_rate":hits/len(items),"brier":brier_score/len(items),
-                    "log_loss":loss/len(items),"roi":None}
+                meta=ledger_context(item)
+                by_comp.setdefault(meta["competition"],[]).append(item)
+                by_day.setdefault(meta["gameDayUtc"],[]).append(item)
+            ordered=sorted(items,key=lambda x:str(x.get("kickoff") or ""))
+            quartiles={}
+            for i in range(4):
+                part=ordered[i*len(ordered)//4:(i+1)*len(ordered)//4]
+                if part:quartiles["Q"+str(i+1)]={"start":part[0].get("kickoff"),"end":part[-1].get("kickoff"),**quality(part)}
+            return {**quality(items),"breakdowns":{
+                "byCompetition":{k:quality(v) for k,v in sorted(by_comp.items())},
+                "byGameDayUtc":{k:quality(v) for k,v in sorted(by_day.items())},
+                "chronologicalQuartiles":quartiles}}
         # QuantBet SAFE/VALUE remain strategy overlays and require verified prices.
         # With forecast-only rows, score the native neural probabilities but do not
         # invent prices or report a synthetic betting ROI.
