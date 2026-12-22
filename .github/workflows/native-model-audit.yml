@@ -11,10 +11,11 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: qba-native-model-audit
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   native-model-audit:
@@ -31,15 +32,39 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install runner bootstrap requirements
+      - name: Download immutable Runner #174 provenance and pinned upstream sources
+        uses: actions/download-artifact@v4
+        with:
+          name: qba-python-runner-report
+          run-id: 51003448285
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: runner-snapshot
+
+      - name: Download pinned upstream source archive
+        uses: actions/download-artifact@v4
+        with:
+          name: qba-upstream-sources
+          run-id: 51003448285
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: upstream-archive
+
+      - name: Restore and verify immutable inputs
         run: |
-          python -m pip install --upgrade pip
-          python -m py_compile runner/engine_runner.py runner/native_model_audit.py
+          set -euo pipefail
+          test -s runner-snapshot/latest.json
+          test -s runner-snapshot/tipsaudit_first_appearance.csv
+          test -s upstream-archive/qba-upstream-sources.zip
+          mkdir -p /tmp/qba-upstreams runner/native_model_audit_output
+          unzip -q upstream-archive/qba-upstream-sources.zip -d /tmp/qba-upstreams
+          test -s /tmp/qba-upstreams/upstream/SOURCES.json
+          cp runner-snapshot/latest.json runner/latest.json
+          cp runner-snapshot/tipsaudit_first_appearance.csv runner/tipsaudit_first_appearance.csv
+          echo "QBA_UPSTREAM_DIR=/tmp/qba-upstreams/upstream" >> "$GITHUB_ENV"
+          python -m py_compile runner/native_model_audit.py runner/engine_runner.py
 
-      - name: Rebuild source evidence and verified quote ledger
-        run: python runner/engine_runner.py
-
-      - name: Run native model comparison and create match-level journal
+      - name: Run original model audit on common chronological holdout
         run: python runner/native_model_audit.py
 
       - name: Upload immutable native audit results
