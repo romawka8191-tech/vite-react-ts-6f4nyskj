@@ -73,6 +73,10 @@ class RunnerTests(unittest.TestCase):
         grouped,audit=mod.valid_tips([row])
         self.assertEqual(grouped,{})
         self.assertEqual(audit["quote_not_pre_kickoff"],1)
+        row["quote_timestamp"]="2026-06-01T17:55:00"
+        grouped,audit=mod.valid_tips([row])
+        self.assertEqual(grouped,{})
+        self.assertEqual(audit["missing_quote_timestamp"],1)
 
     def test_costed_fixed_stake_backtest(self):
         rows=[{"actual":"home","p":{"home":.7,"draw":.2,"away":.1},"market_p":{"home":.6,"draw":.25,"away":.15},
