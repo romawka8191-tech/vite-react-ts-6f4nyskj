@@ -265,7 +265,13 @@ function renderEngineAgentTeam(payload){
   const status=document.createElement("span");status.className="status";status.textContent=labels[a.status]||a.status||"нет статуса";
   top.append(name,status);tile.append(top);
   const desc=document.createElement("div");desc.className="desc";desc.textContent=a.singleResponsibility||"Специализированная задача";tile.append(desc);
-  const detail=document.createElement("div");detail.className="detail";detail.textContent=(a.integrationStatus||a.sourceProbe||"не исполнялся")+" · "+(a.testStatus||"тест не подтверждён");tile.append(detail);
+  const detail=document.createElement("div");detail.className="detail";
+  const out=a.output||{},outTest=out.test||{},multi=out.separateBenchmark||{};
+  const extra=out.agentSpecsLoaded!=null?" · specs "+out.agentSpecsLoaded:
+   out.bookmakerRowsParsed!=null?" · bookmaker rows "+out.bookmakerRowsParsed+" · ROI excluded":
+   multi.eligibleRows!=null?" · eligible rows "+multi.eligibleRows+" · sports "+multi.eligibleSports:
+   outTest.bets!=null?" · test n="+outTest.bets+" · ROI "+(outTest.roi==null?"—":(Number(outTest.roi)*100).toFixed(2)+"%"):"";
+  detail.textContent=(a.status==="executed"?"исполнено":a.integrationStatus||a.sourceProbe||"не исполнялся")+" · "+(a.testStatus||"тест не подтверждён")+extra;tile.append(detail);
   const stamp=document.createElement("div");stamp.className="stamp";stamp.textContent=(a.sourceRepository||"")+(a.sourceCommit?" · "+a.sourceCommit.slice(0,8):"");tile.append(stamp);
   grid.append(tile);
  });
