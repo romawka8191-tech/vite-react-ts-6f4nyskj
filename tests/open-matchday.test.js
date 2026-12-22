@@ -4,6 +4,7 @@ import {
   buildOpenMatchdaySnapshot,
   parseCsv,
   parseOpenMatchdayKickoff,
+  normalizeSourceTeam,
   LEAGUE_SOURCES,
 } from "../lib/open-matchday.js";
 
@@ -31,6 +32,14 @@ test("open-matchday kickoff is normalized from its fixed UTC+1 convention", () =
   assert.equal(parseOpenMatchdayKickoff("2026-12-26", "13:30"), "2026-12-26T12:30:00.000Z");
   assert.equal(parseOpenMatchdayKickoff("2026-12-26", ""), null);
   assert.equal(parseOpenMatchdayKickoff("not-a-date", "13:30"), null);
+});
+
+
+test("source team aliases generate stable IDs across provider spellings", () => {
+  assert.equal(normalizeSourceTeam("Man City"), normalizeSourceTeam("Manchester City"));
+  assert.equal(normalizeSourceTeam("Spurs"), normalizeSourceTeam("Tottenham"));
+  assert.equal(normalizeSourceTeam("FC Porto"), normalizeSourceTeam("Porto"));
+  assert.equal(normalizeSourceTeam("Slavia Prague"), normalizeSourceTeam("Slavia Praha"));
 });
 
 test("builds future fixtures and completed historical results with pinned provenance", () => {
