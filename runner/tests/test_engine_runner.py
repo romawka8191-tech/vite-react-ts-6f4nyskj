@@ -49,6 +49,16 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(dropped, 1)
         self.assertEqual(unique[0]["version"], "latest")
 
+    def test_first_hash_appearance_uses_mainline_order_not_commit_timestamps(self):
+        # The first-parent order says A precedes B even though B has an earlier
+        # committer timestamp. Selection must follow Git ancestry, not clock values.
+        order={"commit-A":0,"commit-B":1}
+        first={"first_public_commit_order":0,"first_public_commit_at":"2026-06-01T18:00:00+00:00"}
+        self.assertFalse(mod.is_earlier_mainline_appearance(first,"commit-B",order))
+        self.assertTrue(mod.is_earlier_mainline_appearance(first,"commit-A",order))
+        self.assertTrue(mod.is_earlier_mainline_appearance(None,"commit-A",order))
+        self.assertFalse(mod.is_earlier_mainline_appearance(None,"unknown",order))
+
     def test_first_public_commit_is_checked_against_csv_hash_and_all_timestamps(self):
         from datetime import datetime, timezone
         row={"id":"101","hash":"0123456789abcdef","kickoff_utc":"2026-06-01T18:00:00Z",
