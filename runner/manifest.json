@@ -1,5 +1,5 @@
 {
-  "runnerVersion": "0.2.3",
+  "runnerVersion": "0.2.4",
   "schedule": "0 */6 * * *",
   "mode": "paper_research_only",
   "executionEnabled": false,
@@ -148,6 +148,8 @@
     "pytorchRuntime": "CPU-only PyTorch wheels for QuantBet.",
     "experimentProtocol": "docs/ENGINE_EXPERIMENT_PROTOCOL.md",
     "quoteTimestampGuard": "Market quote rows without a recognized timezone-aware quote timestamp strictly before kickoff are rejected; fabricated kickoff-relative timestamps are prohibited.",
-    "engineAttribution": "Forecast quality, selection policy, and staking policy are evaluated separately; shared probability inputs are not counted as independent forecast sources."
+    "engineAttribution": "Forecast quality, selection policy, and staking policy are evaluated separately; shared probability inputs are not counted as independent forecast sources.",
+    "forecastEvaluation": "Forecast quality uses all valid pre-kickoff predictions independently of odds availability; strategy ROI/CLV uses only verified timezone-aware pre-kickoff bookmaker snapshots.",
+    "masterModel": "Diagnostic forecast-only ensemble comparison; no betting profitability or execution claim without verified timestamped prices."
   }
 }
