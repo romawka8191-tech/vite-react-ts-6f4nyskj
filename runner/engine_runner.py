@@ -108,9 +108,10 @@ def load_tipsaudit_verified_snapshot_times():
                 audit["rowsWithHash"]+=1
                 if available_at >= kickoff:
                     continue
-                previous=verified.get(rid)
+                key=(rid,record_hash)
+                previous=verified.get(key)
                 if previous is None or available_at < previous["available_at"]:
-                    verified[rid]={"record_hash":record_hash,"available_at":available_at}
+                    verified[key]={"record_hash":record_hash,"available_at":available_at}
         except Exception:
             continue
     audit["verifiedPreKickoffRows"]=len(verified)
@@ -470,8 +471,9 @@ def main():
         tips_raw,tips_csv=fetch_csv(TIPS_URL)
         tips_snapshot_times,tips_snapshot_audit=load_tipsaudit_verified_snapshot_times()
         for tip_row in tips_raw:
-            verified=tips_snapshot_times.get(str(tip_row.get("id","")).strip())
-            if verified and str(tip_row.get("record_hash","")).strip().lower()==verified["record_hash"]:
+            verified=tips_snapshot_times.get((str(tip_row.get("id","")).strip(),
+                                               str(tip_row.get("record_hash","")).strip().lower()))
+            if verified:
                 tip_row["quote_timestamp"]=verified["available_at"].isoformat()
         foot,foot_audit=valid_foot(foot_raw)
         foot,duplicate_foot_rows=dedupe_foot_fixtures(foot)
