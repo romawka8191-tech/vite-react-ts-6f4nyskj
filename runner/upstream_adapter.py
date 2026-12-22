@@ -2,6 +2,7 @@
 """Thin adapters that exercise licensed upstream backtest libraries on QBA fixtures."""
 import json, math, sys, random
 from pathlib import Path
+from datetime import timedelta
 
 engine, input_path, output_path = sys.argv[1:4]
 payload=json.loads(Path(input_path).read_text())
