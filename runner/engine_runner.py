@@ -169,6 +169,12 @@ def load_tipsaudit_verified_snapshot_times(csv_rows):
 
     first_records={}
     occurrence_counts={}
+    # Main-branch first-parent order is authoritative for "first appeared in Git".
+    # Committer dates are retained as evidence but are not used to order commits.
+    mainline=subprocess.check_output(
+        ["git","-C",str(target),"rev-list","--first-parent","--reverse","HEAD"],
+        text=True,timeout=60).splitlines()
+    mainline_order={sha:index for index,sha in enumerate(mainline)}
     audit={"snapshotFiles":0,"snapshotCommitsInspected":0,"snapshotFilesWithMultipleGitVersions":0,"snapshotRows":0,
            "rowsWithoutIdOrHash":0,"uniqueHashRecords":0,"uniqueFixtureIds":0,
            "duplicateSnapshotRows":0,"csvRows":len(csv_rows),
@@ -178,7 +184,7 @@ def load_tipsaudit_verified_snapshot_times(csv_rows):
         relative=str(path.relative_to(target))
         try:
             history=subprocess.check_output(
-                ["git","-C",str(target),"log","--format=%H%x09%cI","--reverse","--",relative],
+                ["git","-C",str(target),"log","--first-parent","--format=%H%x09%cI","--reverse","--",relative],
                 text=True,timeout=40).splitlines()
         except Exception:
             history=[]
@@ -207,10 +213,13 @@ def load_tipsaudit_verified_snapshot_times(csv_rows):
                     key=(rid,record_hash)
                     occurrence_counts[key]=occurrence_counts.get(key,0)+1
                     previous=first_records.get(key)
-                    if previous is None or (committed and
-                       (previous["first_public_commit_at"] is None or committed < previous["first_public_commit_at"])):
+                    commit_order=mainline_order.get(commit_sha)
+                    if commit_order is None:
+                        continue
+                    if previous is None or commit_order < previous["first_public_commit_order"]:
                         first_records[key]={"row":row,"first_public_commit_at":committed,
                                             "first_public_commit_sha":commit_sha,
+                                            "first_public_commit_order":commit_order,
                                             "snapshot_path":relative}
             except Exception:
                 continue
@@ -244,6 +253,7 @@ def load_tipsaudit_verified_snapshot_times(csv_rows):
             "fixture_id":key[0],"record_hash":key[1],
             "first_public_commit_at":record["first_public_commit_at"].isoformat() if record["first_public_commit_at"] else "",
             "first_public_commit_sha":record["first_public_commit_sha"],
+            "first_public_commit_order":record["first_public_commit_order"],
             "snapshot_path":record["snapshot_path"],
             "kickoff_utc":decision["kickoff"].isoformat() if decision["kickoff"] else "",
             "quote_timestamp":decision["quote_timestamp"].isoformat() if decision["quote_timestamp"] else "",
@@ -279,7 +289,8 @@ def load_tipsaudit_verified_snapshot_times(csv_rows):
         "rejectionReasonCountsAreNonExclusive":True,
         "firstAppearanceLedgerRows":len(ledger),
         "firstAppearanceLedgerFile":"tipsaudit_first_appearance.csv",
-        "timestampBasis":"Git committer timestamp of the earliest commit containing the exact hash. Git history does not expose the hosting service's push/visibility timestamp; this is the earliest Git-native timestamp, not independent proof of server-side publication time.",
+        "commitOrderBasis":"Earliest commit in the repository main branch first-parent history containing the exact id+hash. Committer timestamps are recorded but are not used to decide which commit came first.",
+        "timestampBasis":"Git committer timestamp of the first-parent commit containing the exact hash. Git history does not expose the hosting service's push/visibility timestamp; this is not independent proof of server-side publication time.",
         "hashValidation":"16-character lowercase hexadecimal format plus exact match to the main CSV record_hash; malformed or mismatched hashes are rejected.",
         "verificationRule":"Inspect all Git versions oldest-first and select the earliest commit whose tree contains this exact id+hash; evaluate metadata from that first-public row only. Later edits/snapshots cannot backdate first publication."
     })
