@@ -158,3 +158,35 @@ test("forecast, odds and settlement records are separate and forecast is never o
   const forecastPaths = [...storage.rows.keys()].filter((path) => path.startsWith("forecast-ledger/"));
   const quotePaths = [...storage.rows.keys()].filter((path) => path.startsWith("odds-snapshots/"));
   assert.equal(forecastPaths.length, 1);
+  assert.equal(quotePaths.length, 1);
+  const storedForecast = storage.rows.get(forecastPaths[0]);
+  assert.equal(storedForecast.weightsSha256, MODEL_WEIGHTS_SHA256);
+  assert.equal(storedForecast.probabilitySource.includes("bookmaker"), true);
+  assert.equal(Object.hasOwn(storedForecast, "bestOdds"), false);
+
+  const second = await registerIndependentForecasts({ ...args, scannedQuotes: [], now: "2026-12-24T10:15:00Z" });
+  assert.equal(second.published, 0);
+  assert.equal(second.duplicates, 1);
+  assert.equal(storage.rows.get(forecastPaths[0]).publishedAt, "2026-12-24T10:00:00.000Z");
+});
+
+test("settlement is append-only and repeat processing is idempotent", async () => {
+  const storage = new MemoryBlob();
+  const model = fakeModel();
+  await registerIndependentForecasts({ events: [event], candidates: [event], historicalResults,
+    now: "2026-12-24T10:00:00Z", storage, modelLoader: async () => model });
+  const completed = {
+    "fixture-123": {
+      eventId: "fixture-123", completed: true, source: "The Odds API Scores",
+      home: "Alpha", away: "Beta", commenceTime: "2026-12-25T17:00:00Z", checkedAt: "2026-12-25T19:00:00Z",
+      scores: [{ name: "Alpha", score: 3 }, { name: "Beta", score: 0 }],
+    },
+  };
+  const first = await registerIndependentForecasts({ candidates: [event], historicalResults: completed,
+    now: "2026-12-25T20:00:00Z", storage, modelLoader: async () => model });
+  assert.equal(first.settlements.settled, 1);
+  const second = await registerIndependentForecasts({ candidates: [event], historicalResults: completed,
+    now: "2026-12-25T21:00:00Z", storage, modelLoader: async () => model });
+  assert.equal(second.settlements.duplicates, 1);
+  assert.equal([...storage.rows.keys()].filter((path) => path.startsWith("forecast-settlements/")).length, 1);
+});
