@@ -305,6 +305,19 @@ def run_forecasting_calibration(train_rows, test_rows):
             for j,klass in enumerate(fitted_classes):
                 profit_probs[:,int(klass)]=raw_profit_probs[:,j]
             profit_model_metrics=score(test_rows,profit_probs,"untouched_chronological_holdout")
+            gate_reasons=[]
+            if int(profit_model_metrics.get("bets",0) or 0)<500:
+                gate_reasons.append("fewer than 500 untouched test bets")
+            if profit_model_metrics.get("roi") is None or profit_model_metrics["roi"]<=0:
+                gate_reasons.append("untouched test ROI is not positive")
+            ci=profit_model_metrics.get("bootstrap95") or {}
+            if ci.get("low") is None or ci["low"]<=0:
+                gate_reasons.append("95% bootstrap lower bound is not above zero")
+            if float(profit_model_metrics.get("maxDrawdownUnits",0) or 0)>25:
+                gate_reasons.append("test maximum drawdown exceeds 25 units")
+            independent_roi_datasets=1
+            if independent_roi_datasets<2:
+                gate_reasons.append("fewer than two independent timestamp-verified ROI datasets")
             profit_model_result={
                 "status":"trained_and_tested",
                 "model":"StandardScaler + regularized multiclass LogisticRegression (C=0.1)",
@@ -319,10 +332,10 @@ def run_forecasting_calibration(train_rows, test_rows):
                 "validation":validation_metrics,
                 "test":profit_model_metrics,
                 "fitScope":"training partition only; no test fitting, no test threshold search",
-                "promotionGate":{"eligible":False,"status":"blocked",
-                    "reasons":["requires at least 500 untouched test bets",
-                               "requires positive ROI with 95% bootstrap lower bound above zero",
-                               "requires validation on at least two independent datasets"]}
+                "independentRoiDatasets":independent_roi_datasets,
+                "promotionGate":{"eligible":not gate_reasons,
+                    "status":"blocked" if gate_reasons else "candidate_for_manual_paper_review",
+                    "reasons":gate_reasons}
             }
         except Exception as exc:
             profit_model_result={"status":"training_failed","reason":str(exc)[:400]}
