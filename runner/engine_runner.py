@@ -83,6 +83,8 @@ def valid_tips(rows):
              "missing_or_invalid_market_fields": 0, "reversed_teams": 0, "eligible_quotes": 0}
     timestamp_fields = ("odds_timestamp", "quote_timestamp", "snapshot_timestamp",
                         "price_timestamp", "captured_at", "recorded_at")
+    audit["timestampColumnsPresent"] = sorted(set(rows[0].keys()).intersection(timestamp_fields)) if rows else []
+    audit["sourceHasAnyRecognizedQuoteTimestampColumn"] = bool(audit["timestampColumnsPresent"])
     for r in rows:
         ko = parse_time(r.get("kickoff_utc", ""))
         if not ko or pick(r.get("result")) is None:
