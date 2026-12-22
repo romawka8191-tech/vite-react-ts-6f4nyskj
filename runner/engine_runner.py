@@ -107,7 +107,7 @@ def load_tipsaudit_verified_snapshot_times():
     verified={}
     audit={"snapshotFiles":0,"snapshotRows":0,"rowsWithHash":0,"verifiedPreKickoffRows":0,
            "snapshotRowsWithoutCommitTime":0,"snapshotRowsWithoutQuoteTime":0,
-           "snapshotRowsWithQuoteTime":0}
+           "snapshotRowsWithQuoteTime":0,"snapshotRowsWithUnknownLegacyFillTime":0}
     for path in sorted((target/"data").glob("track-*.json")):
         try:
             snapshot=json.loads(path.read_text(encoding="utf-8"))
@@ -134,6 +134,12 @@ def load_tipsaudit_verified_snapshot_times():
                 if "pin_filled_at_utc" not in row:
                     audit["snapshotRowsWithoutQuoteTime"]+=1
                     continue
+                if not row.get("pin_filled_at_utc"):
+                    logged_for_fill=parse_time_with_timezone(row.get("logged_at_utc") or "")
+                    fill_field_cutoff=dt.datetime(2026,9,30,tzinfo=dt.timezone.utc)
+                    if not logged_for_fill or logged_for_fill < fill_field_cutoff:
+                        audit["snapshotRowsWithUnknownLegacyFillTime"]+=1
+                        continue
                 quote_time=tipsaudit_quote_timestamp(row)
                 if not quote_time or quote_time >= kickoff:
                     audit["snapshotRowsWithoutQuoteTime"]+=1
