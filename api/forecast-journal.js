@@ -500,3 +500,70 @@ export async function registerIndependentForecasts({ events = [], candidates = [
     const featureSnapshot = {
       schemaVersion: 1,
       featureVersion: "epl-last5-regulation-neutral-importance-v1",
+      canonicalEventId: id,
+      kickoffUtc: isoUtc(kickoffMs),
+      homeModelTeam: home,
+      awayModelTeam: away,
+      leagueId,
+      history: features.usedHistory,
+      trainingDataSha256: model.metadata.trainingDataSha256,
+      featureAsOf: isoUtc(featureAsOfMs),
+      features,
+    };
+    const featureSnapshotSha256 = sha256(stableJson(featureSnapshot));
+    const forecast = {
+      schemaVersion: 1,
+      recordType: "independent_model_forecast",
+      status: "published",
+      immutable: true,
+      canonicalEventId: id,
+      provider: "The Odds API",
+      providerEventId: String(event.eventId),
+      sportKey: event.sportKey,
+      competition: event.sportTitle || event.sportKey,
+      home: event.home,
+      away: event.away,
+      kickoffUtc: isoUtc(kickoffMs),
+      publishedAt: isoUtc(nowMs),
+      modelVersion: MODEL_VERSION,
+      modelSourceCommit: model.metadata.sourceCommit,
+      modelVendoredCommit: model.metadata.vendoredSourceCommit,
+      weightsSha256: model.metadata.weightsSha256,
+      mappingsSha256: model.metadata.mappingsSha256,
+      runtimeSha256: model.metadata.runtimeSha256,
+      supportSha256: model.metadata.supportSha256,
+      trainingDataSha256: model.metadata.trainingDataSha256,
+      probabilities: prediction.probabilities,
+      featureSnapshotSha256,
+      featureSnapshot,
+      featureVersion: featureSnapshot.featureVersion,
+      homeHistoryMatches: features.homeHistoryCount,
+      awayHistoryMatches: features.awayHistoryCount,
+      probabilitySource: "QuantBet native frozen SuperSoccerNet; bookmaker prices are not model inputs",
+      paperOnly: true,
+      realMoneyExecution: false,
+    };
+    try {
+      const status = await persistImmutable(storage, forecastPath(id), forecast);
+      if (status === "registered") summary.published++; else summary.duplicates++;
+    } catch (_) { summary.failed++; }
+  }
+  summary.settlements = await settleExistingForecasts(storage, candidates, historicalResults, nowMs);
+  return summary;
+}
+
+export const _test = Object.freeze({
+  canonicalEventId,
+  forecastPath,
+  settlementPath,
+  eventHash,
+  historyFromResults,
+  parseTrainingCsv,
+  combineHistory,
+  parseZonedTime,
+  normTeam,
+  resolveTeam,
+  stableJson,
+  persistImmutable,
+  registerQuotes,
+});
