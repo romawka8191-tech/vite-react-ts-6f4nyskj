@@ -14,12 +14,12 @@ from urllib.request import Request, urlopen
 
 from evaluate_prospective_forecasts import evaluate_forecast_ledgers
 
-DEFAULT_BASE_URL = "https://quantum-betting-analytics.vercel.app/api/forecast-export"
+DEFAULT_BASE_URL = "https://quantum-betting-analytics.vercel.app/api/agents"
 KINDS = ("forecasts", "odds", "settlements")
 
 
 def fetch_page(base_url: str, kind: str, cursor: str | None, limit: int, timeout: int) -> dict:
-    query = {"kind": kind, "limit": limit}
+    query = {"ledgerKind": kind, "limit": limit}
     if cursor:
         query["cursor"] = cursor
     url = base_url + "?" + urlencode(query)
