@@ -122,8 +122,16 @@ def load_tipsaudit_verified_snapshot_times():
                 if "pin_filled_at_utc" not in row:
                     audit["snapshotRowsWithoutQuoteTime"]+=1
                     continue
-                raw_quote_time=row.get("pin_filled_at_utc") or row.get("logged_at_utc")
-                quote_time=parse_time_with_timezone(raw_quote_time or "")
+                raw_fill_time=row.get("pin_filled_at_utc")
+                if raw_fill_time:
+                    quote_time=parse_time_with_timezone(raw_fill_time)
+                else:
+                    quote_time=parse_time_with_timezone(row.get("logged_at_utc") or "")
+                    # TipsAudit stored logged_at_utc in Bucharest server time (UTC+3)
+                    # before 2026-07-28; normalize those older null-fill records.
+                    legacy_cutoff=dt.datetime(2026,7,28,tzinfo=dt.timezone.utc)
+                    if quote_time and quote_time < legacy_cutoff:
+                        quote_time -= dt.timedelta(hours=3)
                 if not quote_time or quote_time >= kickoff:
                     audit["snapshotRowsWithoutQuoteTime"]+=1
                     continue
