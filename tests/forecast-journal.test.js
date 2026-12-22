@@ -22,6 +22,13 @@ class MemoryBlob {
   async get(path) {
     return this.rows.has(path) ? { data: this.rows.get(path) } : null;
   }
+  async list({ prefix }) {
+    return {
+      blobs: [...this.rows.keys()].filter((path) => path.startsWith(prefix)).map((pathname) => ({ pathname })),
+      hasMore: false,
+      cursor: null,
+    };
+  }
 }
 
 function zeros(rows, columns) { return Array.from({ length: rows }, () => Array(columns).fill(0)); }
@@ -191,10 +198,10 @@ test("settlement is append-only and repeat processing is idempotent", async () =
       scores: [{ name: "Alpha", score: 3 }, { name: "Beta", score: 0 }],
     },
   };
-  const first = await registerIndependentForecasts({ candidates: [event], historicalResults: completed,
+  const first = await registerIndependentForecasts({ candidates: [], historicalResults: completed,
     now: "2026-12-25T20:00:00Z", storage, modelLoader: async () => model });
   assert.equal(first.settlements.settled, 1);
-  const second = await registerIndependentForecasts({ candidates: [event], historicalResults: completed,
+  const second = await registerIndependentForecasts({ candidates: [], historicalResults: completed,
     now: "2026-12-25T21:00:00Z", storage, modelLoader: async () => model });
   assert.equal(second.settlements.duplicates, 1);
   assert.equal([...storage.rows.keys()].filter((path) => path.startsWith("forecast-settlements/")).length, 1);
