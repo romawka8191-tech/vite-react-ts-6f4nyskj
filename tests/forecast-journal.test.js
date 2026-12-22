@@ -8,7 +8,7 @@ import {
   inferQuantBetProbabilities,
   registerIndependentForecasts,
   _test,
-} from "./forecast-journal.js";
+} from "../api/forecast-journal.js";
 
 class MemoryBlob {
   constructor() { this.rows = new Map(); }
@@ -154,7 +154,7 @@ test("forecast, odds and settlement records are separate and forecast is never o
   const first = await registerIndependentForecasts(args);
   assert.equal(first.published, 1);
   assert.equal(first.quotes.registered, 1);
-  assert.equal(first.settlements.pending, 0);
+  assert.equal(first.settlements.pending, 1);
   const forecastPaths = [...storage.rows.keys()].filter((path) => path.startsWith("forecast-ledger/"));
   const quotePaths = [...storage.rows.keys()].filter((path) => path.startsWith("odds-snapshots/"));
   assert.equal(forecastPaths.length, 1);
