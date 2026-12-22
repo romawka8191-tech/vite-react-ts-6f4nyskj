@@ -216,7 +216,7 @@ class RunnerTests(unittest.TestCase):
              "kickoff":"2026-01-01T02:00:00+00:00"},
         ]
         windows=namespace["_ledger_breakdowns"](ledger)["chronologicalQuartiles"]
-        self.assertEqual(windows["Q1"]["start"],"2025-12-31T23:00:00+00:00")
+        self.assertEqual(windows["Q1"]["start"],"2025-12-31T22:30:00+00:00")
 
     def test_costed_fixed_stake_backtest(self):
         rows=[{"actual":"home","p":{"home":.7,"draw":.2,"away":.1},"market_p":{"home":.6,"draw":.25,"away":.15},

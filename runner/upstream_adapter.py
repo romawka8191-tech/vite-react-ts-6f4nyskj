@@ -43,15 +43,18 @@ def _ledger_breakdowns(ledger):
             key=str(item.get(field) or "unknown")
             groups.setdefault(key,[]).append(item)
         return {key:_ledger_summary(value) for key,value in sorted(groups.items())}
-    def utc_sort_key(item):
+    def parse_utc(item):
         raw=str(item.get("kickoff") or "")
         try:
             from datetime import datetime, timezone
             dt=datetime.fromisoformat(raw.replace("Z","+00:00"))
             if dt.tzinfo is None: dt=dt.replace(tzinfo=timezone.utc)
-            return dt.astimezone(timezone.utc).timestamp()
+            return dt.astimezone(timezone.utc)
         except Exception:
-            return float("inf")
+            return None
+    def utc_sort_key(item):
+        dt=parse_utc(item)
+        return dt.timestamp() if dt is not None else float("inf")
     ordered=sorted(ledger,key=utc_sort_key)
     windows={}
     if ordered:
@@ -60,7 +63,10 @@ def _ledger_breakdowns(ledger):
             hi=(i+1)*len(ordered)//4
             part=ordered[lo:hi]
             if part:
-                windows["Q"+str(i+1)]={"start":part[0].get("kickoff"),"end":part[-1].get("kickoff"),**_ledger_summary(part)}
+                start=parse_utc(part[0])
+                end=parse_utc(part[-1])
+                windows["Q"+str(i+1)]={"start":start.isoformat() if start else None,
+                    "end":end.isoformat() if end else None,**_ledger_summary(part)}
     return {"byCompetition":grouped("competition"),"byGameDayUtc":grouped("gameDayUtc"),
             "chronologicalQuartiles":windows}
 
