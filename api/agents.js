@@ -2,6 +2,7 @@ import { get, put } from "@vercel/blob";
 import { createHash } from "node:crypto";
 import { registerIndependentForecasts } from "../lib/forecast-journal.js";
 import { buildCachedForecastInputs } from "../lib/cached-forecast-inputs.js";
+import { chooseScoutSport } from "../lib/scout-priority.js";
 import { exportLedgerPage, isAuthorizedLedgerExport } from "../lib/forecast-export.js";
 import { analyzeH2H } from "./quant.js";
 import { buildHistoricalSample } from "./historical-sample.js";
@@ -18,7 +19,7 @@ const TIPS_REPORT_PATH="quantum-betting-analytics/tipsaudit-benchmark-report.jso
 const TIPS_URL="https://raw.githubusercontent.com/tipsaudit/track-record-public/main/datasets/tipsaudit-predictions-all.csv";
 const SCRAPER_TTL=24*60*60*1000;
 const day=()=>new Date().toISOString().slice(0,10);
-const fresh=()=>({version:2,catalog:null,cursor:0,daily:{day:day(),calls:0},runs:[],candidates:[],rejected:[],results:{},scoreChecks:{},lastRun:null,lastError:null,scrapers:{},forecastJournalSummary:null});
+const fresh=()=>({version:2,catalog:null,cursor:0,priorityCursor:0,priorityBurst:0,daily:{day:day(),calls:0},runs:[],candidates:[],rejected:[],results:{},scoreChecks:{},lastRun:null,lastError:null,scrapers:{},forecastJournalSummary:null});
 const token=()=>process.env.BLOB_READ_WRITE_TOKEN;
 async function read(){
   try{const b=await get(PATH,{access:"private",token:token()});if(!b)return fresh();const x=JSON.parse(await new Response(b.stream).text());return {...fresh(),...x,daily:x.daily||{day:day(),calls:0},results:x.results||{},scoreChecks:x.scoreChecks||{},scrapers:x.scrapers||{}}}
@@ -238,7 +239,7 @@ async function execute(trigger){
    }
    if(!s.catalog.sports.length)throw Error("Нет активных рынков в каталоге.");
    if(s.daily.calls<5){
-    const sport=s.catalog.sports[s.cursor%s.catalog.sports.length];s.cursor=(s.cursor+1)%s.catalog.sports.length;run.scannedSport=sport;
+    const chosen=chooseScoutSport(s.catalog.sports,s);s.cursor=chosen.state.cursor;s.priorityCursor=chosen.state.priorityCursor;s.priorityBurst=chosen.state.priorityBurst;const sport=chosen.sport;if(!sport)throw Error("Нет доступных активных рынков для Scout.");run.scannedSport=sport;run.scoutRotation={priorityCursor:s.priorityCursor,priorityScansSinceGeneral:s.priorityBurst,priorityGroup:"five QuantBet-supported football competitions",generalSportsRemainInRotation:true};
     const q=await api(s,BASE+"/sports/"+encodeURIComponent(sport.key)+"/odds/?regions=eu,uk,us&markets=h2h&oddsFormat=decimal&dateFormat=iso","scout");run.apiRemaining=q.remaining;
     const upcoming=(q.data||[]).filter(e=>Date.parse(e.commence_time)>Date.now());run.eventCount=upcoming.length;
     run.agents.Scout={status:"completed",sport:sport.title,events:upcoming.length,source:"The Odds API",checkedAt:at};
