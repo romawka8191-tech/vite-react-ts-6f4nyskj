@@ -58,7 +58,8 @@ class AgentBusTests(unittest.TestCase):
         self.assertIn("pipeline:point_in_time_guard", senders)
         self.assertIn("pipeline:downstream", senders)
         self.assertTrue(any(e["from"] == "pipeline:point_in_time_guard" and e["to"] == "pipeline:downstream" and e["resolved"] for e in bus["coordinator"]["dependencyEdges"]))
-        self.assertTrue(any(e["from"] == "source:smart_odds" and e["to"] == "agent:smart_odds" and e["resolved"] for e in bus["coordinator"]["dependencyEdges"]))
+        self.assertTrue(any(e["from"] == "source:smart_odds" and e["to"] == "agent:smart_odds" and e["resolved"] and e["dependencyReady"] for e in bus["coordinator"]["dependencyEdges"]))
+        self.assertTrue(next(n for n in bus["nodes"] if n["nodeId"] == "source:smart_odds")["resultAvailable"])
         self.assertTrue(all(m["to"] == "quantum_master_coordinator" for m in bus["messages"]))
         self.assertFalse(bus["executionEnabled"])
 
@@ -146,6 +147,35 @@ class AgentBusTests(unittest.TestCase):
         self.assertIn("pipeline:shield_safety_gate", {node["nodeId"] for node in bus["nodes"]})
         self.assertFalse(bus["executionEnabled"])
         self.assertFalse(bus["realMoneyExecution"])
+
+    def test_structural_connection_does_not_hide_unready_dependencies(self):
+        bus = build_agent_bus(
+            {"agents": {}},
+            {"runId": "readiness-test"},
+            pipeline_components={
+                "upstream": {"status": "unavailable"},
+                "downstream": {
+                    "status": "evaluated",
+                    "dependsOn": ["pipeline:upstream"],
+                },
+            },
+        )
+        edge = next(
+            edge for edge in bus["coordinator"]["dependencyEdges"]
+            if edge["from"] == "pipeline:upstream"
+            and edge["to"] == "pipeline:downstream"
+        )
+        downstream = next(
+            node for node in bus["nodes"]
+            if node["nodeId"] == "pipeline:downstream"
+        )
+        self.assertTrue(edge["resolved"], "the dependency node exists structurally")
+        self.assertFalse(edge["dependencyReady"], "an unavailable dependency is not operationally ready")
+        self.assertEqual(bus["status"], "connected", "transport integrity remains a separate signal")
+        self.assertFalse(downstream["readyForDependents"])
+        self.assertIn("dependency_not_ready:pipeline:upstream", downstream["readinessBlockers"])
+        self.assertEqual(bus["runtimeReadiness"]["status"], "blocked")
+        self.assertGreater(bus["runtimeReadiness"]["componentsBlockedByDependencies"], 0)
 
     def test_context_and_message_ids_are_deterministic(self):
         agents = {key: {"status": "executed", "output": {}} for key in AGENT_CHANNELS}

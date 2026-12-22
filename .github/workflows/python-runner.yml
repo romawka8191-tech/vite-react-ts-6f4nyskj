@@ -14,7 +14,8 @@ permissions:
   contents: read
 concurrency:
   group: qba-python-runner-v6
-  cancel-in-progress: true
+  # Never cancel an active historical replay; keep only the newest pending run.
+  cancel-in-progress: false
 jobs:
   run-engines:
     runs-on: ubuntu-latest

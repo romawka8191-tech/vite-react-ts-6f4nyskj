@@ -32,7 +32,9 @@ The coordinator validates recipient, context, sender registration, sender/payloa
 
 `messagesPublished` is the number of envelopes emitted. `messagesReceived` is the number that passed coordinator validation. `messagesAcknowledged` is the number of receipts. These counts must not be copied from one another.
 
-A bus is `connected` only when all emitted envelopes are acknowledged and every declared dependency resolves. This means message delivery and graph integrity only; it does not mean every component executed successfully. Inspect each node's own status and `resultAvailable`.
+A bus is `connected` only when all emitted envelopes are acknowledged and every declared dependency exists in the registry. This is transport integrity and structural graph resolution only.
+
+Operational readiness is reported separately in `runtimeReadiness`, each node's `readyForDependents` and `readinessBlockers`, and each dependency edge's `dependencyReady`. Readiness is transitive: a node is not ready for downstream work when its own result/status is incomplete or any dependency is not ready. Documentation-only source pins remain visible but do not activate dependent engines.
 
 ## Dependency topology
 
@@ -46,7 +48,7 @@ The data/evaluation path is:
 4. fixture matching;
 5. forecast evaluation, strategy backtests, and native engine execution (parallel branches from the matched snapshot);
 6. promotion gates;
-8. Shield safety gate.
+7. Shield safety gate.
 
 Native engine nodes also depend on their pinned source adapter. QuantBet SAFE/VALUE/NEURAL are separate sub-engine nodes; strategy profiles remain policy modules.
 
