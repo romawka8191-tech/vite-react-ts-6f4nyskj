@@ -283,10 +283,21 @@ def run_forecasting_calibration(train_rows, test_rows):
         try:
             from sklearn.pipeline import make_pipeline
             from sklearn.preprocessing import StandardScaler
-            profit_model=make_pipeline(
+            model_template=lambda:make_pipeline(
                 StandardScaler(),
                 LogisticRegression(C=0.1,max_iter=3000,random_state=42)
             )
+            val_cut=int(len(train_rows)*.8)
+            validation_metrics=None
+            if val_cut>=100 and len(np.unique(y_train[:val_cut]))==3 and len(np.unique(y_train[val_cut:]))==3:
+                validation_model=model_template()
+                validation_model.fit(profit_features(train_rows[:val_cut]),y_train[:val_cut])
+                raw_val=validation_model.predict_proba(profit_features(train_rows[val_cut:]))
+                val_probs=np.zeros((len(train_rows)-val_cut,3),dtype=float)
+                for j,klass in enumerate(validation_model.named_steps["logisticregression"].classes_):
+                    val_probs[:,int(klass)]=raw_val[:,j]
+                validation_metrics=score(train_rows[val_cut:],val_probs,"chronological_validation")
+            profit_model=model_template()
             profit_model.fit(profit_features(train_rows),y_train)
             raw_profit_probs=profit_model.predict_proba(profit_features(test_rows))
             profit_probs=np.zeros((len(test_rows),3),dtype=float)
@@ -305,7 +316,8 @@ def run_forecasting_calibration(train_rows, test_rows):
                               "three model-probability x adjusted-odds expected-value features"],
                 "target":"settled 1X2 outcome; not direct future-profit labels",
                 "selectionPolicy":"select highest positive expected-value outcome only when model probability x adjusted odds - 1 >= 2%; one selection per event; 2% commission on positive winnings",
-                "probabilityAndProfitMetrics":profit_model_metrics,
+                "validation":validation_metrics,
+                "test":profit_model_metrics,
                 "fitScope":"training partition only; no test fitting, no test threshold search",
                 "promotionGate":{"eligible":False,"status":"blocked",
                     "reasons":["requires at least 500 untouched test bets",
