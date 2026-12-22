@@ -28,4 +28,4 @@ Release is not complete until the branch CI passes, a preview from the exact com
 
 ## Access control
 
-The export API reads private Blob data and requires `Authorization: Bearer CRON_SECRET`. The scheduled GitHub Actions exporter reads the same value from the repository secret `QBA_FORECAST_EXPORT_TOKEN`. Before scheduled evaluation can run, configure that GitHub Actions secret to exactly match the protected Vercel production `CRON_SECRET`. The token is never written into artifacts or printed in logs.
+The ledger export on the existing `/api/agents?ledgerKind=forecasts|odds|settlements` route reads private Blob data and requires `Authorization: Bearer CRON_SECRET`. The scheduled GitHub Actions exporter reads the same value from the repository secret `QBA_FORECAST_EXPORT_TOKEN`. Before scheduled evaluation can run, configure that GitHub Actions secret to exactly match the protected Vercel production `CRON_SECRET`. The token is never written into artifacts or printed in logs.
