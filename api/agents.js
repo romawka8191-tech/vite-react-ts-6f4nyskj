@@ -113,8 +113,10 @@ async function loadRunnerTelemetry(){
     runtimeReadiness:bus.runtimeReadiness?{
      status:bus.runtimeReadiness.status,
      componentsReady:bus.runtimeReadiness.componentsReady??0,
+     componentsPartiallyReady:bus.runtimeReadiness.componentsPartiallyReady??0,
      componentsNotReady:bus.runtimeReadiness.componentsNotReady??0,
      componentsBlockedByDependencies:bus.runtimeReadiness.componentsBlockedByDependencies??0,
+     partialNodes:(bus.runtimeReadiness.partialNodes||[]).slice(0,100),
      notReadyNodes:(bus.runtimeReadiness.notReadyNodes||[]).slice(0,100)
     }:null,
     coordinator:{
