@@ -1,5 +1,5 @@
 {
-  "runnerVersion": "0.2.5",
+  "runnerVersion": "0.2.6",
   "schedule": "0 */6 * * *",
   "mode": "paper_research_only",
   "executionEnabled": false,
@@ -147,7 +147,7 @@
     "publicationGuard": "Only the latest main-branch commit may publish runner-results/latest.json.",
     "pytorchRuntime": "CPU-only PyTorch wheels for QuantBet.",
     "experimentProtocol": "docs/ENGINE_EXPERIMENT_PROTOCOL.md",
-    "quoteTimestampGuard": "Reconstruct first public Git commit containing the exact TipsAudit record hash; require commit timestamp strictly before kickoff; use only hash-covered Pinnacle pin_open 1X2 prices; reject unmatched snapshots and unverified best_soft prices.",
+    "quoteTimestampGuard": "Require timezone-aware pin_filled_at_utc or logged_at_utc when pin_filled_at_utc is null; exact record hash must appear in an immutable public Git snapshot committed after quote time and before kickoff; use only hash-covered Pinnacle pin_open 1X2 prices.",
     "engineAttribution": "Forecast quality, selection policy, and staking policy are evaluated separately; shared probability inputs are not counted as independent forecast sources.",
     "forecastEvaluation": "Forecast quality uses all valid pre-kickoff predictions independently of odds availability; strategy ROI/CLV uses only verified timezone-aware pre-kickoff bookmaker snapshots.",
     "masterModel": "Diagnostic forecast-only ensemble comparison; no betting profitability or execution claim without verified timestamped prices.",
