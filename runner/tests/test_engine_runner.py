@@ -53,6 +53,12 @@ class RunnerTests(unittest.TestCase):
         self.assertIsNotNone(mod.parse_time_with_timezone("2026-06-01T17:55:00Z"))
         self.assertIsNone(mod.parse_time_with_timezone("2026-06-01T17:55:00"))
 
+    def test_tipsaudit_legacy_server_time_is_normalized(self):
+        row={"pin_filled_at_utc":None,"logged_at_utc":"2026-07-27T18:00:00+00:00"}
+        self.assertEqual(mod.tipsaudit_quote_timestamp(row).isoformat(),"2026-07-27T15:00:00+00:00")
+        row={"pin_filled_at_utc":"2026-10-01T12:30:00+00:00","logged_at_utc":"2026-10-01T12:00:00+00:00"}
+        self.assertEqual(mod.tipsaudit_quote_timestamp(row).isoformat(),"2026-10-01T12:30:00+00:00")
+
     def test_normalizes_team_names(self):
         self.assertEqual(mod.norm_team("Arsenal FC"),"arsenal")
         self.assertEqual(mod.norm_team("Atlético de Madrid"),"atletico de madrid")
