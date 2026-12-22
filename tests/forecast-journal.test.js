@@ -94,6 +94,7 @@ test("feature snapshots exclude results checked after publication and sort form 
   const history = [
     { leagueId: "39", kickoffMs: Date.parse("2026-12-20T15:00:00Z"), home: "Alpha", away: "Beta", homeGoals: 2, awayGoals: 1 },
     { leagueId: "39", kickoffMs: Date.parse("2026-12-21T15:00:00Z"), home: "Beta", away: "Alpha", homeGoals: 0, awayGoals: 2 },
+    { leagueId: "39", kickoffMs: Date.parse("2026-12-22T12:00:00Z"), checkedAt: "2026-12-24T01:00:00Z", home: "Alpha", away: "Beta", homeGoals: 9, awayGoals: 0 },
   ];
   const features = buildQuantBetFeatures(history, "Alpha", "Beta", "39", Date.parse("2026-12-24T00:00:00Z"));
   assert.equal(features.homeHistoryCount, 2);
