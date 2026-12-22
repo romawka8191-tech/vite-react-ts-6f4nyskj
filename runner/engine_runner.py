@@ -92,10 +92,16 @@ def valid_tips(rows):
             audit["reversed_teams"] += 1
             continue
         raw_quote_time = next((r.get(k) for k in timestamp_fields if r.get(k)), None)
-        quote_time = parse_time(raw_quote_time or "")
-        if not quote_time:
+        # parse_time() intentionally normalizes legacy timestamps to UTC, but a quote
+        # timestamp must prove its timezone in the source row. Never infer UTC for odds.
+        try:
+            raw_parsed = dt.datetime.fromisoformat(str(raw_quote_time).strip().replace("Z", "+00:00")) if raw_quote_time else None
+        except Exception:
+            raw_parsed = None
+        if raw_parsed is None or raw_parsed.tzinfo is None or raw_parsed.utcoffset() is None:
             audit["missing_quote_timestamp"] += 1
             continue
+        quote_time = raw_parsed.astimezone(dt.timezone.utc)
         if quote_time >= ko:
             audit["quote_not_pre_kickoff"] += 1
             continue
