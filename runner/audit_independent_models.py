@@ -20,6 +20,15 @@ COMMISSION=0.02
 MIN_EV=0.02
 STAKE=1.0
 BOOTSTRAPS=2000
+SOURCE_COMMITS = {
+    "FootInsights": "4ab110e4103a85a9c1d5e56fc75ad2bd8366fbfd",
+    "OddsQuant": "fd11a51a7599417b2299a3dea050cdd6f3308514",
+    "BettingBacktester": "a941b246630819bf1c9fa2bb7285d9846440ef62",
+    "SportsForecasting": "2f1328b1f7a0927da66883a43cd4a9b07368a056",
+    "QuantBet": "a0c232493f9946d1795cca8af1bf8eff89180172",
+}
+CURRENT_TRAINING_COHORT_SHA256 = ""
+QUANTBET_TRAINING_DATA_SHA256 = ""
 
 def dt(v):
     if not v or pd.isna(v): return None
@@ -402,8 +411,23 @@ def run_quantbet(vendor,train_rows,test_rows,source_csv,ledger_rows,summary):
             "feature_availability_rule":"Only FootInsights results with settled_at <= kickoff-36h and kickoff+24h <= kickoff-36h enter the refreshed history. Each prediction uses its own as-of cutoff.",
             "important_caveat":"The weights are identical in old-vs-refreshed comparison; only the rolling feature history is updated. Source neural training does not incorporate new matches."}
 
-def add_ledger(r,engine,p,prob_source,forecast_at,ledger_rows):
-    pred_hash=sha({"engine":engine,"probabilities":{k:round(float(p[k]),12) for k in ("home","draw","away")},
+def source_family(engine):
+    if engine.startswith("FootInsights::"): return "FootInsights"
+    if engine.startswith("OddsQuant::"): return "OddsQuant"
+    if engine.startswith("BettingBacktester::"): return "BettingBacktester"
+    if engine.startswith("SportsForecasting::"): return "SportsForecasting"
+    if engine.startswith("QuantBet::"): return "QuantBet"
+    if engine.startswith("Master::"): return "Master"
+    return "unknown"
+
+def add_ledger(r,engine,p,prob_source,forecast_at,ledger_rows,input_feature_hash=None):
+    family=source_family(engine)
+    model_commit=SOURCE_COMMITS.get(family,"composite-family-blend" if family=="Master" else "unknown")
+    pred_hash=sha({"engine":engine,"model_commit":model_commit,
+                   "training_cohort_sha256":CURRENT_TRAINING_COHORT_SHA256,
+                   "quantbet_training_data_sha256":QUANTBET_TRAINING_DATA_SHA256 if family=="QuantBet" else None,
+                   "input_feature_hash":input_feature_hash,
+                   "probabilities":{k:round(float(p[k]),12) for k in ("home","draw","away")},
                    "model_source":prob_source})
     qt=r["quote_time"]; odds=r["odds"]
     roi_eligible=bool(qt and qt>=forecast_at and qt<r["kickoff"])
@@ -417,7 +441,10 @@ def add_ledger(r,engine,p,prob_source,forecast_at,ledger_rows):
     ledger_rows.append({"engine":engine,"status":"predicted","fixture_id":r["tips_id"],"fixture_key":r["fixture_key"],
       "home":r["home_raw"],"away":r["away_raw"],"league":r["league"],"kickoff_utc":r["kickoff"].isoformat(),
       "forecast_at_utc":forecast_at.isoformat(),"quote_timestamp_utc":qt.isoformat() if qt else "",
-      "probability_source":prob_source,"prediction_hash":pred_hash,
+      "probability_source":prob_source,"source_family":family,"source_commit":model_commit,
+      "training_cohort_sha256":CURRENT_TRAINING_COHORT_SHA256,
+      "quantbet_training_data_sha256":QUANTBET_TRAINING_DATA_SHA256 if family=="QuantBet" else "",
+      "input_feature_hash":input_feature_hash or "","prediction_hash":pred_hash,
       "p_home":p["home"],"p_draw":p["draw"],"p_away":p["away"],
       "market_p_home":r["market_p"]["home"],"market_p_draw":r["market_p"]["draw"],"market_p_away":r["market_p"]["away"],
       "pin_open_home":odds["home"],"pin_open_draw":odds["draw"],"pin_open_away":odds["away"],
