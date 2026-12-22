@@ -62,6 +62,6 @@ This is an internal research gate, not a rule from School Stavok and not permiss
 
 ## Current known blockers
 
-- The published TipsAudit CSV schema currently exposes no recognized quote-capture timestamp column. The Runner records this schema fact and rejects all rows for executable-price strategy replay. Forecast-only evaluation continues on valid FootInsights predictions; no ROI/CLV claim is produced until a separate timestamped odds archive is integrated.
+- The published TipsAudit CSV schema has no quote timestamp column, but its repository contains immutable daily track snapshots. The Runner now reconstructs the first public Git commit containing the exact row hash before kickoff and uses only the hash-covered Pinnacle `pin_open_*` prices. Unverified `best_soft_*` prices are not used. Rows without a matching pre-kickoff snapshot are rejected. This is a conservative availability timestamp (the public snapshot time), not a claim that the price was first quoted at that exact instant.
 - Multi-Sport Live2Sport data contains market consensus probabilities but not bookmaker-level timestamped executable quotes; it may support forecast calibration/coverage research, not strategy ROI or CLV.
 - The eight upstream projects have different native purposes. Some are data/backtest tools rather than predictors; their specialization is preserved and metrics are reported according to their function.
