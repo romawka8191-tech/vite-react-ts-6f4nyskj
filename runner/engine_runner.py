@@ -690,7 +690,7 @@ def main():
         cut=int(len(joined)*.7); train,test=joined[:cut],joined[cut:]
         ledger_path=OUT.parent/"tipsaudit_first_appearance.csv"
         ledger_fields=["fixture_id","record_hash","first_public_commit_at","first_public_commit_sha","snapshot_path",
-                       "kickoff_utc","quote_timestamp","logged_before_kickoff","hash_format_valid","csv_hash_match",
+                       "first_public_commit_order","kickoff_utc","quote_timestamp","logged_before_kickoff","hash_format_valid","csv_hash_match",
                        "accepted","rejection_reasons","home","away","league"]
         with ledger_path.open("w",encoding="utf-8",newline="") as ledger_file:
             writer=csv.DictWriter(ledger_file,fieldnames=ledger_fields)
