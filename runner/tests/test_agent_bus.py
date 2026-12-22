@@ -35,7 +35,7 @@ class AgentBusTests(unittest.TestCase):
             master_model={"status": "evaluated_forecast_only"},
             strategies={"market_favorite": {"status": "evaluated"}},
             research_components={"multi_sport_calibration": {"status": "evaluated"}},
-            pipeline_components={"point_in_time_guard": {"status": "verified"}},
+            pipeline_components={"point_in_time_guard": {"status": "verified"}, "downstream": {"status": "evaluated", "dependsOn": ["pipeline:point_in_time_guard"]}},
         )
         senders = {m["from"] for m in bus["messages"]}
         self.assertEqual(bus["agentsExpected"], 8)
@@ -55,6 +55,9 @@ class AgentBusTests(unittest.TestCase):
         self.assertEqual(bus["coordinator"]["messagesRejected"], 0)
         self.assertEqual(bus["coordinator"]["unresolvedDependencies"], [])
         self.assertIn("pipeline:point_in_time_guard", senders)
+        self.assertIn("pipeline:downstream", senders)
+        self.assertTrue(any(e["from"] == "pipeline:point_in_time_guard" and e["to"] == "pipeline:downstream" and e["resolved"] for e in bus["coordinator"]["dependencyEdges"]))
+        self.assertTrue(any(e["from"] == "source:smart_odds" and e["to"] == "agent:smart_odds" and e["resolved"] for e in bus["coordinator"]["dependencyEdges"]))
         self.assertTrue(all(m["to"] == "quantum_master_coordinator" for m in bus["messages"]))
         self.assertFalse(bus["executionEnabled"])
 
