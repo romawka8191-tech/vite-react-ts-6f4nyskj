@@ -49,16 +49,23 @@ FootInsights remains a separate external baseline, not a ninth upstream engine.
 
 ## Promotion policy
 
-No engine is promoted on a single positive historical ROI. Internal research promotion requires, at minimum:
-- 500 or more untouched out-of-sample bets (or a documented sport-specific sample justification);
-- positive train/validation/test net ROI after costs;
-- 95% confidence interval lower bound above zero;
-- acceptable drawdown and no single-period/league concentration explaining the result;
-- positive or non-degrading forecast skill against the market baseline;
-- replication on a second independent dataset or later forward paper period;
-- verified quote timestamps and settlement provenance.
+Use three research stages instead of one all-or-nothing gate. A stage is a label for the strength of evidence, not a declaration that a strategy is profitable.
 
-This is an internal research gate, not a rule from School Stavok and not permission to place real bets. Shield and all real-money execution paths remain disabled.
+| Stage | Minimum untouched test bets | Interpretation | What happens next |
+|---|---:|---|---|
+| Exploratory | 30 | Early signal, including negative or near-zero ROI; show full metrics and uncertainty | Keep testing; do not discard solely for a wide confidence interval |
+| Promising paper candidate | 100 | Positive net test ROI and maximum drawdown no greater than 50% of the 100-unit reference bank | Extend forward paper testing and inspect sport/league/odds-band stability |
+| Candidate for manual paper review | 500 | Positive train and untouched-test ROI, 95% bootstrap lower bound above zero, and drawdown no greater than 25% of reference bank | Manual review only; require replication before any separate live-risk discussion |
+
+Rules:
+- Fewer than 30 bets means insufficient evidence, not a failed strategy.
+- A confidence interval crossing zero is reported as uncertainty at the first two stages; it does not block exploratory research.
+- Replication on a second independent dataset or a later forward paper period is recommended evidence, not a prerequisite for entering the research stages. It remains necessary before any real-money consideration.
+- Drawdown is normalized to the 100-unit reference bankroll (one fixed stake unit = 1%); do not apply a universal absolute 25-unit limit to every bankroll.
+- Strategies may be retained and ranked even when ROI is negative; negative results are evidence to diagnose, not grounds to delete the strategy or its history.
+- Thresholds and model parameters are chosen on train/validation only. Untouched test data must not be used for threshold search.
+
+This is an internal QBA research rubric, not a rule from School Stavok and not permission to place real bets. Shield, automatic approval, and all real-money execution paths remain disabled.
 
 ## Current known blockers
 
