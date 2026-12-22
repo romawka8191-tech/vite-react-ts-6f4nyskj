@@ -43,6 +43,18 @@ def parse_time_with_timezone(value: str):
         return None
 
 
+def tipsaudit_quote_timestamp(row):
+    """Exact Pinnacle quote time, correcting legacy server-time logs before 2026-07-28."""
+    raw_fill=row.get("pin_filled_at_utc")
+    if raw_fill:
+        return parse_time_with_timezone(raw_fill)
+    logged=parse_time_with_timezone(row.get("logged_at_utc") or "")
+    legacy_cutoff=dt.datetime(2026,7,28,tzinfo=dt.timezone.utc)
+    if logged and logged < legacy_cutoff:
+        logged -= dt.timedelta(hours=3)
+    return logged
+
+
 def number(value):
     try:
         x = float(str(value).strip())
@@ -122,16 +134,7 @@ def load_tipsaudit_verified_snapshot_times():
                 if "pin_filled_at_utc" not in row:
                     audit["snapshotRowsWithoutQuoteTime"]+=1
                     continue
-                raw_fill_time=row.get("pin_filled_at_utc")
-                if raw_fill_time:
-                    quote_time=parse_time_with_timezone(raw_fill_time)
-                else:
-                    quote_time=parse_time_with_timezone(row.get("logged_at_utc") or "")
-                    # TipsAudit stored logged_at_utc in Bucharest server time (UTC+3)
-                    # before 2026-07-28; normalize those older null-fill records.
-                    legacy_cutoff=dt.datetime(2026,7,28,tzinfo=dt.timezone.utc)
-                    if quote_time and quote_time < legacy_cutoff:
-                        quote_time -= dt.timedelta(hours=3)
+                quote_time=tipsaudit_quote_timestamp(row)
                 if not quote_time or quote_time >= kickoff:
                     audit["snapshotRowsWithoutQuoteTime"]+=1
                     continue
