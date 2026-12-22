@@ -39,25 +39,40 @@ READY_STATUSES = frozenset({
     "executed", "evaluated_forecast_only", "source_checkout_compiled",
     "upstream_tests_passed", "native_library_executed_on_qba_fixtures",
 })
+PARTIAL_READY_STATUSES = frozenset({"partial", "partial_or_unavailable"})
 
 
 def _effective_readiness(node_id, nodes, memo, visiting):
+    """Return ready/partial/None; partial feeds are allowed only for explicit safe subsets."""
     if node_id in memo:
         return memo[node_id]
     if node_id in visiting:
-        return False
+        return None
     node = nodes.get(node_id)
-    if not node or not node.get("resultAvailable") or node.get("status") not in READY_STATUSES:
-        memo[node_id] = False
-        return False
+    if not node or not node.get("resultAvailable"):
+        memo[node_id] = None
+        return None
+
+    status = node.get("status")
+    own_partial = status in PARTIAL_READY_STATUSES and node.get("partialResultUsable") is True
+    if status not in READY_STATUSES and not own_partial:
+        memo[node_id] = None
+        return None
+
     visiting.add(node_id)
-    ready = all(
-        dependency in nodes and _effective_readiness(dependency, nodes, memo, visiting)
+    dependency_modes = [
+        _effective_readiness(dependency, nodes, memo, visiting)
+        if dependency in nodes else None
         for dependency in node.get("dependsOn", [])
-    )
+    ]
     visiting.remove(node_id)
-    memo[node_id] = ready
-    return ready
+    if any(mode is None for mode in dependency_modes):
+        memo[node_id] = None
+    elif own_partial or any(mode == "partial" for mode in dependency_modes):
+        memo[node_id] = "partial"
+    else:
+        memo[node_id] = "ready"
+    return memo[node_id]
 
 
 def coordinate_messages(messages, nodes, context_id):
@@ -122,6 +137,8 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
             "role": role,
             "status": status or _status(output),
             "resultAvailable": output is not None,
+            "partialResultUsable": bool(output.get("partialResultUsable")) if isinstance(output, dict) else False,
+            "partialResultNote": output.get("partialResultNote") if isinstance(output, dict) else None,
             "sourceCommit": source_commit,
             "independentForecasts": int(independent_forecasts or 0),
             "dependsOn": list(depends_on or []),
@@ -234,22 +251,35 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
     )
 
     # Compute transitive operational readiness separately from message delivery.
+    # A partial node can feed downstream work only when its output explicitly
+    # declares that the verified subset is safe to use; the partial state propagates.
     readiness = {}
     for node_id in nodes:
         _effective_readiness(node_id, nodes, readiness, set())
     for node_id, node in nodes.items():
+        mode = readiness.get(node_id)
         blockers = []
+        notes = []
         if not node["resultAvailable"]:
             blockers.append("result_unavailable")
-        if node["status"] not in READY_STATUSES:
-            blockers.append("status_not_ready:" + str(node["status"]))
+        if mode is None:
+            if node["status"] in PARTIAL_READY_STATUSES and not node["partialResultUsable"]:
+                blockers.append("partial_result_not_approved_for_dependents")
+            elif node["status"] not in READY_STATUSES:
+                blockers.append("status_not_ready:" + str(node["status"]))
+        if mode == "partial" and node.get("partialResultNote"):
+            notes.append(str(node["partialResultNote"]))
         for dependency in node["dependsOn"]:
             if dependency not in nodes:
                 blockers.append("missing_dependency:" + dependency)
-            elif not readiness.get(dependency, False):
+            elif readiness.get(dependency) is None:
                 blockers.append("dependency_not_ready:" + dependency)
-        node["readyForDependents"] = bool(readiness.get(node_id, False))
+            elif readiness.get(dependency) == "partial":
+                notes.append("partial_dependency:" + dependency)
+        node["readinessMode"] = mode or "blocked"
+        node["readyForDependents"] = mode is not None
         node["readinessBlockers"] = blockers
+        node["readinessNotes"] = notes
 
     messages = []
     for node_id, payload in nodes.items():
@@ -272,16 +302,18 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
         for dependency in node["dependsOn"]:
             dependency_exists = dependency in nodes
             dependency_ready = bool(readiness.get(dependency, False))
+            dependency_mode = readiness.get(dependency)
             edge = {
                 "from": dependency,
                 "to": node["nodeId"],
                 "resolved": dependency_exists,
                 "dependencyReady": dependency_ready,
+                "dependencyReadinessMode": dependency_mode or "blocked",
             }
             dependency_edges.append(edge)
             if not dependency_exists:
                 unresolved_dependencies.append(edge)
-            if not dependency_ready:
+            if dependency_mode is None:
                 dependencies_not_ready.append(edge)
     coordinator["dependencyEdges"] = dependency_edges
     coordinator["unresolvedDependencies"] = unresolved_dependencies
@@ -291,15 +323,28 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
     runtime_nodes = [node for node in nodes.values() if node["nodeId"] != "run:shared_dataset"]
     coordinator["componentsWithResults"] = sum(1 for node in runtime_nodes if node["resultAvailable"])
     coordinator["componentsWithoutResults"] = sum(1 for node in runtime_nodes if not node["resultAvailable"])
-    not_ready_nodes = [node for node in runtime_nodes if not node["readyForDependents"]]
+    fully_ready_nodes = [node for node in runtime_nodes if readiness.get(node["nodeId"]) == "ready"]
+    partially_ready_nodes = [node for node in runtime_nodes if readiness.get(node["nodeId"]) == "partial"]
+    not_ready_nodes = [node for node in runtime_nodes if readiness.get(node["nodeId"]) is None]
     runtime_readiness = {
-        "status": "ready" if not not_ready_nodes else ("partial" if len(not_ready_nodes) < len(runtime_nodes) else "blocked"),
-        "componentsReady": len(runtime_nodes) - len(not_ready_nodes),
+        "status": (
+            "ready" if not partially_ready_nodes and not not_ready_nodes
+            else "partial" if fully_ready_nodes or partially_ready_nodes
+            else "blocked"
+        ),
+        "componentsReady": len(fully_ready_nodes),
+        "componentsPartiallyReady": len(partially_ready_nodes),
         "componentsNotReady": len(not_ready_nodes),
         "componentsBlockedByDependencies": sum(
             1 for node in not_ready_nodes
-            if any(not readiness.get(dep, False) for dep in node["dependsOn"])
+            if any(readiness.get(dep) is None for dep in node["dependsOn"])
         ),
+        "partialNodes": [
+            {"nodeId": node["nodeId"], "status": node["status"],
+             "partialResultNote": node.get("partialResultNote"),
+             "readinessNotes": node["readinessNotes"]}
+            for node in partially_ready_nodes
+        ],
         "notReadyNodes": [
             {"nodeId": node["nodeId"], "status": node["status"],
              "readinessBlockers": node["readinessBlockers"]}
