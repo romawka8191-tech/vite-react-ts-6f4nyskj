@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { analyzeH2H } from "./quant.js";
 import { buildHistoricalSample } from "./historical-sample.js";
 import { runTipsAuditBenchmark } from "./external-benchmark.js";
+import { registerIndependentForecasts } from "./forecast-journal.js";
 const PATH="quantum-betting-analytics/agents-state.json";
 const RUNNER_REPORT_URL="https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/runner-results/latest.json";
 const BASE="https://api.the-odds-api.com/v4";
@@ -92,7 +93,7 @@ async function loadRunnerTelemetry(){
   return {runAt:report.runAt,engineAgentTeam:report.engineAgentTeam||null,quantumMasterModel:report.quantumMasterModel||null};
  }catch(_e){return null}
 }
-function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,daily:s.daily,scrapers:s.scrapers||{},catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalRejected:s.rejected?.length||0,lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentRejected:(s.rejected||[]).slice(0,30)}}
+function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,daily:s.daily,scrapers:s.scrapers||{},forecastJournal:s.forecastJournalSummary||null,catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalRejected:s.rejected?.length||0,lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentRejected:(s.rejected||[]).slice(0,30)}}
 async function collectOneResultSet(s,run){
   const now=Date.now(),graceMs=3*60*60*1000;
   const unresolved=(s.candidates||[]).filter(c=>Number.isFinite(Date.parse(c.commenceTime))&&Date.parse(c.commenceTime)<=now&&!s.results?.[c.eventId]);
@@ -189,7 +190,7 @@ async function runScraperHub(s,run){
 }
 async function execute(trigger){
  const s=await read();reset(s);const run={id:"run_"+Date.now(),trigger,startedAt:new Date().toISOString(),status:"running",agents:{},eventCount:0,candidateCount:0,approvedCount:0,rejectedCount:0};
- if(s.daily.calls>=DAILY_CAP||s.quotaStop){await runScraperHub(s,run);run.agents.Coordinator={status:"completed",sequence:["ScraperHub","Scout","Analyst","ResultCollector","Lab","Shield","Journal"],note:"Сборщик открытых датасетов работает независимо от квоты The Odds API; сканирование котировок поставлено на паузу."};run.status="paused_quota";run.error="Защитная пауза The Odds API; ScraperHub выполнен независимо.";run.finishedAt=new Date().toISOString();s.lastRun=run;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)}}
+ if(s.daily.calls>=DAILY_CAP||s.quotaStop){await runScraperHub(s,run);try{const journal=await registerIndependentForecasts({events:[],candidates:s.candidates||[],historicalResults:s.results||{},now:new Date().toISOString()});run.agents.ForecastRegistrar={...journal,status:(journal.failed||journal.quotes.failed||journal.settlements.failed)?"partial":"completed"};s.forecastJournalSummary={checkedAt:new Date().toISOString(),...journal};}catch(e){run.agents.ForecastRegistrar={status:"error",error:String(e?.message||e)};}run.agents.Coordinator={status:"completed",sequence:["ScraperHub","ForecastRegistrar","Scout","Analyst","ResultCollector","Lab","Shield","Journal"],note:"Сканирование котировок поставлено на паузу по лимиту API; независимый журнал продолжает сверку результатов."};run.status="paused_quota";run.error="Защитная пауза The Odds API; ScraperHub выполнен независимо.";run.finishedAt=new Date().toISOString();s.lastRun=run;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)}}
  try{
   const at=new Date().toISOString();
   await runScraperHub(s,run);
@@ -235,8 +236,13 @@ async function execute(trigger){
   s.rejected=[...rejected.map(x=>({event:x.c.event,selection:x.c.selection,reason:x.reasons.join(" "),checkedAt:at,runId:run.id})),...(s.rejected||[])].slice(0,3000);
   run.agents.Journal={status:"completed",newUniqueCandidates:candidates.length,updatedQuoteSeries:run.updatedExistingCandidates,rejectedLogged:rejected.length};
   await collectOneResultSet(s,run);
+  try{
+   const journal=await registerIndependentForecasts({events:scanned,candidates:s.candidates||[],historicalResults:s.results||{},scannedQuotes:scanned,now:new Date().toISOString()});
+   run.agents.ForecastRegistrar={...journal,status:(journal.failed||journal.quotes.failed||journal.settlements.failed)?"partial":"completed"};
+   s.forecastJournalSummary={checkedAt:new Date().toISOString(),...journal};
+  }catch(e){run.agents.ForecastRegistrar={status:"error",error:String(e?.message||e)};}
   run.agents.Lab={...labReport(s),status:"data_collection",note:"Сбор и сверка результатов выполняются автоматически. Показатели описательные; решение о стратегии и допуске не принимается."};
-  run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","Analyst","ResultCollector","Lab","Shield","Journal"],note:"Уникальные исходы дедуплицированы, котировки накапливаются во временном ряду; Shield остаётся заблокированным."};
+  run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","Analyst","ResultCollector","ForecastRegistrar","Lab","Shield","Journal"],note:"Независимые прогнозы и рыночные снимки хранятся раздельно; Shield остаётся заблокированным."};
   run.status="completed";run.finishedAt=new Date().toISOString();s.lastRun=run;s.lastError=null;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)};
  }catch(e){run.status="error";run.error=String(e?.message||e);run.finishedAt=new Date().toISOString();run.agents.Coordinator={status:"error",note:"Остановлено безопасно; причина записана."};s.lastRun=run;s.lastError={message:run.error,at:run.finishedAt};s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:false,run,state:pub(s)}}
 }
