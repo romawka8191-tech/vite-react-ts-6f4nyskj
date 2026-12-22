@@ -1,0 +1,107 @@
+name: QBA independent model audit (isolated)
+
+on:
+  push:
+    branches:
+      - audit/independent-engines-20261222
+    paths:
+      - .github/workflows/audit-independent-models.yml
+      - runner/audit_independent_models.py
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  independent-model-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout isolated audit branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Download immutable Runner #174 report
+        uses: actions/download-artifact@v4
+        with:
+          name: qba-python-runner-report
+          path: artifacts/report
+          run-id: 51003448285
+          github-token: \${{ github.token }}
+          repository: \${{ github.repository }}
+
+      - name: Download pinned upstream source snapshot
+        uses: actions/download-artifact@v4
+        with:
+          name: qba-upstream-sources
+          path: artifacts/sources
+          run-id: 51003448285
+          github-token: \${{ github.token }}
+          repository: \${{ github.repository }}
+
+      - name: Extract source archive
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/vendor
+          unzip -q artifacts/sources/qba-upstream-sources.zip -d artifacts/vendor
+          test -f artifacts/report/latest.json
+          test -f artifacts/report/tipsaudit_first_appearance.csv
+          test -f artifacts/vendor/upstream/quantbet/quantbet/model.py
+          test -f artifacts/vendor/upstream/smart_odds/backend/app/quant/dixon_coles.py
+
+      - name: Download pinned source datasets
+        run: |
+          set -euo pipefail
+          mkdir -p data
+          curl -fL --retry 3 \
+            https://raw.githubusercontent.com/FootInsights/footinsights-data/4ab110e4103a85a9c1d5e56fc75ad2bd8366fbfd/data/predictions.csv \
+            -o data/footinsights-predictions.csv
+          curl -fL --retry 3 \
+            https://raw.githubusercontent.com/tipsaudit/track-record-public/c6639c8b382e6f6e36b747d403a0e29aa6515c0c/datasets/tipsaudit-predictions-all.csv \
+            -o data/tipsaudit-predictions-all.csv
+          sha256sum data/*.csv | tee data/SHA256SUMS
+          wc -l data/*.csv
+
+      - name: Install compatible research dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install \
+            "numpy==2.5.1" "pandas==3.0.3" "scipy==1.18.0" \
+            "scikit-learn==1.9.0" "polars" "pydantic>=2.10" \
+            "torch>=2.2" "matplotlib>=3.10" "pyarrow>=18" \
+            "requests>=2.31" "python-dotenv>=1.0"
+          python -m pip install -e artifacts/vendor/upstream/quantbet
+          python -m pip install -e artifacts/vendor/upstream/betting_backtester
+
+      - name: Run independent model evaluation
+        env:
+          OMP_NUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+        run: |
+          set -euo pipefail
+          python -m py_compile runner/audit_independent_models.py
+          python runner/audit_independent_models.py \
+            --foot data/footinsights-predictions.csv \
+            --tips data/tipsaudit-predictions-all.csv \
+            --provenance artifacts/report/tipsaudit_first_appearance.csv \
+            --vendor artifacts/vendor/upstream \
+            --out audit-output
+
+      - name: Upload event ledger and audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: qba-independent-engine-audit
+          path: |
+            audit-output/summary.json
+            audit-output/event_ledger.csv
+            audit-output/model_fit_notes.json
+            audit-output/README.txt
+            data/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
