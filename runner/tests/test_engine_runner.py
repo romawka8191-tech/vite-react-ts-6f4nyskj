@@ -155,6 +155,40 @@ class RunnerTests(unittest.TestCase):
         self.assertIn('league + UTC kickoff date cluster bootstrap',adapter)
         self.assertIn('selected chronological validation ROI is not positive',adapter)
 
+    def test_engine_ledger_reports_cluster_competition_day_and_time_windows(self):
+        import importlib.util
+        import json
+        import sys
+        import tempfile
+        from pathlib import Path
+        adapter_path=ROOT/"upstream_adapter.py"
+        with tempfile.TemporaryDirectory() as temp:
+            input_path=Path(temp)/"input.json"
+            output_path=Path(temp)/"output.json"
+            input_path.write_text(json.dumps({"rows":[],"split":0}),encoding="utf-8")
+            old_argv=sys.argv
+            try:
+                sys.argv=[str(adapter_path),"smart_odds",str(input_path),str(output_path)]
+                spec=importlib.util.spec_from_file_location("qba_upstream_adapter_test",adapter_path)
+                adapter=importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(adapter)
+            finally:
+                sys.argv=old_argv
+        ledger=[]
+        for i,(league,day,pnl) in enumerate([
+            ("League A","2026-01-01",1.0),("League A","2026-01-01",-1.0),
+            ("League B","2026-01-02",2.0),("League B","2026-01-02",-1.0),
+        ]):
+            ledger.append({"stake":1.0,"profit":pnl,"won":pnl>0,
+                           "competition":league,"gameDayUtc":day,
+                           "cluster":league.lower()+"|"+day,
+                           "kickoff":day+"T12:00:00Z"})
+        metrics=adapter.metrics_from_ledger(ledger)
+        self.assertEqual(metrics["clusterBootstrap95"]["clusters"],2)
+        self.assertEqual(metrics["breakdowns"]["byCompetition"]["League A"]["bets"],2)
+        self.assertEqual(metrics["breakdowns"]["byGameDayUtc"]["2026-01-02"]["bets"],2)
+        self.assertEqual(sum(x["bets"] for x in metrics["breakdowns"]["chronologicalQuartiles"].values()),4)
+
     def test_costed_fixed_stake_backtest(self):
         rows=[{"actual":"home","p":{"home":.7,"draw":.2,"away":.1},"market_p":{"home":.6,"draw":.25,"away":.15},
                "odds":{"home":2.0,"draw":3.5,"away":6.0}}]
