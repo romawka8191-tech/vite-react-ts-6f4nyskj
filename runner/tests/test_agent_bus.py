@@ -177,6 +177,69 @@ class AgentBusTests(unittest.TestCase):
         self.assertEqual(bus["runtimeReadiness"]["status"], "blocked")
         self.assertGreater(bus["runtimeReadiness"]["componentsBlockedByDependencies"], 0)
 
+    def test_usable_partial_data_propagates_as_partial_not_fully_ready(self):
+        bus = build_agent_bus(
+            {"agents": {}},
+            {"runId": "partial-chain"},
+            pipeline_components={
+                "snapshot": {
+                    "status": "partial",
+                    "partialResultUsable": True,
+                    "partialResultNote": "4 of 9 rows passed point-in-time checks",
+                },
+                "quotes": {
+                    "status": "partial",
+                    "partialResultUsable": True,
+                    "dependsOn": ["pipeline:snapshot"],
+                },
+                "fixture_matching": {
+                    "status": "matched",
+                    "dependsOn": ["pipeline:quotes"],
+                },
+            },
+        )
+        nodes = {node["nodeId"]: node for node in bus["nodes"]}
+        self.assertEqual(nodes["pipeline:snapshot"]["readinessMode"], "partial")
+        self.assertTrue(nodes["pipeline:snapshot"]["readyForDependents"])
+        self.assertEqual(nodes["pipeline:quotes"]["readinessMode"], "partial")
+        self.assertEqual(nodes["pipeline:fixture_matching"]["readinessMode"], "partial")
+        self.assertTrue(nodes["pipeline:fixture_matching"]["readyForDependents"])
+        self.assertTrue(any(
+            edge["from"] == "pipeline:snapshot"
+            and edge["to"] == "pipeline:quotes"
+            and edge["dependencyReady"]
+            and edge["dependencyReadinessMode"] == "partial"
+            for edge in bus["coordinator"]["dependencyEdges"]
+        ))
+        self.assertEqual(bus["runtimeReadiness"]["status"], "partial")
+        self.assertEqual(bus["runtimeReadiness"]["componentsPartiallyReady"], 3)
+        self.assertEqual(bus["runtimeReadiness"]["componentsNotReady"], 0)
+
+    def test_partial_data_without_explicit_subset_approval_blocks_dependents(self):
+        bus = build_agent_bus(
+            {"agents": {}},
+            {"runId": "unsafe-partial-chain"},
+            pipeline_components={
+                "snapshot": {"status": "partial", "partialResultUsable": False},
+                "downstream": {
+                    "status": "evaluated",
+                    "dependsOn": ["pipeline:snapshot"],
+                },
+            },
+        )
+        nodes = {node["nodeId"]: node for node in bus["nodes"]}
+        self.assertEqual(nodes["pipeline:snapshot"]["readinessMode"], "blocked")
+        self.assertIn(
+            "partial_result_not_approved_for_dependents",
+            nodes["pipeline:snapshot"]["readinessBlockers"],
+        )
+        self.assertEqual(nodes["pipeline:downstream"]["readinessMode"], "blocked")
+        self.assertIn(
+            "dependency_not_ready:pipeline:snapshot",
+            nodes["pipeline:downstream"]["readinessBlockers"],
+        )
+        self.assertEqual(bus["runtimeReadiness"]["status"], "blocked")
+
     def test_context_and_message_ids_are_deterministic(self):
         agents = {key: {"status": "executed", "output": {}} for key in AGENT_CHANNELS}
         team = {"agents": agents}
