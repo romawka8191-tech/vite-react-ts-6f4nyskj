@@ -68,3 +68,61 @@ class ProspectiveForecastTests(unittest.TestCase):
         self.assertEqual(report["roiBets"], 0)
         self.assertIsNone(report["roi"])
         self.assertEqual(report["roiMissingVerifiedPreKickoffPrices"], 1)
+
+    def test_missing_price_still_contributes_to_brier_and_log_loss_only(self):
+        f = forecast()
+        report = mod.evaluate_forecast_ledgers([f], [], [settlement(f, "home")])
+        self.assertEqual(report["settledForecasts"], 1)
+        self.assertIsNotNone(report["brier"])
+        self.assertIsNotNone(report["logLoss"])
+        self.assertIsNone(report["roi"])
+        self.assertEqual(report["roiMissingVerifiedPreKickoffPrices"], 1)
+
+    def test_cluster_intervals_are_null_with_only_one_cluster(self):
+        f = forecast()
+        report = mod.evaluate_forecast_ledgers([f], [quote(f)], [settlement(f)], bootstrap_iterations=2000)
+        self.assertEqual(report["brierClusterBootstrap95"]["clusters"], 1)
+        self.assertIsNone(report["brierClusterBootstrap95"]["low"])
+        self.assertEqual(report["roiClusterBootstrap95"]["clusters"], 1)
+        self.assertIsNone(report["roiClusterBootstrap95"]["low"])
+
+    def test_cluster_bootstrap_resamples_competition_utc_days(self):
+        rows = []
+        for i, day in enumerate(("2026-12-25", "2026-12-26", "2026-12-27")):
+            f = forecast(event=f"m{i}", kickoff=f"{day}T17:00:00Z", published=f"{day}T10:00:00Z")
+            s = settlement(f, "home")
+            q = quote(f, captured=f["kickoffUtc"][:10] + "T09:59:00Z", updated=f["kickoffUtc"][:10] + "T09:58:30Z")
+            rows.append((f, s, q))
+        report = mod.evaluate_forecast_ledgers([x[0] for x in rows], [x[2] for x in rows], [x[1] for x in rows], bootstrap_iterations=2000)
+        self.assertEqual(report["brierClusterBootstrap95"]["clusters"], 3)
+        self.assertEqual(report["roiClusterBootstrap95"]["clusters"], 3)
+        self.assertIsNotNone(report["roiClusterBootstrap95"]["low"])
+
+    def test_duplicate_forecasts_or_settlements_are_rejected(self):
+        f = forecast()
+        with self.assertRaisesRegex(ValueError, "Duplicate immutable forecast"):
+            mod.evaluate_forecast_ledgers([f, dict(f)], [], [])
+        with self.assertRaisesRegex(ValueError, "Duplicate settlement"):
+            mod.evaluate_forecast_ledgers([f], [], [settlement(f), settlement(f)])
+
+    def test_probability_or_weight_hash_contract_is_validated(self):
+        bad = forecast(probabilities={"home": 0.8, "draw": 0.3, "away": 0.1})
+        report = mod.evaluate_forecast_ledgers([bad], [], [])
+        self.assertEqual(report["validProspectiveForecasts"], 0)
+        self.assertEqual(report["invalidForecastRecords"], 1)
+        bad_hash = {**forecast(), "weightsSha256": "not-a-sha256"}
+        report = mod.evaluate_forecast_ledgers([bad_hash], [], [])
+        self.assertEqual(report["invalidForecastRecords"], 1)
+
+    def test_settlement_must_match_final_score_and_be_after_kickoff(self):
+        f = forecast()
+        bad = settlement(f, "away", score={"home": 2, "away": 1})
+        with self.assertRaisesRegex(ValueError, "outcome / score mismatch"):
+            mod.evaluate_forecast_ledgers([f], [], [bad])
+        early = {**settlement(f), "settledAt": "2026-12-25T16:59:00Z"}
+        report = mod.evaluate_forecast_ledgers([f], [], [early])
+        self.assertEqual(report["pendingForecasts"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
