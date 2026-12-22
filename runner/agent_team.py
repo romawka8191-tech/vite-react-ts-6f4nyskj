@@ -20,12 +20,17 @@ AGENT_SPECS = [
      "Runs available native SAFE/VALUE/neural adapters; unavailable submodels remain explicit."),
 ]
 
-def build_agent_team(sources, engine_results, data_status, master_model=None):
+def build_agent_team(sources, engine_results, data_status, master_model=None, specialist_results=None):
     by_source = {x.get("id"): x for x in sources}
+    specialist_results = specialist_results or {}
     agents = {}
     for source_id, name, task, result_key, limitation in AGENT_SPECS:
         source = by_source.get(source_id, {})
         result = engine_results.get(result_key) if result_key else None
+        if result is None:
+            specialist = specialist_results.get(source_id)
+            if specialist and specialist.get("status") == "executed":
+                result = specialist
         if source_id == "quantbet":
             result = {k: v for k, v in engine_results.items() if k.startswith("quantbet_")} or None
         if result is not None:
