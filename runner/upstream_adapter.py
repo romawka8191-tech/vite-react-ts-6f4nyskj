@@ -279,7 +279,7 @@ def run_forecasting_calibration(train_rows, test_rows):
         return np.asarray(matrix,dtype=float)
 
     profit_model_result={"status":"not_trained","reason":None}
-    if len(train_rows)>=150 and len(np.unique(y_train))==3 and len(np.unique(y_test))==3:
+    if len(train_rows)>=150 and len(np.unique(y_train))==3 and len(test_rows)>0:
         try:
             from sklearn.pipeline import make_pipeline
             from sklearn.preprocessing import StandardScaler
