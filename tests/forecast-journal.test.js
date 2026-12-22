@@ -137,6 +137,26 @@ test("frozen inference returns a valid 1X2 vector and abstains on unsupported te
   assert.ok(Math.abs(output.probabilities.home - 1 / 3) < 1e-12);
   assert.equal(inferQuantBetProbabilities(model, "Unknown", "Beta", "39", features).reason, "unsupported_team");
   assert.equal(inferQuantBetProbabilities(model, "Alpha", "Beta", "999", features).reason, "unsupported_competition");
+  const shortHistory = buildQuantBetFeatures([
+    { leagueId: "39", kickoffMs: Date.parse("2026-12-20T15:00:00Z"), home: "Alpha", away: "Beta", homeGoals: 2, awayGoals: 1 },
+  ], "Alpha", "Beta", "39", Date.parse("2026-12-24T00:00:00Z"));
+  assert.equal(inferQuantBetProbabilities(model, "Alpha", "Beta", "39", shortHistory).reason, "fewer_than_five_prior_matches");
+});
+
+
+test("forecasts are not published before the native T-26h feature cutoff", async () => {
+  const storage = new MemoryBlob();
+  let modelLoaded = false;
+  const laterEvent = { ...event, commenceTime: "2026-12-26T00:00:00Z" };
+  const result = await registerIndependentForecasts({
+    events: [laterEvent],
+    now: "2026-12-24T10:00:00Z",
+    storage,
+    modelLoader: async () => { modelLoaded = true; return fakeModel(); },
+  });
+  assert.equal(modelLoaded, false);
+  assert.equal(result.waitingForFeatureCutoff, 1);
+  assert.equal(result.published, 0);
 });
 
 test("two concurrent immutable writes produce one registration and one duplicate", async () => {
