@@ -30,6 +30,36 @@ def _status(output, fallback="unavailable"):
         return output.get("status") or ("executed" if output else fallback)
     return "executed" if output is not None else fallback
 
+
+# A component is operationally ready only when it produced an evidence/result
+# payload and its status is an explicitly accepted success state.
+# Documentation-only pins are visible, but cannot activate dependent engines.
+READY_STATUSES = frozenset({
+    "ready", "loaded", "completed", "verified", "matched", "evaluated",
+    "executed", "evaluated_forecast_only", "source_checkout_compiled",
+    "upstream_tests_passed", "native_library_executed_on_qba_fixtures",
+})
+
+
+def _effective_readiness(node_id, nodes, memo, visiting):
+    if node_id in memo:
+        return memo[node_id]
+    if node_id in visiting:
+        return False
+    node = nodes.get(node_id)
+    if not node or not node.get("resultAvailable") or node.get("status") not in READY_STATUSES:
+        memo[node_id] = False
+        return False
+    visiting.add(node_id)
+    ready = all(
+        dependency in nodes and _effective_readiness(dependency, nodes, memo, visiting)
+        for dependency in node.get("dependsOn", [])
+    )
+    visiting.remove(node_id)
+    memo[node_id] = ready
+    return ready
+
+
 def coordinate_messages(messages, nodes, context_id):
     """Validate every envelope at the coordinator and issue explicit receipts."""
     node_ids = {node.get("nodeId") for node in nodes}
@@ -155,7 +185,7 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
         source_status = source.get("integrationStatus") or source.get("testStatus") or source.get("status") or "unavailable"
         register(
             "source:" + source_id, source.get("name", source_id),
-            source.get("role", "data_or_code_source"), None, source_status,
+            source.get("role", "data_or_code_source"), source, source_status,
             source.get("commit"), "source_adapter",
             0, ["run:shared_dataset"], source.get("notes", []),
         )
@@ -203,6 +233,24 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
         None, "run_context", 0, [],
     )
 
+    # Compute transitive operational readiness separately from message delivery.
+    readiness = {}
+    for node_id in nodes:
+        _effective_readiness(node_id, nodes, readiness, set())
+    for node_id, node in nodes.items():
+        blockers = []
+        if not node["resultAvailable"]:
+            blockers.append("result_unavailable")
+        if node["status"] not in READY_STATUSES:
+            blockers.append("status_not_ready:" + str(node["status"]))
+        for dependency in node["dependsOn"]:
+            if dependency not in nodes:
+                blockers.append("missing_dependency:" + dependency)
+            elif not readiness.get(dependency, False):
+                blockers.append("dependency_not_ready:" + dependency)
+        node["readyForDependents"] = bool(readiness.get(node_id, False))
+        node["readinessBlockers"] = blockers
+
     messages = []
     for node_id, payload in nodes.items():
         envelope = {
@@ -219,19 +267,45 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
     coordinator = coordinate_messages(messages, list(nodes.values()), context_id)
     dependency_edges = []
     unresolved_dependencies = []
+    dependencies_not_ready = []
     for node in nodes.values():
         for dependency in node["dependsOn"]:
-            edge = {"from": dependency, "to": node["nodeId"], "resolved": dependency in nodes}
+            dependency_exists = dependency in nodes
+            dependency_ready = bool(readiness.get(dependency, False))
+            edge = {
+                "from": dependency,
+                "to": node["nodeId"],
+                "resolved": dependency_exists,
+                "dependencyReady": dependency_ready,
+            }
             dependency_edges.append(edge)
-            if not edge["resolved"]:
+            if not dependency_exists:
                 unresolved_dependencies.append(edge)
+            if not dependency_ready:
+                dependencies_not_ready.append(edge)
     coordinator["dependencyEdges"] = dependency_edges
     coordinator["unresolvedDependencies"] = unresolved_dependencies
+    coordinator["dependenciesNotReady"] = dependencies_not_ready
     coordinator["status"] = ("all_acknowledged" if coordinator["status"] == "all_acknowledged"
                              and not unresolved_dependencies else "partial")
     runtime_nodes = [node for node in nodes.values() if node["nodeId"] != "run:shared_dataset"]
     coordinator["componentsWithResults"] = sum(1 for node in runtime_nodes if node["resultAvailable"])
     coordinator["componentsWithoutResults"] = sum(1 for node in runtime_nodes if not node["resultAvailable"])
+    not_ready_nodes = [node for node in runtime_nodes if not node["readyForDependents"]]
+    runtime_readiness = {
+        "status": "ready" if not not_ready_nodes else ("partial" if len(not_ready_nodes) < len(runtime_nodes) else "blocked"),
+        "componentsReady": len(runtime_nodes) - len(not_ready_nodes),
+        "componentsNotReady": len(not_ready_nodes),
+        "componentsBlockedByDependencies": sum(
+            1 for node in not_ready_nodes
+            if any(not readiness.get(dep, False) for dep in node["dependsOn"])
+        ),
+        "notReadyNodes": [
+            {"nodeId": node["nodeId"], "status": node["status"],
+             "readinessBlockers": node["readinessBlockers"]}
+            for node in not_ready_nodes
+        ],
+    }
 
     counts = {}
     types = {}
@@ -252,6 +326,7 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
         "messagesRejected": coordinator["messagesRejected"],
         "messagesAcknowledged": len(coordinator["receipts"]),
         "coordinator": coordinator,
+        "runtimeReadiness": runtime_readiness,
         "statusCounts": counts,
         "componentTypeCounts": types,
         "nodes": list(nodes.values()),
