@@ -169,7 +169,7 @@ def load_tipsaudit_verified_snapshot_times(csv_rows):
 
     first_records={}
     occurrence_counts={}
-    audit={"snapshotFiles":0,"snapshotCommitsInspected":0,"snapshotRows":0,
+    audit={"snapshotFiles":0,"snapshotCommitsInspected":0,"snapshotFilesWithMultipleGitVersions":0,"snapshotRows":0,
            "rowsWithoutIdOrHash":0,"uniqueHashRecords":0,"uniqueFixtureIds":0,
            "duplicateSnapshotRows":0,"csvRows":len(csv_rows),
            "csvUniqueFixtureIds":len(csv_hashes_by_id)}
@@ -185,6 +185,8 @@ def load_tipsaudit_verified_snapshot_times(csv_rows):
         if not history:
             continue
         audit["snapshotFiles"]+=1
+        if len(history)>1:
+            audit["snapshotFilesWithMultipleGitVersions"]+=1
         for line in history:
             try:
                 commit_sha,commit_date=line.split("\t",1)
@@ -214,9 +216,9 @@ def load_tipsaudit_verified_snapshot_times(csv_rows):
                 continue
 
     verified={}
+    ledger=[]
     reason_counts={}
     accepted_unique_fixtures=set()
-    rejected_unique_fixtures=set()
     matching_csv_records=0
     csv_id_missing_records=0
     csv_hash_mismatch_records=0
@@ -231,15 +233,29 @@ def load_tipsaudit_verified_snapshot_times(csv_rows):
         decision=evaluate_tipsaudit_first_appearance(row,record["first_public_commit_at"],csv_hashes_by_id)
         for reason in decision["reasons"]:
             reason_counts[reason]=reason_counts.get(reason,0)+1
+        csv_hash_match=(key[0] in csv_hashes_by_id and key[1] in csv_hashes_by_id[key[0]])
         if decision["accepted"]:
             verified[key]={"record_hash":key[1],"quote_timestamp":decision["quote_timestamp"],
                            "available_at":decision["first_public_commit_at"],
                            "first_public_commit_sha":record["first_public_commit_sha"],
                            "snapshot_path":record["snapshot_path"]}
             accepted_unique_fixtures.add(key[0])
-        else:
-            rejected_unique_fixtures.add(key[0])
+        ledger.append({
+            "fixture_id":key[0],"record_hash":key[1],
+            "first_public_commit_at":record["first_public_commit_at"].isoformat() if record["first_public_commit_at"] else "",
+            "first_public_commit_sha":record["first_public_commit_sha"],
+            "snapshot_path":record["snapshot_path"],
+            "kickoff_utc":decision["kickoff"].isoformat() if decision["kickoff"] else "",
+            "quote_timestamp":decision["quote_timestamp"].isoformat() if decision["quote_timestamp"] else "",
+            "logged_before_kickoff":str(row.get("logged_before_kickoff","")),
+            "hash_format_valid":str(bool(re.fullmatch(r"[0-9a-f]{16}",key[1]))).lower(),
+            "csv_hash_match":str(csv_hash_match).lower(),
+            "accepted":str(decision["accepted"]).lower(),
+            "rejection_reasons":";".join(decision["reasons"]),
+            "home":row.get("home",""),"away":row.get("away",""),"league":row.get("league","")
+        })
 
+    rejected_unique_fixtures={k[0] for k in first_records}-accepted_unique_fixtures
     csv_exact_matches=sum(1 for r in csv_rows
         if (str(r.get("id","")).strip(),str(r.get("record_hash","")).strip().lower()) in first_records)
     csv_verified_matches=sum(1 for r in csv_rows
@@ -260,9 +276,14 @@ def load_tipsaudit_verified_snapshot_times(csv_rows):
         "verifiedUniqueFixtureIds":len(accepted_unique_fixtures),
         "rejectedUniqueFixtureIds":len(rejected_unique_fixtures),
         "rejectionReasonCounts":reason_counts,
-        "verificationRule":"Earliest commit in Git history whose tree contains this exact id+hash; that commit's row metadata is evaluated. Later edits/snapshots cannot backdate first publication."
+        "rejectionReasonCountsAreNonExclusive":True,
+        "firstAppearanceLedgerRows":len(ledger),
+        "firstAppearanceLedgerFile":"tipsaudit_first_appearance.csv",
+        "timestampBasis":"Git committer timestamp of the earliest commit containing the exact hash. Git history does not expose the hosting service's push/visibility timestamp; this is the earliest Git-native timestamp, not independent proof of server-side publication time.",
+        "hashValidation":"16-character lowercase hexadecimal format plus exact match to the main CSV record_hash; malformed or mismatched hashes are rejected.",
+        "verificationRule":"Inspect all Git versions oldest-first and select the earliest commit whose tree contains this exact id+hash; evaluate metadata from that first-public row only. Later edits/snapshots cannot backdate first publication."
     })
-    return verified,audit
+    return verified,audit,ledger
 
 
 def valid_tips(rows):
@@ -627,9 +648,10 @@ def main():
         timestamp_fields=("odds_timestamp","quote_timestamp","snapshot_timestamp","price_timestamp","captured_at","recorded_at")
         tips_csv_timestamp_columns=sorted(set(tips_raw[0].keys()).intersection(timestamp_fields)) if tips_raw else []
         try:
-            tips_snapshot_times,tips_snapshot_audit=load_tipsaudit_verified_snapshot_times(tips_raw)
+            tips_snapshot_times,tips_snapshot_audit,tips_first_appearance_ledger=load_tipsaudit_verified_snapshot_times(tips_raw)
         except Exception as snapshot_exc:
             tips_snapshot_times={}
+            tips_first_appearance_ledger=[]
             tips_snapshot_audit={"status":"unavailable","error":str(snapshot_exc)[:500]}
         snapshot_verified_rows=0
         for tip_row in tips_raw:
@@ -649,6 +671,14 @@ def main():
         joined=join_same_fixtures(foot,tips)
         forecast_cut=int(len(foot)*.7); forecast_train,forecast_test=foot[:forecast_cut],foot[forecast_cut:]
         cut=int(len(joined)*.7); train,test=joined[:cut],joined[cut:]
+        ledger_path=OUT.parent/"tipsaudit_first_appearance.csv"
+        ledger_fields=["fixture_id","record_hash","first_public_commit_at","first_public_commit_sha","snapshot_path",
+                       "kickoff_utc","quote_timestamp","logged_before_kickoff","hash_format_valid","csv_hash_match",
+                       "accepted","rejection_reasons","home","away","league"]
+        with ledger_path.open("w",encoding="utf-8",newline="") as ledger_file:
+            writer=csv.DictWriter(ledger_file,fieldnames=ledger_fields)
+            writer.writeheader()
+            writer.writerows(tips_first_appearance_ledger)
         report["data"]={"status":"loaded","footInsightsRows":len(foot_raw),"tipsAuditRows":len(tips_raw),
             "footInsightsEligiblePreKickoff1x2":len(foot),"tipsAuditEventsWithOddsAndProbabilities":sum(len(v) for v in tips.values()),"tipsQuoteTimestampAudit":tips_audit,"tipsSnapshotVerification":tips_snapshot_audit,
             "matchedSameFixturesWithVerifiedPrices":len(joined),
