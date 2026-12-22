@@ -45,7 +45,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: qba-python-runner-report
-          path: runner/latest.json
+          path: |
+            runner/latest.json
+            runner/tipsaudit_first_appearance.csv
           if-no-files-found: error
           retention-days: 30
   publish-report:
@@ -116,6 +118,7 @@ jobs:
           git rm -rf . >/dev/null 2>&1 || true
           mkdir -p .
           cp report/latest.json latest.json
-          git add latest.json
+          cp report/tipsaudit_first_appearance.csv tipsaudit_first_appearance.csv
+          git add latest.json tipsaudit_first_appearance.csv
           git commit -m "Publish QBA Python Runner report"
           git push origin HEAD:runner-results --force
