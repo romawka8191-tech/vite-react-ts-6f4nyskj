@@ -59,6 +59,12 @@ def safe_float(value: Any) -> float | None:
         return None
 
 
+def normalize_outcome(value: Any) -> str | None:
+    return {"1": "home", "home": "home", "h": "home",
+            "x": "draw", "draw": "draw", "d": "draw",
+            "2": "away", "away": "away", "a": "away"}.get(str(value or "").strip().lower())
+
+
 def score_outcome(home_goals: int, away_goals: int) -> str:
     return "home" if home_goals > away_goals else "away" if home_goals < away_goals else "draw"
 
@@ -90,7 +96,7 @@ def build_foot_events(raw_rows: list[dict[str, Any]]) -> tuple[list[dict[str, An
         settled = parse_dt(raw.get("settled_at"))
         hg_f, ag_f = safe_float(raw.get("home_goals")), safe_float(raw.get("away_goals"))
         probs = [safe_float(raw.get(k)) for k in ("p_home", "p_draw", "p_away")]
-        actual = str(raw.get("actual") or "").strip().lower()
+        actual = normalize_outcome(raw.get("actual"))
         if (
             not ko or not published or published >= ko or
             hg_f is None or ag_f is None or
