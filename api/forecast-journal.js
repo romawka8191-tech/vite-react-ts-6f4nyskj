@@ -198,3 +198,53 @@ export function buildQuantBetFeatures(history, home, away, leagueId, asOfMs) {
 export function inferQuantBetProbabilities(model, homeName, awayName, leagueId, features) {
   const { runtime, support } = model;
   const maps = runtime.maps;
+  const weights = runtime.weights;
+  const teams = maps.teams;
+  if (!Object.hasOwn(teams, homeName) || !Object.hasOwn(teams, awayName)) return { status: "abstain", reason: "unsupported_team" };
+  if (!Object.hasOwn(maps.leagues, String(leagueId))) return { status: "abstain", reason: "unsupported_competition" };
+  if (!support.teams?.[homeName]?.count || !support.teams?.[awayName]?.count) return { status: "abstain", reason: "team_not_in_frozen_training_support" };
+  if (!features.homeHistoryCount || !features.awayHistoryCount) return { status: "abstain", reason: "missing_pre_match_history" };
+  if (features.sequence.length !== 5 || features.sequence.some((step) => step.length !== 4)) throw new Error("Invalid QuantBet feature sequence");
+
+  let hidden = Array(16).fill(0);
+  let cell = Array(16).fill(0);
+  for (const step of features.sequence) {
+    const inputGates = linear(step, weights["lstm.weight_ih_l0"], weights["lstm.bias_ih_l0"]);
+    const hiddenGates = linear(hidden, weights["lstm.weight_hh_l0"], weights["lstm.bias_hh_l0"]);
+    const gates = inputGates.map((value, i) => value + hiddenGates[i]);
+    cell = cell.map((value, j) => sigmoid(gates[16 + j]) * value + sigmoid(gates[j]) * Math.tanh(gates[32 + j]));
+    hidden = hidden.map((_, j) => sigmoid(gates[48 + j]) * Math.tanh(cell[j]));
+  }
+
+  const raw = [...features.raw];
+  raw[2] = Math.max(-4, Math.min(4, raw[2]));
+  raw[3] = Math.max(-4, Math.min(4, raw[3]));
+  const continuous = raw.map((value, i) => (value - maps.scaler_mean[i]) / maps.scaler_scale[i]).concat([0.5, 0.5]);
+  const homeEmbedding = weights["team_embed.weight"][teams[homeName]];
+  const awayEmbedding = weights["team_embed.weight"][teams[awayName]];
+  const leagueEmbedding = weights["league_embed.weight"][maps.leagues[String(leagueId)]];
+  let vector = [...homeEmbedding, ...awayEmbedding, ...leagueEmbedding, ...hidden, ...continuous];
+
+  for (const [layer, batchNorm] of [[0, 1], [4, 5]]) {
+    const layerKey = `fc_layers.${layer}`;
+    const bnKey = `fc_layers.${batchNorm}`;
+    vector = linear(vector, weights[`${layerKey}.weight`], weights[`${layerKey}.bias`]);
+    vector = vector.map((value, i) => Math.max(0, (value - weights[`${bnKey}.running_mean`][i]) /
+      Math.sqrt(weights[`${bnKey}.running_var`][i] + 1e-5) * weights[`${bnKey}.weight`][i] + weights[`${bnKey}.bias`][i]));
+  }
+  const logits = linear(vector, weights["fc_layers.8.weight"], weights["fc_layers.8.bias"]);
+  const maximum = Math.max(...logits);
+  const exponentials = logits.map((value) => Math.exp((value - maximum) / maps.temperature));
+  const total = exponentials.reduce((sum, value) => sum + value, 0);
+  const probabilities = exponentials.map((value) => value / total);
+  if (probabilities.length !== 3 || probabilities.some((value) => !Number.isFinite(value) || value < 0 || value > 1) || Math.abs(probabilities.reduce((a, b) => a + b, 0) - 1) > 1e-10) {
+    throw new Error("QuantBet produced an invalid 1X2 probability vector");
+  }
+  return { status: "predicted", probabilities: { home: probabilities[0], draw: probabilities[1], away: probabilities[2] } };
+}
+
+function parseCsvLine(line) {
+  const fields = [];
+  let value = "", quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i];
