@@ -301,6 +301,8 @@ def run_quantbet(vendor,train_rows,test_rows,source_csv,ledger_rows,summary):
     from quantbet.model import Mappings,load_model,predict_proba
     from quantbet.epl import canon,features
     from quantbet.features import make_continuous
+    global QUANTBET_TRAINING_DATA_SHA256
+    QUANTBET_TRAINING_DATA_SHA256=hashlib.sha256(Path(TRAINING_CSV).read_bytes()).hexdigest()
     df=pd.read_csv(TRAINING_CSV)
     df["date"]=pd.to_datetime(df["date"],utc=True)
     df=df.sort_values("date").reset_index(drop=True)
@@ -389,7 +391,7 @@ def run_quantbet(vendor,train_rows,test_rows,source_csv,ledger_rows,summary):
                                                  ("refreshed_history",p_new,f_new,new_hash)):
                     pdict=dict(zip(("home","draw","away"),[float(x) for x in p]))
                     name="QuantBet::"+tag
-                    add_ledger(r,name,pdict,"QuantBet SuperSoccerNet; "+tag,HOLDOUT_CUTOFF,ledger_rows)
+                    add_ledger(r,name,pdict,"QuantBet SuperSoccerNet; "+tag,HOLDOUT_CUTOFF,ledger_rows,input_feature_hash=feature_hash)
                     ledger_rows[-1].update({"feature_hash":feature_hash,
                         "home_history_matches":len(feat["home_history"]),
                         "away_history_matches":len(feat["away_history"]),
@@ -468,6 +470,10 @@ def main():
     globals()["HOLDOUT_CUTOFF"]=report_cut
     train=[r for r in fi if r["kickoff"]<report_cut and r["settled_at"]<=report_cut]
     models,fit_notes,src=fit_predictors(args.vendor,train)
+    global CURRENT_TRAINING_COHORT_SHA256
+    CURRENT_TRAINING_COHORT_SHA256=sha([{"fixture_key":x["fixture_key"],"kickoff":x["kickoff"].isoformat(),
+        "settled_at":x["settled_at"].isoformat(),"actual":x["actual"],"home_goals":x["goals_home"],
+        "away_goals":x["goals_away"]} for x in train])
     predictions=get_predictions(holdout,models,src)
     ledger=[]; engine_names=sorted({k for row in predictions for k in row})
     for r,ps in zip(holdout,predictions):
@@ -495,7 +501,10 @@ def main():
                "roi_price_guard":"a strategy bet is counted only when verified quote timestamp is at or after forecast time and before kickoff",
                "bootstrap":"2,000 resamples of league x UTC game-day clusters",
                "independence_rule":"one vote per source family; FootInsights is baseline only, never replicated as multiple votes"},
-             "engines":{},"fit_notes":fit_notes}
+             "engines":{},"fit_notes":fit_notes,
+             "sports_forecasting_limitation":"The full XGBoost/CatBoost/LightGBM stacked pipeline was not trained because this common point-in-time cohort lacks the source platform feature Parquet stores for player availability, lineups, standings and match-stat features. Only the original IndependentPoisson and BivariatePoisson model heads were exercised using score-only rolling goal rates; these are partial source-native models, not the full forecasting platform.",
+             "independence_note":"The algorithms do not consume FootInsights probability vectors, but OddsQuant, BettingBacktester and SportsForecasting share the same historical outcome cohort. Distinct algorithms are not independent data replications.",
+             "source_commits":SOURCE_COMMITS}
     prior=json.loads(Path(args.previous_report).read_text(encoding="utf-8"))
     prior_data=prior.get("data",{})
     summary["runner174_reproduction"]={
@@ -552,7 +561,9 @@ def main():
         p={k:sum(float(x["p_"+k]) for x in selected)/len(selected) for k in ("home","draw","away")}
         add_ledger(r,"Master::deduplicated_family_blend",p,
                    "equal-weight; one probability vector per unique source family; FootInsights excluded",
-                   HOLDOUT_CUTOFF,master_rows)
+                   HOLDOUT_CUTOFF,master_rows)        master_rows[-1]["contributor_prediction_hashes"]="|".join(sorted(x["prediction_hash"] for x in selected))
+        master_rows[-1]["prediction_hash"]=sha({"blend_vector":p,"source_family_commits":SOURCE_COMMITS,
+            "contributors":master_rows[-1]["contributor_prediction_hashes"],"rule":"equal weight; one per family"})
     ledger.extend(master_rows)
     master_bets=[x for x in master_rows if x["bet_placed"]]
     summary["deduplicated_master_model"]={
