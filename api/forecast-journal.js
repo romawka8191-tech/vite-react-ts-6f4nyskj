@@ -400,3 +400,53 @@ async function registerQuotes(storage, rows, nowMs) {
         schemaVersion: 1,
         recordType: "odds_snapshot",
         canonicalEventId: id,
+        providerEventId: String(row.eventId),
+        sportKey: row.sportKey,
+        market: row.market || "h2h",
+        selection: selectionCode,
+        selectionLabel: row.selection,
+        bookmaker: String(quote.book),
+        decimalOdds: odds,
+        quoteUpdatedAt: isoUtc(quoteMs),
+        capturedAt: isoUtc(captureMs),
+        kickoffUtc: isoUtc(kickoffMs),
+        source: "The Odds API",
+        independentModelInput: false,
+      };
+      const hash = sha256(stableJson(record));
+      const path = `${QUOTE_PREFIX}/${eventHash(id)}/${hash}.json`;
+      try {
+        const status = await persistImmutable(storage, path, record);
+        if (status === "registered") registered++; else duplicates++;
+      } catch (_) { failed++; }
+    }
+  }
+  return { registered, duplicates, rejected, failed };
+}
+
+async function settleExistingForecasts(storage, candidates, results, nowMs) {
+  const events = buildEventIndex(candidates).filter((event) => LEAGUE_IDS[event.sportKey]);
+  let settled = 0, duplicates = 0, pending = 0, failed = 0;
+  for (const event of events) {
+    const id = canonicalEventId(event);
+    let forecast;
+    try { forecast = await readStoredJson(storage, forecastPath(id)); }
+    catch (_) { continue; }
+    if (!forecast || forecast.recordType !== "independent_model_forecast") continue;
+    const result = results?.[event.eventId];
+    if (!result?.completed || !Array.isArray(result.scores)) { pending++; continue; }
+    const kickoffMs = parseZonedTime(forecast.kickoffUtc);
+    const resultKickoffMs = parseZonedTime(result.commenceTime || "");
+    const checkedMs = parseZonedTime(result.checkedAt || "");
+    if (kickoffMs === null || resultKickoffMs !== kickoffMs || checkedMs === null || checkedMs < kickoffMs || checkedMs > nowMs) { pending++; continue; }
+    const home = result.scores.find((score) => normTeam(score.name) === normTeam(forecast.home));
+    const away = result.scores.find((score) => normTeam(score.name) === normTeam(forecast.away));
+    if (!home || !away) { pending++; continue; }
+    const homeGoals = Number(home.score), awayGoals = Number(away.score);
+    if (!Number.isInteger(homeGoals) || !Number.isInteger(awayGoals) || homeGoals < 0 || awayGoals < 0) { pending++; continue; }
+    const outcome = homeGoals > awayGoals ? "home" : homeGoals < awayGoals ? "away" : "draw";
+    const settlement = {
+      schemaVersion: 1,
+      recordType: "forecast_settlement",
+      canonicalEventId: id,
+      modelVersion: forecast.modelVersion,
