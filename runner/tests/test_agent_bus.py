@@ -53,6 +53,7 @@ class AgentBusTests(unittest.TestCase):
         self.assertEqual(bus["messagesReceived"], bus["messagesAcknowledged"])
         self.assertEqual(bus["coordinator"]["status"], "all_acknowledged")
         self.assertEqual(bus["coordinator"]["messagesRejected"], 0)
+        self.assertEqual(bus["coordinator"]["unresolvedDependencies"], [])
         self.assertIn("pipeline:point_in_time_guard", senders)
         self.assertTrue(all(m["to"] == "quantum_master_coordinator" for m in bus["messages"]))
         self.assertFalse(bus["executionEnabled"])
