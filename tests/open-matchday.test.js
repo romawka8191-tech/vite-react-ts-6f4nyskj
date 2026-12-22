@@ -1,0 +1,97 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildOpenMatchdaySnapshot,
+  parseCsv,
+  parseOpenMatchdayKickoff,
+  LEAGUE_SOURCES,
+} from "../lib/open-matchday.js";
+
+const COMMIT = "229da6d8094acd2a1abe7e344f15db90b5186c59";
+const COMMIT_AT = "2026-12-22T17:54:16Z";
+
+function emptyFiles() {
+  return Object.fromEntries(LEAGUE_SOURCES.map((league) => [
+    league.folder,
+    {
+      fixtures: "gw,date,time,home,away\n",
+      results: "gw,date,time,home,away,ft_home,ft_away,ft_result\n",
+    },
+  ]));
+}
+
+test("CSV parser supports quoted commas, CRLF and escaped quotes", () => {
+  const rows = parseCsv('name,score,note\r\n"Team, A",2,"said ""hello"""\r\n');
+  assert.equal(rows[0].name, "Team, A");
+  assert.equal(rows[0].score, "2");
+  assert.equal(rows[0].note, 'said "hello"');
+});
+
+test("open-matchday kickoff is normalized from its fixed UTC+1 convention", () => {
+  assert.equal(parseOpenMatchdayKickoff("2026-12-26", "13:30"), "2026-12-26T12:30:00.000Z");
+  assert.equal(parseOpenMatchdayKickoff("2026-12-26", ""), null);
+  assert.equal(parseOpenMatchdayKickoff("not-a-date", "13:30"), null);
+});
+
+test("builds future fixtures and completed historical results with pinned provenance", () => {
+  const files = emptyFiles();
+  files["ENG_1_premier-league"].fixtures +=
+    "17,2026-12-26,13:30,Aston Villa,Leeds\n" +
+    "17,2026-12-26,16:00,FC Porto,Liverpool\n" +
+    "17,2026-12-26,16:00,Porto,Liverpool\n" +
+    "17,2026-12-20,14:00,Brighton,Ipswich\n";
+  files["ENG_1_premier-league"].results +=
+    "16,2026-12-21,20:00,Chelsea,Aston Villa,0,2,A\n" +
+    "17,2026-12-26,13:30,Aston Villa,Leeds,1,0,H\n" +
+    "16,2026-12-21,20:00,Invalid,Result,,0,D\n";
+
+  const snapshot = buildOpenMatchdaySnapshot({
+    commitSha: COMMIT,
+    commitAt: COMMIT_AT,
+    fetchedAt: "2026-12-22T19:00:00Z",
+    now: "2026-12-22T20:00:00Z",
+    files,
+  });
+
+  assert.equal(snapshot.provider, "oladeeayo/open-matchday");
+  assert.equal(snapshot.sourceCommit, COMMIT);
+  assert.equal(snapshot.sourceCommitAt, COMMIT_AT);
+  assert.equal(snapshot.events.length, 2);
+  assert.equal(snapshot.diagnostics.duplicateFixtures, 1);
+  assert.equal(snapshot.events[0].commenceTime, "2026-12-26T12:30:00.000Z");
+  assert.equal(snapshot.events[0].provider, "open-matchday");
+  assert.equal(snapshot.events[0].providerEventId, snapshot.events[0].eventId);
+  assert.equal(Object.keys(snapshot.historicalResults).length, 1);
+  const result = Object.values(snapshot.historicalResults)[0];
+  assert.equal(result.commenceTime, "2026-12-21T19:00:00.000Z");
+  assert.equal(result.checkedAt, COMMIT_AT);
+  assert.equal(result.completed, true);
+  assert.deepEqual(result.scores, [
+    { name: "Chelsea", score: "0" },
+    { name: "Aston Villa", score: "2" },
+  ]);
+  assert.equal(snapshot.modelInputsDoNotIncludeBookmakerOdds, true);
+});
+
+test("rejects a source commit published after evaluation time", () => {
+  const files = emptyFiles();
+  assert.throws(() => buildOpenMatchdaySnapshot({
+    commitSha: COMMIT,
+    commitAt: "2026-12-23T01:00:00Z",
+    fetchedAt: "2026-12-22T20:00:00Z",
+    now: "2026-12-22T20:00:00Z",
+    files,
+  }), /publication time/);
+});
+
+test("source metadata records hashes for every competition CSV", () => {
+  const snapshot = buildOpenMatchdaySnapshot({
+    commitSha: COMMIT,
+    commitAt: COMMIT_AT,
+    fetchedAt: "2026-12-22T19:00:00Z",
+    now: "2026-12-22T20:00:00Z",
+    files: emptyFiles(),
+  });
+  assert.equal(Object.keys(snapshot.fileSha256).length, 10);
+  assert.ok(Object.values(snapshot.fileSha256).every((value) => /^[a-f0-9]{64}$/.test(value)));
+});
