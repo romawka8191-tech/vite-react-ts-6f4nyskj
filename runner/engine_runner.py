@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from agent_team import build_agent_team
+from agent_bus import build_agent_bus
 from specialist_adapters import run_specialist_adapters, summarize_multisport_benchmark
 from research_registry import build_research_registry
 MANIFEST = json.loads((ROOT / "manifest.json").read_text())
@@ -889,6 +890,17 @@ def main():
         report["data"].get("status"),
         report.get("quantumMasterModel"),
         report.get("specialistResults",{}),
+    )
+    # Publish a typed, auditable result message from every engine to the coordinator.
+    # Engines share the run snapshot but do not forward peer predictions to one another.
+    report["agentBus"]=build_agent_bus(
+        report["engineAgentTeam"],
+        {
+            "runId": report.get("runAt"),
+            "datasetSnapshotSha256": report.get("data",{}).get("snapshotSha256"),
+            "fixtureCount": report.get("data",{}).get("matchedFixtures",0),
+            "forecastFixtureCount": len(foot),
+        },
     )
     OUT.parent.mkdir(parents=True,exist_ok=True)
     OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
