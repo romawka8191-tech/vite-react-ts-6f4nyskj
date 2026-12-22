@@ -590,15 +590,42 @@ def run_native_upstream_adapters(report, joined, split, forecast_rows=None, fore
     return results
 
 def promotion_gate(train, test, ci, independent_datasets=1):
+    """Tiered research status; early evidence is never treated as live-money approval."""
+    bets=int(test.get("bets",test.get("n",0)) or 0)
+    roi=test.get("roi")
+    drawdown=float(test.get("max_drawdown_units",test.get("maxDrawdownUnits",0)) or 0)
+    drawdown_pct=drawdown  # one stake unit = 1% of the 100-unit reference bankroll
     reasons=[]
-    if int(test.get("bets",test.get("n",0)) or 0)<500:reasons.append("test sample below 500 bets")
-    if train.get("roi") is None or train.get("roi")<=0:reasons.append("train ROI is not positive")
-    if test.get("roi") is None or test.get("roi")<=0:reasons.append("test ROI is not positive")
-    if not ci or ci.get("low") is None or ci.get("low")<=0:reasons.append("95% bootstrap lower bound is not above zero")
-    if test.get("max_drawdown_units",test.get("maxDrawdownUnits",0))>25:reasons.append("test maximum drawdown exceeds 25 units (25% of 100-unit reference bank)")
-    if independent_datasets<2:reasons.append("requires at least two independent historical datasets")
-    return {"eligible":False if reasons else True,"status":"blocked" if reasons else "candidate_for_manual_paper_review",
-            "reasons":reasons,"policy":"QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"}
+    advisory=[]
+    if bets < 30:
+        status="insufficient_sample"
+        reasons.append("fewer than 30 untouched test bets; keep collecting evidence")
+    else:
+        status="exploratory"
+    if bets >= 100:
+        if roi is not None and roi > 0 and drawdown_pct <= 50:
+            status="promising_paper_candidate"
+        else:
+            advisory.append("100+ bets reached, but positive net ROI and drawdown within 50% of reference bankroll are not both present")
+    if bets >= 500:
+        lower=(ci or {}).get("low")
+        final_checks=[
+            (train.get("roi") is not None and train.get("roi") > 0, "training ROI is not positive"),
+            (roi is not None and roi > 0, "untouched test ROI is not positive"),
+            (lower is not None and lower > 0, "95% bootstrap lower bound is not above zero"),
+            (drawdown_pct <= 25, "maximum drawdown exceeds 25% of reference bankroll"),
+        ]
+        failed=[message for passed,message in final_checks if not passed]
+        if not failed:
+            status="candidate_for_manual_paper_review"
+        else:
+            advisory.extend(failed)
+    if independent_datasets < 2:
+        advisory.append("replication on a second independent dataset or forward paper period is still recommended")
+    return {"eligible":status=="candidate_for_manual_paper_review",
+            "status":status,"sampleBets":bets,"drawdownPctOfReferenceBank":round(drawdown_pct,4),
+            "reasons":reasons,"advisory":advisory,
+            "policy":"Tiered QBA research status; confidence intervals and replication inform evidence but do not block early research. Manual paper review only; real-money execution and automatic Shield unlock remain disabled."}
 
 def build_quantum_master_model(forecast_rows, split, engine_results):
     """Diagnostic forecast comparison only; never infer strategy ROI without verified prices."""
