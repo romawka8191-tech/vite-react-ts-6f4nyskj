@@ -1,0 +1,27 @@
+name: QBA Agent Bus Contract
+on:
+  pull_request:
+    paths:
+      - "runner/agent_bus.py"
+      - "runner/engine_runner.py"
+      - "runner/tests/**"
+      - ".github/workflows/agent-bus-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "runner/agent_bus.py"
+      - "runner/engine_runner.py"
+      - "runner/tests/**"
+      - ".github/workflows/agent-bus-tests.yml"
+permissions:
+  contents: read
+jobs:
+  agent-bus-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run runner contract tests
+        run: python -m unittest discover -s runner/tests -v
