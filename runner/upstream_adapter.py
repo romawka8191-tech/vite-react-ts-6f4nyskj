@@ -43,7 +43,16 @@ def _ledger_breakdowns(ledger):
             key=str(item.get(field) or "unknown")
             groups.setdefault(key,[]).append(item)
         return {key:_ledger_summary(value) for key,value in sorted(groups.items())}
-    ordered=sorted(ledger,key=lambda x:str(x.get("kickoff") or ""))
+    def utc_sort_key(item):
+        raw=str(item.get("kickoff") or "")
+        try:
+            from datetime import datetime, timezone
+            dt=datetime.fromisoformat(raw.replace("Z","+00:00"))
+            if dt.tzinfo is None: dt=dt.replace(tzinfo=timezone.utc)
+            return dt.astimezone(timezone.utc).timestamp()
+        except Exception:
+            return float("inf")
+    ordered=sorted(ledger,key=utc_sort_key)
     windows={}
     if ordered:
         for i in range(4):
