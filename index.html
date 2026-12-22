@@ -252,9 +252,9 @@ function renderEngineAgentTeam(payload){
  root.innerHTML="";
  const team=payload?.engineAgentTeam||{},coord=team.coordinator||{},agents=team.agents||{};
  const card=document.createElement("div");card.className="card section";
- const title=document.createElement("h2");title.textContent="Восемь специализированных engine-агентов";card.append(title);
+ const title=document.createElement("h2");title.textContent="8 базовых агентов — часть полной системы";card.append(title);
  const summary=document.createElement("p");summary.className="note";
- summary.textContent="Последний Runner: "+(payload?.runAt?new Date(payload.runAt).toLocaleString("ru-RU"):"нет отчёта")+" · исполнено движков: "+(coord.agentsExecuted??0)+"/"+(coord.agentsTotal??8)+" · ансамбль: "+(coord.aggregationStatus||"ожидает данных")+".";
+ summary.textContent="Последний Runner: "+(payload?.runAt?new Date(payload.runAt).toLocaleString("ru-RU"):"нет отчёта")+" · исполнено базовых агентов: "+(coord.agentsExecuted??0)+"/"+(coord.agentsTotal??8)+" · ансамбль: "+(coord.aggregationStatus||"ожидает данных")+" · полная карта компонентов: "+(payload?.agentBus?.runtimeComponentsDiscovered??"ожидается")+".";
  card.append(summary);
  const grid=document.createElement("div");grid.className="agent-live-grid";
  const labels={executed:"Исполнен",blocked_dependencies:"Нет зависимостей",execution_failed:"Ошибка",contract_tested_not_executed:"Тесты пройдены",reference_only:"Только документация",source_checked_not_executed:"Источник проверен",unavailable:"Недоступен"};
@@ -292,7 +292,7 @@ async function refreshAgentStatus(){
  try{const r=await fetch("/api/agents?status=1",{cache:"no-store"});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.error||"Status API error");
  const s=j.state||{},run=s.lastRun||{};
  renderLiveAgents(s);
- renderEngineAgentTeam({runAt:s.pythonRunnerAt,engineAgentTeam:s.engineAgentTeam,quantumMasterModel:s.quantumMasterModel});
+ renderEngineAgentTeam({runAt:s.pythonRunnerAt,engineAgentTeam:s.engineAgentTeam,quantumMasterModel:s.quantumMasterModel,agentBus:s.agentBus});
  const lines=[
  "Последнее обновление: "+(s.updatedAt?msk(s.updatedAt)+" МСК":"ещё не запускались"),
  "Сканирований API сегодня (UTC): "+(s.daily?.calls??0)+" / 12",
@@ -387,7 +387,7 @@ function renderFootInsights(root,x,importError){
 
 function renderPythonRunner(root,runner){
  const card=document.createElement("div");card.className="history";
- const title=document.createElement("b");title.textContent="Python Runner · восемь upstream-проектов";card.append(title);
+ const title=document.createElement("b");title.textContent="Python Runner · все upstream-движки и runtime-модули";card.append(title);
  const p=document.createElement("p");p.className="note";
  if(!runner?.available){p.textContent="Runner ещё не опубликовал первый отчёт: "+(runner?.status||"ожидание")+" "+(runner?.error||"");card.append(p);root.append(card);return;}
  p.textContent="Последний цикл: "+new Date(runner.runAt).toLocaleString("ru-RU")+" · Python "+runner.pythonVersion+" · режим "+runner.mode+" · обновление каждые 6 часов · денежное исполнение отключено.";
@@ -411,7 +411,7 @@ function renderPythonRunner(root,runner){
  }
  const team=runner.engineAgentTeam||{};
  const coord=team.coordinator||{};
- const teamTitle=document.createElement("h3");teamTitle.textContent="Восемь специализированных engine-агентов";teamTitle.style.margin="18px 0 8px";card.append(teamTitle);
+ const teamTitle=document.createElement("h3");teamTitle.textContent="8 базовых агентов — один слой полной системы";teamTitle.style.margin="18px 0 8px";card.append(teamTitle);
  const coordLine=document.createElement("p");coordLine.className="note";
  coordLine.textContent="Координатор: "+(coord.status||"нет статуса")+" · исполнено движков: "+(coord.agentsExecuted??0)+"/"+(coord.agentsTotal??8)+" · объединение прогнозов: "+(coord.aggregationStatus||"ожидает общего формата прогнозов")+".";
  card.append(coordLine);
@@ -434,7 +434,8 @@ function renderPythonRunner(root,runner){
  const bus=runner.agentBus||{};
  const busTitle=document.createElement("h3");busTitle.textContent="Полная карта движков и модулей";busTitle.style.margin="18px 0 8px";card.append(busTitle);
  const busSummary=document.createElement("p");busSummary.className="note";
- busSummary.textContent="Связь: "+(bus.status||"нет отчёта")+" · компонентов: "+(bus.runtimeComponentsDiscovered??0)+" · сообщений: "+(bus.messagesPublished??0)+" · принято: "+(bus.messagesReceived??0);
+ const coordinatorReceipt=bus.coordinator||{};
+ busSummary.textContent="Связь с координатором: "+(bus.status||"нет отчёта")+" · компонентов: "+(bus.runtimeComponentsDiscovered??0)+" · отправлено: "+(bus.messagesPublished??0)+" · подтверждено: "+(bus.messagesAcknowledged??bus.messagesReceived??0)+" · отклонено: "+(bus.messagesRejected??0)+" · неразрешённых зависимостей: "+(coordinatorReceipt.unresolvedDependencies?.length??"—")+" · компонентов с результатом: "+(coordinatorReceipt.componentsWithResults??"—")+"/"+(bus.runtimeComponentsDiscovered??"—");
  card.append(busSummary);
  const busNodes=bus.nodes||[];
  if(busNodes.length){
