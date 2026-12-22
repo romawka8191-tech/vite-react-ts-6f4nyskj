@@ -43,15 +43,23 @@ test("all other sports remain in a deterministic round-robin rotation", () => {
   const sports = [...priority, ...general];
   let state = { priorityBurst: 3, cursor: 0, priorityCursor: 0 };
   const picked = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 9; i++) {
     const choice = chooseScoutSport(sports, state);
     picked.push(choice.sport.key);
     state = choice.state;
   }
   assert.deepEqual(picked, [
     "basketball_nba",
+    "soccer_epl",
+    "soccer_uefa_champs_league",
+    "soccer_uefa_europa_league",
     "cricket_big_bash",
+    "soccer_brazil_campeonato",
+    "soccer_turkey_super_league",
+    "soccer_epl",
     "icehockey_nhl",
+  ]);
+  assert.deepEqual(picked.filter((key) => general.some((item) => item.key === key)), [
     "basketball_nba",
     "cricket_big_bash",
     "icehockey_nhl",
