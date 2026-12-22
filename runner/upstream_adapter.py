@@ -4,15 +4,22 @@ import json, math, sys, random
 from pathlib import Path
 from datetime import timedelta
 
-engine, input_path, output_path = sys.argv[1:4]
-payload=json.loads(Path(input_path).read_text())
-rows=payload["rows"]
-split=int(payload["split"])
-train,test=rows[:split],rows[split:]
-forecast_rows=payload.get("forecastRows",rows)
-forecast_split=int(payload.get("forecastSplit",split))
-forecast_train,forecast_test=forecast_rows[:forecast_split],forecast_rows[forecast_split:]
-OUT=Path(output_path)
+# Keep this module importable by unit tests without invoking an adapter.
+# The CLI still requires the same three positional arguments when executed.
+engine = sys.argv[1] if len(sys.argv) > 1 else "smart_odds"
+input_path = sys.argv[2] if len(sys.argv) > 2 else None
+output_path = sys.argv[3] if len(sys.argv) > 3 else None
+if input_path and Path(input_path).is_file():
+    payload = json.loads(Path(input_path).read_text())
+else:
+    payload = {"rows": [], "split": 0}
+rows = payload["rows"]
+split = int(payload["split"])
+train, test = rows[:split], rows[split:]
+forecast_rows = payload.get("forecastRows", rows)
+forecast_split = int(payload.get("forecastSplit", split))
+forecast_train, forecast_test = forecast_rows[:forecast_split], forecast_rows[forecast_split:]
+OUT = Path(output_path) if output_path else Path("/tmp/qba-adapter-not-run.json")
 
 def ledger_context(row):
     kickoff=row.get("kickoff","")
@@ -254,6 +261,70 @@ def cluster_bootstrap_ci(ledger, samples=2000):
     values.sort()
     return {"low":values[int(.025*(len(values)-1))],"high":values[int(.975*(len(values)-1))],"clusters":len(groups),"samples":samples,"method":"league + UTC kickoff date cluster bootstrap"}
 
+def profitability_research_gate(validation_metrics, test_metrics, independent_roi_datasets=1):
+    """Apply the same chronological train/holdout discipline as the QBA coordinator.
+
+    A positive untouched-test ROI cannot override a strategy that was unprofitable
+    on the chronological validation window used to select its threshold.
+    """
+    validation_roi = (validation_metrics or {}).get("selectedMetrics", {}).get("roi")
+    test_bets = int((test_metrics or {}).get("bets", 0) or 0)
+    test_roi = (test_metrics or {}).get("roi")
+    raw_drawdown = (test_metrics or {}).get("maxDrawdownUnits")
+    drawdown = float(raw_drawdown) if raw_drawdown is not None else None
+    cluster_ci = (test_metrics or {}).get("clusterBootstrap95") or {}
+    reasons = []
+    advisory = []
+    status = "insufficient_sample" if test_bets < 30 else "exploratory"
+
+    if test_bets < 30:
+        reasons.append("fewer than 30 untouched test bets; retain as an experiment and collect more data")
+
+    if test_bets >= 100:
+        stage2_checks = [
+            (validation_roi is not None and validation_roi > 0, "chronological validation ROI is not positive"),
+            (test_roi is not None and test_roi > 0, "untouched chronological test ROI is not positive"),
+            (drawdown is not None and drawdown <= 50, "maximum drawdown is missing or exceeds 50% of the 100-unit reference bankroll"),
+        ]
+        failed = [message for passed, message in stage2_checks if not passed]
+        if not failed:
+            status = "promising_paper_candidate"
+        else:
+            advisory.extend(failed)
+
+    if test_bets >= 500:
+        final_checks = [
+            (validation_roi is not None and validation_roi > 0, "chronological validation ROI is not positive"),
+            (test_roi is not None and test_roi > 0, "untouched chronological test ROI is not positive"),
+            (cluster_ci.get("low") is not None and cluster_ci.get("low") > 0,
+             "league-day cluster-bootstrap 95% lower bound is not above zero"),
+            (drawdown is not None and drawdown <= 25, "maximum drawdown is missing or exceeds 25% of the 100-unit reference bankroll"),
+        ]
+        failed = [message for passed, message in final_checks if not passed]
+        if not failed:
+            status = "candidate_for_manual_paper_review"
+        else:
+            advisory.extend(failed)
+
+    if independent_roi_datasets < 2:
+        advisory.append("replication on a second independent timestamp-verified ROI dataset or forward paper period is recommended")
+
+    return {
+        "eligible": status == "candidate_for_manual_paper_review",
+        "status": status,
+        "reasons": reasons,
+        "advisory": list(dict.fromkeys(advisory)),
+        "sampleBets": test_bets,
+        "validationRoi": validation_roi,
+        "testRoi": test_roi,
+        "drawdownPctOfReferenceBank": round(drawdown, 4) if drawdown is not None else None,
+        "clusterBootstrap95": cluster_ci or None,
+        "uncertaintyMethod": "league + UTC kickoff date cluster bootstrap" if cluster_ci else None,
+        "independentRoiDatasets": independent_roi_datasets,
+        "policy": "Stage 2 requires positive chronological validation and untouched-test ROI. Stage 3 additionally requires a positive league-day cluster-bootstrap lower bound. Paper research only; no automatic Shield unlock or real-money execution."
+    }
+
+
 def run_forecasting_calibration(train_rows, test_rows):
     import numpy as np
     from sklearn.linear_model import LogisticRegression
@@ -399,39 +470,15 @@ def run_forecasting_calibration(train_rows, test_rows):
             for j,klass in enumerate(fitted_classes):
                 profit_probs[:,int(klass)]=raw_profit_probs[:,j]
             profit_model_metrics=score(test_rows,profit_probs,"untouched_chronological_holdout",selected_edge_threshold)
-            gate_reasons=[]
-            advisory=[]
-            test_bets=int(profit_model_metrics.get("bets",0) or 0)
-            test_roi=profit_model_metrics.get("roi")
-            drawdown_units=float(profit_model_metrics.get("maxDrawdownUnits",0) or 0)
-            ci=profit_model_metrics.get("bootstrap95") or {}
-            research_status="insufficient_sample" if test_bets<30 else "exploratory"
-            if test_bets<30:
-                gate_reasons.append("fewer than 30 untouched test bets; retain as an experiment and collect more data")
-            validation_roi=((validation_metrics or {}).get("selectedMetrics") or {}).get("roi")
-            if test_bets>=100:
-                if test_roi is not None and test_roi>0 and drawdown_units<=50:
-                    research_status="promising_paper_candidate"
-                    if validation_roi is None or validation_roi<=0:
-                        advisory.append("untouched test ROI is positive, but selected chronological validation ROI is not positive; treat the result as unstable and require forward paper replication")
-                else:
-                    advisory.append("100+ test bets reached, but positive ROI and drawdown within 50% of the 100-unit reference bank are not both present")
-            if test_bets>=500:
-                validation_roi = ((validation_metrics or {}).get("selectedMetrics") or {}).get("roi")
-                final_checks=[
-                    (validation_roi is not None and validation_roi>0,"chronological validation ROI is not positive"),
-                    (test_roi is not None and test_roi>0,"untouched test ROI is not positive"),
-                    ((profit_model_metrics.get("clusterBootstrap95") or {}).get("low") is not None and (profit_model_metrics.get("clusterBootstrap95") or {}).get("low")>0,"league-day cluster-bootstrap 95% lower bound is not above zero"),
-                    (drawdown_units<=25,"maximum drawdown exceeds 25% of reference bankroll"),
-                ]
-                failed=[message for passed,message in final_checks if not passed]
-                if not failed:
-                    research_status="candidate_for_manual_paper_review"
-                else:
-                    advisory.extend(failed)
             independent_roi_datasets=1
-            if independent_roi_datasets<2:
-                advisory.append("replication on a second independent timestamp-verified ROI dataset or forward paper period is recommended")
+            profit_gate=profitability_research_gate(
+                validation_metrics,
+                profit_model_metrics,
+                independent_roi_datasets=independent_roi_datasets,
+            )
+            research_status=profit_gate["status"]
+            gate_reasons=profit_gate["reasons"]
+            advisory=profit_gate["advisory"]
             profit_model_result={
                 "status":"trained_and_tested",
                 "researchStatus":research_status,
@@ -449,10 +496,7 @@ def run_forecasting_calibration(train_rows, test_rows):
                 "test":profit_model_metrics,
                 "fitScope":"training partition only; no test fitting, no test threshold search",
                 "independentRoiDatasets":independent_roi_datasets,
-                "promotionGate":{"eligible":research_status=="candidate_for_manual_paper_review",
-                    "status":research_status,"reasons":gate_reasons,"advisory":advisory,
-                    "sampleBets":test_bets,"drawdownPctOfReferenceBank":round(drawdown_units,4),
-                    "policy":"Tiered paper-research status only; no automatic Shield unlock or real-money execution"}
+                "promotionGate":profit_gate
             }
         except Exception as exc:
             profit_model_result={"status":"training_failed","reason":str(exc)[:400]}
@@ -666,12 +710,12 @@ def main():
     elif engine=="forecasting_calibration":
         result=run_forecasting_calibration(train,test)
         result.update({"engine":engine,"status":"executed",
-            "sourceDataset":"FootInsights pre-kickoff 1X2 probabilities joined to TipsAudit best-soft prices/results",
+            "sourceDataset":"FootInsights pre-kickoff 1X2 probabilities joined to exact-hash-verified TipsAudit Pinnacle pin_open 1X2 prices/results",
             "selection":"Leakage-safe walk-forward calibration on training data; untouched chronological holdout; one selection per event; paper only"})
     else:
         runner={"backtestbuddy":run_backtestbuddy,"betting_backtester":run_betting_backtester,"smart_odds":run_oddsquant,"quantbet_safe":lambda part,name:run_quantbet(part,name,"safe"),"quantbet_value":lambda part,name:run_quantbet(part,name,"value")}[engine]
         result={"engine":engine,"status":"executed","train":runner(train,"train"),"test":runner(test,"test"),
-                "sourceDataset":"FootInsights pre-kickoff 1X2 probabilities joined to TipsAudit best-soft prices/results",
+                "sourceDataset":"FootInsights pre-kickoff 1X2 probabilities joined to exact-hash-verified TipsAudit Pinnacle pin_open 1X2 prices/results",
                 "selection":"One bet per match maximum; train/test chronologically separated; paper only"}
     if engine=="betting_backtester":
         result["resultEncoding"]="Minimal synthetic score tuples encode only the already verified 1X2 outcome for the event contract; they are not actual match scores."
