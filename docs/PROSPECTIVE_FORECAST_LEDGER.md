@@ -6,7 +6,7 @@ The coordinator writes three separate private Blob ledgers. Forecasts are keyed 
 
 Bookmaker quotes are stored separately under an event hash. They include the book, decimal price, source quote update time, capture time, kickoff time, and an explicit `independentModelInput: false` marker. Prices are never passed to the QuantBet inference function.
 
-Settlements are written only when the provider reports a completed event, both team scores are present, the kickoff exactly matches the original forecast, and the result was checked after kickoff. A settlement is append-only and bound to the forecast's model version and weight hash.
+Settlements are written only when the provider reports a completed event, both team scores are present, the kickoff exactly matches the original forecast, and the result was checked after kickoff. A settlement is append-only and bound to the forecast's model version and weight hash. Settlement discovery scans the immutable forecast prefix with pagination and checks matching settlement paths; it does not rely on the legacy scanner's capped 3,000-row candidate array.
 
 ## Model and scope
 
