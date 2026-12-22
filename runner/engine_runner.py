@@ -84,7 +84,8 @@ def load_tipsaudit_verified_snapshot_times():
                        check=True,timeout=240,capture_output=True,text=True)
     verified={}
     audit={"snapshotFiles":0,"snapshotRows":0,"rowsWithHash":0,"verifiedPreKickoffRows":0,
-           "snapshotRowsWithoutCommitTime":0}
+           "snapshotRowsWithoutCommitTime":0,"snapshotRowsWithoutQuoteTime":0,
+           "snapshotRowsWithQuoteTime":0}
     for path in sorted((target/"data").glob("track-*.json")):
         try:
             snapshot=json.loads(path.read_text(encoding="utf-8"))
@@ -106,12 +107,28 @@ def load_tipsaudit_verified_snapshot_times():
                 if not rid or not record_hash or not kickoff:
                     continue
                 audit["rowsWithHash"]+=1
-                if available_at >= kickoff:
+                # Since 2026-09-30, this field distinguishes a Pinnacle quote
+                # available at logging (null) from a quote filled later.
+                if "pin_filled_at_utc" not in row:
+                    audit["snapshotRowsWithoutQuoteTime"]+=1
+                    continue
+                raw_quote_time=row.get("pin_filled_at_utc") or row.get("logged_at_utc")
+                quote_time=parse_time(raw_quote_time or "")
+                if not quote_time or quote_time >= kickoff:
+                    audit["snapshotRowsWithoutQuoteTime"]+=1
+                    continue
+                audit["snapshotRowsWithQuoteTime"]+=1
+                # The immutable public snapshot must contain this exact hash after
+                # the quote timestamp and before kickoff.
+                if available_at < quote_time or available_at >= kickoff:
+                    continue
+                if row.get("logged_before_kickoff") not in (1, True, "1", "true"):
                     continue
                 key=(rid,record_hash)
                 previous=verified.get(key)
                 if previous is None or available_at < previous["available_at"]:
-                    verified[key]={"record_hash":record_hash,"available_at":available_at}
+                    verified[key]={"record_hash":record_hash,"available_at":available_at,
+                                   "quote_timestamp":quote_time}
         except Exception:
             continue
     audit["verifiedPreKickoffRows"]=len(verified)
@@ -481,7 +498,7 @@ def main():
             verified=tips_snapshot_times.get((str(tip_row.get("id","")).strip(),
                                                str(tip_row.get("record_hash","")).strip().lower()))
             if verified:
-                tip_row["quote_timestamp"]=verified["available_at"].isoformat()
+                tip_row["quote_timestamp"]=verified["quote_timestamp"].isoformat()
                 snapshot_verified_rows+=1
         foot,foot_audit=valid_foot(foot_raw)
         foot,duplicate_foot_rows=dedupe_foot_fixtures(foot)
