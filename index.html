@@ -439,15 +439,15 @@ function renderPythonRunner(root,runner){
  const coordinatorReceipt=bus.coordinator||{};
  const runtimeReadiness=bus.runtimeReadiness||null;
  const readinessSummary=runtimeReadiness
-  ?" · операционная готовность: "+(runtimeReadiness.componentsReady??0)+"/"+((runtimeReadiness.componentsReady??0)+(runtimeReadiness.componentsNotReady??0))+" · заблокировано зависимостями: "+(runtimeReadiness.componentsBlockedByDependencies??0)
+  ?" · полностью готово: "+(runtimeReadiness.componentsReady??0)+" · частично готово: "+(runtimeReadiness.componentsPartiallyReady??0)+" · заблокировано: "+(runtimeReadiness.componentsNotReady??0)+" · блокировок по зависимостям: "+(runtimeReadiness.componentsBlockedByDependencies??0)
   :" · операционная готовность: не проверена в этом отчёте";
  busSummary.textContent="Связь с координатором: "+(bus.status||"нет отчёта")+" · компонентов: "+(bus.runtimeComponentsDiscovered??0)+" · отправлено: "+(bus.messagesPublished??0)+" · подтверждено: "+(bus.messagesAcknowledged??bus.messagesReceived??0)+" · отклонено: "+(bus.messagesRejected??0)+" · неразрешённых зависимостей: "+(coordinatorReceipt.unresolvedDependencies?.length??"—")+" · компонентов с результатом: "+(coordinatorReceipt.componentsWithResults??"—")+"/"+(bus.runtimeComponentsDiscovered??"—")+readinessSummary;
  card.append(busSummary);
  const busNodes=bus.nodes||[];
  if(busNodes.length){
   const bw=document.createElement("div");bw.className="tablewrap";const bt=document.createElement("table");
-  const bh=document.createElement("tr");["Компонент","Тип","Задача","Статус","Результат","Операционная готовность","Причины блокировки","Независимые прогнозы","Зависимости"].forEach(v=>{const th=document.createElement("th");th.textContent=v;bh.append(th)});bt.append(bh);
-  busNodes.forEach(n=>{const tr=document.createElement("tr");const readinessLabel=n.readyForDependents===true?"Готов":n.readyForDependents===false?"Не готов":"Не проверено";const vals=[n.name||n.nodeId,n.nodeType,n.role,n.status,n.resultAvailable?"есть":"нет",readinessLabel,(n.readinessBlockers||[]).join("; ")||"—",n.independentForecasts??0,(n.dependsOn||[]).join(", ")||"—"];vals.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td)});bt.append(tr)});bw.append(bt);card.append(bw);
+  const bh=document.createElement("tr");["Компонент","Тип","Задача","Статус","Результат","Операционная готовность","Ограничения / частичные данные","Причины блокировки","Независимые прогнозы","Зависимости"].forEach(v=>{const th=document.createElement("th");th.textContent=v;bh.append(th)});bt.append(bh);
+  busNodes.forEach(n=>{const tr=document.createElement("tr");const readinessLabel=n.readinessMode==="ready"?"Готов":n.readinessMode==="partial"?"Частично готов":n.readinessMode==="blocked"?"Заблокирован":n.readyForDependents===true?"Готов":n.readyForDependents===false?"Не готов":"Не проверено";const vals=[n.name||n.nodeId,n.nodeType,n.role,n.status,n.resultAvailable?"есть":"нет",readinessLabel,(n.readinessNotes||[]).join("; ")||"—",(n.readinessBlockers||[]).join("; ")||"—",n.independentForecasts??0,(n.dependsOn||[]).join(", ")||"—"];vals.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td)});bt.append(tr)});bw.append(bt);card.append(bw);
  }else{
   const missing=document.createElement("p");missing.className="meta";missing.textContent="Полная карта появится после следующего успешного запуска Runner. Восемь верхнеуровневых агентов не считаются полным списком.";card.append(missing);
  }

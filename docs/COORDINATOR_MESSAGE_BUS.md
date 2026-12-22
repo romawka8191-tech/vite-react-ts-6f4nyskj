@@ -34,21 +34,31 @@ The coordinator validates recipient, context, sender registration, sender/payloa
 
 A bus is `connected` only when all emitted envelopes are acknowledged and every declared dependency exists in the registry. This is transport integrity and structural graph resolution only.
 
-Operational readiness is reported separately in `runtimeReadiness`, each node's `readyForDependents` and `readinessBlockers`, and each dependency edge's `dependencyReady`. Readiness is transitive: a node is not ready for downstream work when its own result/status is incomplete or any dependency is not ready. Documentation-only source pins remain visible but do not activate dependent engines.
+Operational readiness is reported separately in `runtimeReadiness`, each node's `readinessMode` (`ready`, `partial`, or `blocked`), `readinessNotes` and `readinessBlockers`, and each dependency edge's `dependencyReadinessMode`. Readiness is transitive. A partial node may feed downstream work only when its output explicitly sets `partialResultUsable=true`; the partial state then propagates through dependent nodes and is never presented as fully ready. A partial result without that explicit safe-subset declaration blocks downstream work. Documentation-only source pins remain visible but do not activate dependent engines.
 
 ## Dependency topology
 
 All modules consume the same run snapshot. Dependencies describe provenance and pipeline ordering. Prediction outputs are not forwarded peer-to-peer. The Quantum Master diagnostic output and strategy profiles are derived results, never independent forecast sources.
 
-The data/evaluation path is:
+The data/evaluation paths are separated:
+
+**Verified-price strategy path**
 
 1. pinned source and license probe;
 2. point-in-time snapshot verification;
 3. quote timestamp validation;
-4. fixture matching;
-5. forecast evaluation, strategy backtests, and native engine execution (parallel branches from the matched snapshot);
+4. exact fixture matching;
+5. strategy backtests and native engine execution on the confirmed subset;
 6. promotion gates;
 7. Shield safety gate.
+
+**Forecast-quality path**
+
+1. the shared immutable run snapshot;
+2. explicit validation of pre-kickoff forecast inputs;
+3. forecast evaluation.
+
+Forecast-quality evaluation does not depend on bookmaker quote availability. Strategy ROI and price-dependent engine tests do depend on the point-in-time verified quote subset. Partial counts and their limits remain attached to downstream nodes.
 
 Native engine nodes also depend on their pinned source adapter. QuantBet SAFE/VALUE/NEURAL are separate sub-engine nodes; strategy profiles remain policy modules.
 

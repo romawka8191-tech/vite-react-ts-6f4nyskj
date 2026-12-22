@@ -958,15 +958,46 @@ def main():
             },
             "point_in_time_snapshot_verification": {
                 "dependsOn": ["pipeline:source_checkout_and_license_probe"],
-                "status": ("verified" if (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRows", 0)
-                           and (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRowsWithVerifiedPreKickoffAppearance", 0)
-                           == (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRows", 0)
-                           else "partial_or_unavailable"),
+                "status": (
+                    "verified" if (
+                        (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRows", 0)
+                        and (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRowsWithVerifiedPreKickoffAppearance", 0)
+                        == (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRows", 0)
+                    )
+                    else "partial" if (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRowsWithVerifiedPreKickoffAppearance", 0)
+                    else "unavailable"
+                ),
+                "partialResultUsable": bool((report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRowsWithVerifiedPreKickoffAppearance", 0)),
+                "partialResultNote": (
+                    f"Только {(report.get('data', {}).get('tipsSnapshotVerification') or {}).get('csvRowsWithVerifiedPreKickoffAppearance', 0)} из "
+                    f"{(report.get('data', {}).get('tipsSnapshotVerification') or {}).get('csvRows', 0)} строк прошли point-in-time проверку; ниже по графу разрешено использовать только эту подтверждённую часть."
+                    if (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRowsWithVerifiedPreKickoffAppearance", 0)
+                    < (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRows", 0)
+                    and (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRowsWithVerifiedPreKickoffAppearance", 0)
+                    else None
+                ),
                 **(report.get("data", {}).get("tipsSnapshotVerification") or {}),
             },
             "quote_timestamp_validation": {
                 "dependsOn": ["pipeline:point_in_time_snapshot_verification"],
-                "status": "verified" if (report.get("data", {}).get("tipsQuoteTimestampAudit") or {}).get("eligible_quotes", 0) else "unavailable",
+                "status": (
+                    "verified" if (
+                        (report.get("data", {}).get("tipsQuoteTimestampAudit") or {}).get("rows", 0)
+                        and (report.get("data", {}).get("tipsQuoteTimestampAudit") or {}).get("eligible_quotes", 0)
+                        == (report.get("data", {}).get("tipsQuoteTimestampAudit") or {}).get("rows", 0)
+                    )
+                    else "partial" if (report.get("data", {}).get("tipsQuoteTimestampAudit") or {}).get("eligible_quotes", 0)
+                    else "unavailable"
+                ),
+                "partialResultUsable": bool((report.get("data", {}).get("tipsQuoteTimestampAudit") or {}).get("eligible_quotes", 0)),
+                "partialResultNote": (
+                    f"Подтверждено котировок: {(report.get('data', {}).get('tipsQuoteTimestampAudit') or {}).get('eligible_quotes', 0)} из "
+                    f"{(report.get('data', {}).get('tipsQuoteTimestampAudit') or {}).get('rows', 0)}; стратегии используют только котировки с проверенным временем и точным hash."
+                    if (report.get("data", {}).get("tipsQuoteTimestampAudit") or {}).get("eligible_quotes", 0)
+                    < (report.get("data", {}).get("tipsQuoteTimestampAudit") or {}).get("rows", 0)
+                    and (report.get("data", {}).get("tipsQuoteTimestampAudit") or {}).get("eligible_quotes", 0)
+                    else None
+                ),
                 **(report.get("data", {}).get("tipsQuoteTimestampAudit") or {}),
             },
             "fixture_matching": {
@@ -974,8 +1005,26 @@ def main():
                 "status": "matched" if report.get("data", {}).get("matchedSameFixturesWithVerifiedPrices", 0) else "no_exact_overlap",
                 "matchedFixtures": report.get("data", {}).get("matchedSameFixturesWithVerifiedPrices", 0),
             },
+            "forecast_input_validation": {
+                "dependsOn": ["run:shared_dataset"],
+                "status": (
+                    "evaluated" if report.get("data", {}).get("forecastTrain", 0) and report.get("data", {}).get("forecastTest", 0)
+                    else "partial" if report.get("data", {}).get("forecastTrain", 0) or report.get("data", {}).get("forecastTest", 0)
+                    else "unavailable"
+                ),
+                "partialResultUsable": bool(report.get("data", {}).get("forecastTrain", 0) or report.get("data", {}).get("forecastTest", 0)),
+                "partialResultNote": (
+                    "Прогнозная выборка существует только в одной из двух временных частей; ценовая валидация не подменяет эту проверку."
+                    if not (report.get("data", {}).get("forecastTrain", 0) and report.get("data", {}).get("forecastTest", 0))
+                    and (report.get("data", {}).get("forecastTrain", 0) or report.get("data", {}).get("forecastTest", 0))
+                    else None
+                ),
+                "validForecastRows": report.get("data", {}).get("footInsightsEligiblePreKickoff1x2", 0),
+                "trainRows": report.get("data", {}).get("forecastTrain", 0),
+                "testRows": report.get("data", {}).get("forecastTest", 0),
+            },
             "forecast_evaluation": {
-                "dependsOn": ["pipeline:fixture_matching"],
+                "dependsOn": ["pipeline:forecast_input_validation"],
                 "status": "evaluated" if report.get("forecastComparison") else "unavailable",
                 "result": report.get("forecastComparison", {}),
             },
