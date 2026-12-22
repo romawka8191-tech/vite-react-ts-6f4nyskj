@@ -178,3 +178,76 @@ def evaluate_forecast_ledgers(
             continue
         matched_settlements += 1
         actual = settlement["outcome"]
+        probs = forecast["probabilities"]
+        brier = sum((probs[outcome] - (1.0 if outcome == actual else 0.0)) ** 2 for outcome in OUTCOMES)
+        log_loss = -math.log(max(1e-15, min(1.0, probs[actual])))
+        base = {"cluster": _cluster_key(forecast), "brier": brier, "log_loss": log_loss}
+        scored.append(base)
+
+        chosen = max(OUTCOMES, key=lambda outcome: probs[outcome])
+        published = parse_time(forecast["publishedAt"])
+        eligible_prices = [
+            q for q in quotes_by_event_outcome.get((key[0], chosen), [])
+            if parse_time(q["capturedAt"]) <= published and parse_time(q["quoteUpdatedAt"]) <= published
+            and (published - parse_time(q["quoteUpdatedAt"])).total_seconds() <= 20 * 60
+            and parse_time(q["kickoffUtc"]) == parse_time(forecast["kickoffUtc"])
+        ]
+        if not eligible_prices:
+            missing_prices += 1
+            continue
+        best = max(eligible_prices, key=lambda q: float(q["decimalOdds"]))
+        effective_odds = float(best["decimalOdds"]) * (1.0 - slippage_bps / 10000.0)
+        if effective_odds <= 1:
+            missing_prices += 1
+            continue
+        stake = 1.0
+        won = chosen == actual
+        gross = stake * (effective_odds - 1.0) if won else -stake
+        pnl = gross * (1.0 - commission_pct / 100.0) if won else gross
+        roi_rows.append({**base, "stake": stake, "pnl": pnl, "odds": float(best["decimalOdds"]), "chosen": chosen, "won": won})
+
+    total_stake = sum(row["stake"] for row in roi_rows)
+    total_pnl = sum(row["pnl"] for row in roi_rows)
+    return {
+        "status": "evaluated" if scored else "waiting_for_settled_forecasts",
+        "modelVersions": sorted({key[1] for key in forecasts_by_key}),
+        "forecastRecords": len(forecasts),
+        "validProspectiveForecasts": len(forecasts_by_key),
+        "invalidForecastRecords": invalid_forecasts,
+        "settledForecasts": len(scored),
+        "pendingForecasts": pending,
+        "unmatchedVerifiedSettlements": max(0, len(settlements_by_key) - matched_settlements),
+        "brier": sum(row["brier"] for row in scored) / len(scored) if scored else None,
+        "logLoss": sum(row["log_loss"] for row in scored) / len(scored) if scored else None,
+        "brierClusterBootstrap95": cluster_bootstrap(scored, "brier", bootstrap_iterations, seed) if scored else None,
+        "logLossClusterBootstrap95": cluster_bootstrap(scored, "log_loss", bootstrap_iterations, seed) if scored else None,
+        "roi": total_pnl / total_stake if total_stake else None,
+        "roiBets": len(roi_rows),
+        "roiProfitUnits": total_pnl if roi_rows else None,
+        "roiStakedUnits": total_stake if roi_rows else None,
+        "roiMissingVerifiedPreKickoffPrices": missing_prices,
+        "roiClusterBootstrap95": cluster_bootstrap(roi_rows, "roi", bootstrap_iterations, seed) if roi_rows else None,
+        "invalidOddsSnapshots": invalid_quotes,
+        "costs": {"commissionPctOnPositiveWinnings": commission_pct, "slippageBps": slippage_bps, "stakeUnitsPerForecast": 1.0},
+        "roiPolicy": "One fixed 1-unit paper selection per settled forecast: highest model probability; use best bookmaker decimal price captured no later than forecast publication; 50 bps slippage haircut and 2% commission on positive winnings.",
+        "clusterPolicy": "competition x UTC kickoff day; bootstrap resamples complete clusters, not individual matches",
+        "bootstrapIterations": bootstrap_iterations,
+        "paperOnly": True,
+        "realMoneyExecution": False,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--forecasts", required=True, help="Forecast ledger JSONL")
+    parser.add_argument("--odds", required=True, help="Separate odds snapshots JSONL")
+    parser.add_argument("--settlements", required=True, help="Settlement ledger JSONL")
+    parser.add_argument("--out", required=True, help="Output JSON report")
+    args = parser.parse_args()
+    report = evaluate_forecast_ledgers(read_jsonl(args.forecasts), read_jsonl(args.odds), read_jsonl(args.settlements))
+    Path(args.out).write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    print(json.dumps({"status": report["status"], "settled": report["settledForecasts"], "pending": report["pendingForecasts"], "brier": report["brier"], "logLoss": report["logLoss"], "roi": report["roi"]}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
