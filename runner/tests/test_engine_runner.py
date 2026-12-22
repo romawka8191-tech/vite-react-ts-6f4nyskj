@@ -49,6 +49,10 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(dropped, 1)
         self.assertEqual(unique[0]["version"], "latest")
 
+    def test_quote_timestamp_requires_explicit_timezone(self):
+        self.assertIsNotNone(mod.parse_time_with_timezone("2026-06-01T17:55:00Z"))
+        self.assertIsNone(mod.parse_time_with_timezone("2026-06-01T17:55:00"))
+
     def test_normalizes_team_names(self):
         self.assertEqual(mod.norm_team("Arsenal FC"),"arsenal")
         self.assertEqual(mod.norm_team("Atlético de Madrid"),"atletico de madrid")
