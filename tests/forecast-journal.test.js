@@ -108,3 +108,53 @@ test("training CSV loader keeps only checksum-verified model competitions and ma
   const history = parseTrainingCsv(csv, fakeModel().runtime.maps);
   assert.equal(history.length, 1);
   assert.equal(history[0].leagueId, "39");
+  assert.equal(history[0].home, "Alpha");
+});
+
+test("frozen inference returns a valid 1X2 vector and abstains on unsupported teams", () => {
+  const model = fakeModel();
+  const features = buildQuantBetFeatures([
+    { leagueId: "39", kickoffMs: Date.parse("2026-12-20T15:00:00Z"), home: "Alpha", away: "Beta", homeGoals: 2, awayGoals: 1 },
+  ], "Alpha", "Beta", "39", Date.parse("2026-12-24T00:00:00Z"));
+  const output = inferQuantBetProbabilities(model, "Alpha", "Beta", "39", features);
+  assert.equal(output.status, "predicted");
+  assert.ok(Math.abs(output.probabilities.home - 1 / 3) < 1e-12);
+  assert.equal(inferQuantBetProbabilities(model, "Unknown", "Beta", "39", features).reason, "unsupported_team");
+  assert.equal(inferQuantBetProbabilities(model, "Alpha", "Beta", "999", features).reason, "unsupported_competition");
+});
+
+test("two concurrent immutable writes produce one registration and one duplicate", async () => {
+  const storage = new MemoryBlob();
+  const id = _test.canonicalEventId(event);
+  const path = _test.forecastPath(id);
+  const record = { recordType: "independent_model_forecast", canonicalEventId: id, modelVersion: MODEL_VERSION };
+  const results = await Promise.all([
+    _test.persistImmutable(storage, path, record),
+    _test.persistImmutable(storage, path, record),
+  ]);
+  assert.deepEqual(results.sort(), ["duplicate", "registered"]);
+  assert.equal(storage.rows.size, 1);
+});
+
+test("forecast, odds and settlement records are separate and forecast is never overwritten", async () => {
+  const storage = new MemoryBlob();
+  const model = fakeModel();
+  const args = {
+    events: [event],
+    candidates: [event],
+    historicalResults,
+    scannedQuotes: [{
+      ...event, market: "h2h", selection: "Alpha", checkedAt: "2026-12-24T10:00:00Z",
+      quoteSet: [{ book: "Book A", odds: 2.2, updatedAt: "2026-12-24T09:59:00Z" }],
+    }],
+    now: "2026-12-24T10:00:00Z",
+    storage,
+    modelLoader: async () => model,
+  };
+  const first = await registerIndependentForecasts(args);
+  assert.equal(first.published, 1);
+  assert.equal(first.quotes.registered, 1);
+  assert.equal(first.settlements.pending, 0);
+  const forecastPaths = [...storage.rows.keys()].filter((path) => path.startsWith("forecast-ledger/"));
+  const quotePaths = [...storage.rows.keys()].filter((path) => path.startsWith("odds-snapshots/"));
+  assert.equal(forecastPaths.length, 1);
