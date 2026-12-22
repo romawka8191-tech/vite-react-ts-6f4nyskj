@@ -298,3 +298,55 @@ function historyFromResults(results, publishedAtMs, mappings) {
     rows.push({
       eventId: String(result.eventId || ""), leagueId, kickoffMs, checkedAt: isoUtc(checkedAtMs),
       home, away, homeGoals, awayGoals, source: result.source || "The Odds API Scores",
+    });
+  }
+  return rows.sort((a, b) => a.kickoffMs - b.kickoffMs || String(a.eventId).localeCompare(String(b.eventId)));
+}
+
+function combineHistory(trainingHistory, liveHistory) {
+  const unique = new Map();
+  for (const row of [...trainingHistory, ...liveHistory]) {
+    const key = `${row.leagueId}|${row.kickoffMs}|${row.home}|${row.away}`;
+    if (!unique.has(key) || (row.checkedAt && !unique.get(key).checkedAt)) unique.set(key, row);
+  }
+  return [...unique.values()].sort((a, b) => a.kickoffMs - b.kickoffMs);
+}
+
+function canonicalEventId(event) {
+  return `the-odds-api:${event.sportKey}:${event.eventId}`;
+}
+const eventHash = (eventId) => sha256(eventId).slice(0, 48);
+const forecastPath = (eventId) => `${FORECAST_PREFIX}/${eventHash(eventId)}.json`;
+const settlementPath = (eventId) => `${SETTLEMENT_PREFIX}/${eventHash(eventId)}.json`;
+
+async function readStoredJson(storage, path) {
+  const blob = await storage.get(path, privateOptions());
+  if (!blob) return null;
+  if (blob.json) return blob.json;
+  if (blob.data && typeof blob.data === "object") return blob.data;
+  if (blob.stream) return JSON.parse(await new Response(blob.stream).text());
+  if (typeof blob.content === "string") return JSON.parse(blob.content);
+  return null;
+}
+
+function privateOptions() {
+  const token = process.env.BLOB_READ_WRITE_TOKEN;
+  return token ? { access: "private", token } : { access: "private" };
+}
+
+async function persistImmutable(storage, path, record) {
+  const body = JSON.stringify(record);
+  const options = { ...privateOptions(), addRandomSuffix: false, allowOverwrite: false, contentType: "application/json" };
+  try {
+    await storage.put(path, body, options);
+    return "registered";
+  } catch (error) {
+    try {
+      const existing = await readStoredJson(storage, path);
+      if (existing) return "duplicate";
+    } catch (_) {
+      // A failed read does not convert a storage write failure into a duplicate.
+    }
+    throw error;
+  }
+}
