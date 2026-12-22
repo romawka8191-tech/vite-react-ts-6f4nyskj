@@ -426,6 +426,7 @@ def add_ledger(r,engine,p,prob_source,forecast_at,ledger_rows,input_feature_hash
     family=source_family(engine)
     model_commit=SOURCE_COMMITS.get(family,"composite-family-blend" if family=="Master" else "unknown")
     pred_hash=sha({"engine":engine,"model_commit":model_commit,
+                   "fixture_id":r["tips_id"],"fixture_key":r["fixture_key"],"kickoff_utc":r["kickoff"].isoformat(),
                    "training_cohort_sha256":CURRENT_TRAINING_COHORT_SHA256,
                    "quantbet_training_data_sha256":QUANTBET_TRAINING_DATA_SHA256 if family=="QuantBet" else None,
                    "input_feature_hash":input_feature_hash,
@@ -563,7 +564,8 @@ def main():
                    "equal-weight; one probability vector per unique source family; FootInsights excluded",
                    HOLDOUT_CUTOFF,master_rows)
         master_rows[-1]["contributor_prediction_hashes"]="|".join(sorted(x["prediction_hash"] for x in selected))
-        master_rows[-1]["prediction_hash"]=sha({"blend_vector":p,"source_family_commits":SOURCE_COMMITS,
+        master_rows[-1]["prediction_hash"]=sha({"fixture_id":r["tips_id"],"fixture_key":r["fixture_key"],
+            "kickoff_utc":r["kickoff"].isoformat(),"blend_vector":p,"source_family_commits":SOURCE_COMMITS,
             "contributors":master_rows[-1]["contributor_prediction_hashes"],"rule":"equal weight; one per family"})
     ledger.extend(master_rows)
     master_bets=[x for x in master_rows if x["bet_placed"]]
