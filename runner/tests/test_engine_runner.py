@@ -150,6 +150,7 @@ class RunnerTests(unittest.TestCase):
         self.assertIn('profit_features(test_rows)',adapter)
         self.assertIn('"fitScope":"training partition only; no test fitting, no test threshold search"',adapter)
         self.assertIn('"target":"settled 1X2 outcome; not direct future-profit labels"',adapter)
+        self.assertIn('(validation_roi is not None and validation_roi>0,"chronological validation ROI is not positive")',adapter)
 
     def test_costed_fixed_stake_backtest(self):
         rows=[{"actual":"home","p":{"home":.7,"draw":.2,"away":.1},"market_p":{"home":.6,"draw":.25,"away":.15},
