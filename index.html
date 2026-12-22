@@ -121,7 +121,7 @@ a{color:#b4a4ff}
 <div><small class="muted">Проскальзывание (б.п.)</small><input id="labSlippage" type="number" min="0" max="500" step="5" value="50"></div>
 <div><small class="muted">Стартовый банк (€)</small><input id="labBank" type="number" min="1" max="1000000" step="1" value="100"></div>
 </div>
-<div class="controls" style="margin-top:14px"><button class="primary" id="runStrategyLab">Запустить математический тест</button><span id="strategyStatus" class="note">Ожидает запуска. Первый запуск импортирует лицензированный исторический набор в отдельное хранилище.</span></div>
+<div class="controls" style="margin-top:14px"><button class="primary" id="runStrategyLab">Обновить отчёт 8 движков</button><span id="strategyStatus" class="note">Сначала отображается последний отчёт восьми движков и исследований; затем подгружается дополнительная историческая панель.</span></div>
 <div id="strategySummary" class="grid section"></div><div id="strategyResults" class="section"></div>
 <div class="section note">Математика: прибыль по фактическому исходу; эффективный коэффициент = исходный коэффициент × (1 − проскальзывание); комиссия удерживается с чистого выигрыша. ROI = чистая прибыль / сумма виртуальных ставок. Разделение 70% train / 30% test строго по времени. Доверительный интервал — bootstrap по матчам, 2 000 повторов. Минимум 30 тестовых матчей для исследовательского статуса; это не автоматический допуск.</div>
 </div></section>
@@ -574,12 +574,28 @@ function renderPythonRunner(root,runner){
 
 async function runStrategyLabUI(){
  const button=document.getElementById("runStrategyLab"),status=document.getElementById("strategyStatus"),root=document.getElementById("strategyResults"),summary=document.getElementById("strategySummary");
- button.disabled=true;button.textContent="Тестирую…";status.textContent="Получаю подтверждённые исторические данные…";root.replaceChildren();summary.replaceChildren();
+ let runnerReportLoaded=false;
+ button.disabled=true;button.textContent="Загружаю отчёт…";status.textContent="Сначала загружаю быстрый неизменяемый отчёт восьми движков…";root.replaceChildren();summary.replaceChildren();
  try{
+  // Show the independent Python Runner report first. The full legacy audit below
+  // may exceed Hobby's 15s function window; it must not hide the eight-engine output.
+  try{
+   const fastResponse=await fetch("/api/strategy-lab?runnerOnly=1",{cache:"no-store"});
+   const fastJson=await fastResponse.json();
+   if(fastJson.report?.pythonRunner){
+    renderPythonRunner(root,fastJson.report.pythonRunner);
+    runnerReportLoaded=true;
+   }
+   if(!fastResponse.ok||!fastJson.ok)throw Error(fastJson.error||"Runner-only report is unavailable");
+   status.textContent="Отчёт восьми движков показан. Дополнительно проверяю исторические выборки…";
+  }catch(fastError){
+   status.textContent="Быстрый отчёт Runner недоступен: "+fastError.message+" · пробую полную историческую сверку…";
+  }
   const params=new URLSearchParams({stake:document.getElementById("labStake").value,commission:document.getElementById("labCommission").value,slippage:document.getElementById("labSlippage").value,bank:document.getElementById("labBank").value});
   const response=await fetch("/api/strategy-lab?"+params.toString(),{cache:"no-store"}),json=await response.json();
   if(!response.ok||!json.ok)throw Error(json.error||"Strategy Lab API error");
   const report=json.report;
+  root.replaceChildren();summary.replaceChildren();
   const tiles=[["Подтверждённые матчи",report.eligibleSettledEvents],["Train",report.split.train],["Out-of-sample test",report.split.test],["Минимум для оценки",report.minimumTestEvents]];
   tiles.forEach(([label,value])=>{const el=document.createElement("div");el.className="kpi";const small=document.createElement("small");small.textContent=label;const strong=document.createElement("strong");strong.textContent=String(value);el.append(small,strong);summary.append(el)});
   const sourceCard=document.createElement("div");sourceCard.className="history";
@@ -730,8 +746,11 @@ async function runStrategyLabUI(){
   renderFootInsights(root,report.footInsights,report.footInsightsImportError);
   renderPythonRunner(root,report.pythonRunner);
   status.textContent="Тест завершён · QBA: "+(hist.events?.length||0)+" архивных матчей · внешний benchmark: "+(ext?.eligibleRows||0)+" рассчитанных ставок · Shield не менялся.";
- }catch(e){status.textContent="Ошибка тестера: "+e.message}
- finally{button.disabled=false;button.textContent="Запустить математический тест"}
+ }catch(e){
+  if(runnerReportLoaded)status.textContent="Отчёт восьми движков и исследований загружен. Дополнительная историческая панель недоступна: "+e.message;
+  else status.textContent="Ошибка загрузки отчёта: "+e.message;
+ }
+ finally{button.disabled=false;button.textContent="Обновить отчёт восьми движков"}
 }
 document.getElementById("runStrategyLab").onclick=runStrategyLabUI;
 refreshAgentStatus();
