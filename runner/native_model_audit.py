@@ -412,6 +412,57 @@ def prediction_record(source_id: str, event: dict[str, Any], p: dict[str, float]
     }
 
 
+def ensure_native_envs() -> dict[str, str]:
+    """Install only the four pinned native model packages; no upstream test suites."""
+    import venv
+
+    errors: dict[str, str] = {}
+    manifest_specs = {x["id"]: x for x in er.MANIFEST["sources"]}
+    source_manifest_path = UPSTREAM / "SOURCES.json"
+    if not source_manifest_path.exists():
+        raise FileNotFoundError(f"Pinned upstream source manifest missing: {source_manifest_path}")
+    source_manifest = json.loads(source_manifest_path.read_text(encoding="utf-8"))
+    included = {x["id"]: x for x in source_manifest.get("included", [])}
+    needed = ("smart_odds", "betting_backtester", "forecasting_platform", "quantbet")
+
+    for source_id in needed:
+        spec = manifest_specs[source_id]
+        source = UPSTREAM / source_id
+        try:
+            archive_entry = included.get(source_id)
+            if not source.is_dir() or not archive_entry:
+                raise FileNotFoundError(f"Pinned source checkout missing: {source}")
+            if archive_entry.get("commit") != spec.get("commit"):
+                raise ValueError(
+                    f"Pinned commit mismatch for {source_id}: "
+                    f"archive={archive_entry.get('commit')} manifest={spec.get('commit')}"
+                )
+            env_dir = UPSTREAM / f"{source_id}-venv"
+            venv.EnvBuilder(with_pip=True, clear=True).create(env_dir)
+            py = env_dir / "bin" / "python"
+            if source_id == "quantbet":
+                pre = subprocess.run(
+                    [str(py), "-m", "pip", "install", "--disable-pip-version-check",
+                     "torch>=2.0", "--extra-index-url",
+                     "https://download.pytorch.org/whl/cpu"],
+                    capture_output=True, text=True, timeout=2400,
+                )
+                if pre.returncode != 0:
+                    raise RuntimeError((pre.stdout + "\n" + pre.stderr)[-5000:])
+            project_root = source / spec.get("projectDir", "")
+            install_target = str(project_root)
+            install = subprocess.run(
+                [str(py), "-m", "pip", "install", "--disable-pip-version-check",
+                 "-e", install_target],
+                capture_output=True, text=True, timeout=2400,
+            )
+            if install.returncode != 0:
+                raise RuntimeError((install.stdout + "\n" + install.stderr)[-6000:])
+        except Exception as exc:
+            errors[source_id] = str(exc)[:6000]
+    return errors
+
+
 def run_worker(model: str, input_path: Path, output_path: Path) -> tuple[bool, str]:
     env = os.environ.copy()
     env["OMP_NUM_THREADS"] = "2"
@@ -910,7 +961,17 @@ def main() -> None:
 
     worker_results = {}
     worker_errors = {}
+    env_errors = ensure_native_envs()
+    worker_source_ids = {
+        "oddsquant": "smart_odds",
+        "betting_backtester": "betting_backtester",
+        "forecasting_platform": "forecasting_platform",
+        "quantbet": "quantbet",
+    }
     for worker in ("oddsquant", "betting_backtester", "forecasting_platform", "quantbet"):
+        if worker_source_ids[worker] in env_errors:
+            worker_errors[worker] = env_errors[worker]
+            continue
         output_path = OUT_DIR / f"{worker}_native_predictions.json"
         ok, detail = run_worker(worker, input_path, output_path)
         if ok:
@@ -1074,6 +1135,8 @@ def main() -> None:
             "first_appearance_ledger_sha256": hashlib.sha256((RUNNER_DIR / "tipsaudit_first_appearance.csv").read_bytes()).hexdigest(),
             "runner_report_run_at": source_report.get("runAt"),
             "runner_report_version": source_report.get("runnerVersion"),
+            "pinned_runner_artifact_run_id": 51003448285,
+            "pinned_upstream_source_archive": "qba-upstream-sources artifact from Runner #174",
             "unique_eligible_footinsights_events": len(events),
             "training_matches": len(train), "test_matches": len(test),
             "holdout_cutoff_utc": cutoff_iso, "test_quote_coverage": sum(x["fixture_id"] in quote_map for x in test),
