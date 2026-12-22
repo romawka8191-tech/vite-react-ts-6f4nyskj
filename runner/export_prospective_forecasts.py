@@ -58,3 +58,59 @@ def fetch_all(base_url: str, kind: str, limit: int = 20, timeout: int = 40, retr
         if not next_cursor or next_cursor in seen_cursors:
             raise RuntimeError(f"Invalid or repeating pagination cursor for {kind}")
         seen_cursors.add(next_cursor)
+        cursor = next_cursor
+    return records
+
+
+def write_jsonl(path: Path, records: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as handle:
+        for record in records:
+            handle.write(json.dumps(record, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base-url", default=os.environ.get("QBA_FORECAST_EXPORT_URL", DEFAULT_BASE_URL))
+    parser.add_argument("--out", default="runner/prospective_forecast_evaluation.json")
+    parser.add_argument("--out-dir", default="/tmp/qba-prospective-ledgers")
+    parser.add_argument("--limit", type=int, default=20)
+    parser.add_argument("--timeout", type=int, default=40)
+    parser.add_argument("--retries", type=int, default=8)
+    parser.add_argument("--retry-delay", type=float, default=10.0)
+    args = parser.parse_args()
+
+    out_dir = Path(args.out_dir)
+    ledgers = {}
+    export_counts = {}
+    for kind in KINDS:
+        records = fetch_all(args.base_url, kind, max(1, min(50, args.limit)), args.timeout, args.retries, args.retry_delay)
+        ledgers[kind] = records
+        export_counts[kind] = len(records)
+        write_jsonl(out_dir / f"{kind}.jsonl", records)
+
+    report = evaluate_forecast_ledgers(
+        ledgers["forecasts"], ledgers["odds"], ledgers["settlements"], bootstrap_iterations=2000
+    )
+    report["export"] = {
+        "source": args.base_url,
+        "records": export_counts,
+        "immutableLedgers": True,
+    }
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "status": report["status"],
+        "forecasts": report["forecastRecords"],
+        "settled": report["settledForecasts"],
+        "pending": report["pendingForecasts"],
+        "brier": report["brier"],
+        "logLoss": report["logLoss"],
+        "roi": report["roi"],
+        "roiBets": report["roiBets"],
+    }, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
