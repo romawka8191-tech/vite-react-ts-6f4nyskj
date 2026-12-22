@@ -229,8 +229,9 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
     coordinator["unresolvedDependencies"] = unresolved_dependencies
     coordinator["status"] = ("all_acknowledged" if coordinator["status"] == "all_acknowledged"
                              and not unresolved_dependencies else "partial")
-    coordinator["componentsWithResults"] = sum(1 for node in nodes.values() if node["resultAvailable"])
-    coordinator["componentsWithoutResults"] = sum(1 for node in nodes.values() if not node["resultAvailable"])
+    runtime_nodes = [node for node in nodes.values() if node["nodeId"] != "run:shared_dataset"]
+    coordinator["componentsWithResults"] = sum(1 for node in runtime_nodes if node["resultAvailable"])
+    coordinator["componentsWithoutResults"] = sum(1 for node in runtime_nodes if not node["resultAvailable"])
 
     counts = {}
     types = {}
