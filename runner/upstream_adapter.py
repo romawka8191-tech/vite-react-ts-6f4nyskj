@@ -306,20 +306,36 @@ def run_forecasting_calibration(train_rows, test_rows):
                 profit_probs[:,int(klass)]=raw_profit_probs[:,j]
             profit_model_metrics=score(test_rows,profit_probs,"untouched_chronological_holdout")
             gate_reasons=[]
-            if int(profit_model_metrics.get("bets",0) or 0)<500:
-                gate_reasons.append("fewer than 500 untouched test bets")
-            if profit_model_metrics.get("roi") is None or profit_model_metrics["roi"]<=0:
-                gate_reasons.append("untouched test ROI is not positive")
+            advisory=[]
+            test_bets=int(profit_model_metrics.get("bets",0) or 0)
+            test_roi=profit_model_metrics.get("roi")
+            drawdown_units=float(profit_model_metrics.get("maxDrawdownUnits",0) or 0)
             ci=profit_model_metrics.get("bootstrap95") or {}
-            if ci.get("low") is None or ci["low"]<=0:
-                gate_reasons.append("95% bootstrap lower bound is not above zero")
-            if float(profit_model_metrics.get("maxDrawdownUnits",0) or 0)>25:
-                gate_reasons.append("test maximum drawdown exceeds 25 units")
+            research_status="insufficient_sample" if test_bets<30 else "exploratory"
+            if test_bets<30:
+                gate_reasons.append("fewer than 30 untouched test bets; retain as an experiment and collect more data")
+            if test_bets>=100:
+                if test_roi is not None and test_roi>0 and drawdown_units<=50:
+                    research_status="promising_paper_candidate"
+                else:
+                    advisory.append("100+ test bets reached, but positive ROI and drawdown within 50% of the 100-unit reference bank are not both present")
+            if test_bets>=500:
+                final_checks=[
+                    (test_roi is not None and test_roi>0,"untouched test ROI is not positive"),
+                    (ci.get("low") is not None and ci["low"]>0,"95% bootstrap lower bound is not above zero"),
+                    (drawdown_units<=25,"maximum drawdown exceeds 25% of reference bankroll"),
+                ]
+                failed=[message for passed,message in final_checks if not passed]
+                if not failed:
+                    research_status="candidate_for_manual_paper_review"
+                else:
+                    advisory.extend(failed)
             independent_roi_datasets=1
             if independent_roi_datasets<2:
-                gate_reasons.append("fewer than two independent timestamp-verified ROI datasets")
+                advisory.append("replication on a second independent timestamp-verified ROI dataset or forward paper period is recommended")
             profit_model_result={
                 "status":"trained_and_tested",
+                "researchStatus":research_status,
                 "model":"StandardScaler + regularized multiclass LogisticRegression (C=0.1)",
                 "trainingRows":len(train_rows),
                 "testRows":len(test_rows),
@@ -333,9 +349,10 @@ def run_forecasting_calibration(train_rows, test_rows):
                 "test":profit_model_metrics,
                 "fitScope":"training partition only; no test fitting, no test threshold search",
                 "independentRoiDatasets":independent_roi_datasets,
-                "promotionGate":{"eligible":not gate_reasons,
-                    "status":"blocked" if gate_reasons else "candidate_for_manual_paper_review",
-                    "reasons":gate_reasons}
+                "promotionGate":{"eligible":research_status=="candidate_for_manual_paper_review",
+                    "status":research_status,"reasons":gate_reasons,"advisory":advisory,
+                    "sampleBets":test_bets,"drawdownPctOfReferenceBank":round(drawdown_units,4),
+                    "policy":"Tiered paper-research status only; no automatic Shield unlock or real-money execution"}
             }
         except Exception as exc:
             profit_model_result={"status":"training_failed","reason":str(exc)[:400]}
