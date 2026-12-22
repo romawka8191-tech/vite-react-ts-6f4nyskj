@@ -106,28 +106,42 @@ class RunnerTests(unittest.TestCase):
              "fair_prob_home":"0.5","fair_prob_draw":"0.25","fair_prob_away":"0.25",
              "best_soft_home":"9.0","best_soft_draw":"9.0","best_soft_away":"9.0",
              "pin_open_home":"2.0","pin_open_draw":"3.5","pin_open_away":"4.0"}
-        grouped,audit=mod.valid_tips([row])
+        grouped,audit=mod.valid_tips([row], {})
         self.assertEqual(grouped,{})
-        self.assertEqual(audit["missing_quote_timestamp"],1)
-        self.assertFalse(audit["sourceHasAnyRecognizedQuoteTimestampColumn"])
+        self.assertEqual(audit["missing_or_unverified_exact_hash"],1)
 
-    def test_market_quotes_require_timestamp_strictly_before_kickoff(self):
-        row={"kickoff_utc":"2026-06-01T18:00:00Z","quote_timestamp":"2026-06-01T17:55:00Z",
+    def test_market_quotes_require_exact_verified_id_hash_and_pre_kickoff_timestamp(self):
+        from datetime import datetime, timezone
+        row={"id":"fixture-1","record_hash":"0123456789abcdef",
+             "kickoff_utc":"2026-06-01T18:00:00Z","quote_timestamp":"2026-06-01T17:55:00Z",
              "home":"Alpha","away":"Beta","result":"1","fair_prob_home":"0.5",
              "fair_prob_draw":"0.25","fair_prob_away":"0.25","best_soft_home":"2.0",
-             "best_soft_draw":"3.5","best_soft_away":"4.0","pin_open_home":"2.0","pin_open_draw":"3.5","pin_open_away":"4.0"}
-        grouped,audit=mod.valid_tips([row])
+             "best_soft_draw":"3.5","best_soft_away":"4.0","pin_open_home":"2.0",
+             "pin_open_draw":"3.5","pin_open_away":"4.0"}
+        verified={("fixture-1","0123456789abcdef"):{
+            "quote_timestamp":datetime(2026,6,1,17,50,tzinfo=timezone.utc)}}
+        grouped,audit=mod.valid_tips([row],verified)
         self.assertEqual(audit["eligible_quotes"],1)
-        self.assertEqual(grouped[("alpha","beta")][0]["quote_timestamp"].isoformat(),"2026-06-01T17:55:00+00:00")
-        self.assertEqual(grouped[("alpha","beta")][0]["odds"]["home"],2.0)
-        row["quote_timestamp"]="2026-06-01T18:00:00Z"
-        grouped,audit=mod.valid_tips([row])
+        self.assertEqual(grouped[("alpha","beta")][0]["quote_timestamp"].isoformat(),"2026-06-01T17:50:00+00:00")
+        self.assertEqual(grouped[("alpha","beta")][0]["record_hash"],"0123456789abcdef")
+
+        # A timestamp in the mutable CSV must not bypass a missing exact id+hash proof.
+        grouped,audit=mod.valid_tips([row],{})
+        self.assertEqual(grouped,{})
+        self.assertEqual(audit["missing_or_unverified_exact_hash"],1)
+
+        # A different hash for the same fixture is not the verified record.
+        mismatched={("fixture-1","ffffffffffffffff"):verified[("fixture-1","0123456789abcdef")]}
+        grouped,audit=mod.valid_tips([row],mismatched)
+        self.assertEqual(grouped,{})
+        self.assertEqual(audit["missing_or_unverified_exact_hash"],1)
+
+        # Verified quote time at kickoff is rejected even if the CSV timestamp is earlier.
+        late={("fixture-1","0123456789abcdef"):{
+            "quote_timestamp":datetime(2026,6,1,18,0,tzinfo=timezone.utc)}}
+        grouped,audit=mod.valid_tips([row],late)
         self.assertEqual(grouped,{})
         self.assertEqual(audit["quote_not_pre_kickoff"],1)
-        row["quote_timestamp"]="2026-06-01T17:55:00"
-        grouped,audit=mod.valid_tips([row])
-        self.assertEqual(grouped,{})
-        self.assertEqual(audit["missing_quote_timestamp"],1)
 
     def test_costed_fixed_stake_backtest(self):
         rows=[{"actual":"home","p":{"home":.7,"draw":.2,"away":.1},"market_p":{"home":.6,"draw":.25,"away":.15},
