@@ -1,0 +1,100 @@
+import { createHash } from "node:crypto";
+import { gunzipSync } from "node:zlib";
+
+// QuantBet's frozen, native SuperSoccerNet inference package. The three source
+// artifacts are pinned to one immutable vendored-source commit and SHA-256 checked.
+export const MODEL_VERSION = "quantbet-supersoccernet-frozen-v2.0.0";
+export const MODEL_SOURCE_COMMIT = "e88528ccb39e273983158df9d2e8eeae228b6c61";
+export const MODEL_WEIGHTS_SHA256 = "0b10b74ad3c4abdc03cbcc62a669030e7fe18f8c748c03912dfffd4a3e731f29";
+export const MODEL_MAPPINGS_SHA256 = "3dae26990a2dd7f9d1e1949c4dc0a4af3f68a648ccb45453e6e5731d24fb7778";
+export const MODEL_RUNTIME_SHA256 = "ff5e87efc1bca9ef8ee2a38bccf1e097ea7012eae9cae0ed35cdc7bcefd319fd";
+export const MODEL_SUPPORT_SHA256 = "8441ea8b4ad74fbe5b376f52e76ab467b3e39d0c754a76212548d2faeaf7173b";
+export const MODEL_TRAINING_DATA_SHA256 = "946a85765810f8cb4ac0dbe312ff56ab793df9b0a9e3acaa5d161ed0bc3a5b11";
+
+const BASE = `https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/${MODEL_SOURCE_COMMIT}/vendor/upstream/quantbet/models`;
+const RUNTIME_URL = `${BASE}/frozen-v2-runtime.json.gz`;
+const SUPPORT_URL = `${BASE}/frozen-support.json`;
+const TRAINING_DATA_URL = `https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/${MODEL_SOURCE_COMMIT}/vendor/upstream/quantbet/data/soccer_data_full.csv`;
+const FORECAST_PREFIX = `forecast-ledger/v1/${MODEL_VERSION}`;
+const QUOTE_PREFIX = "odds-snapshots/v1";
+const SETTLEMENT_PREFIX = `forecast-settlements/v1/${MODEL_VERSION}`;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_QUOTE_AGE_MS = 20 * 60 * 1000;
+
+const LEAGUE_IDS = Object.freeze({
+  soccer_uefa_champs_league: "2",
+  soccer_uefa_europa_league: "3",
+  soccer_epl: "39",
+  soccer_brazil_campeonato: "71",
+  soccer_turkey_super_league: "203",
+});
+
+const ALIASES = Object.freeze({
+  "Man City": "Manchester City",
+  "Man United": "Manchester United",
+  "Nott'm Forest": "Nottingham Forest",
+  "Nottingham Forest FC": "Nottingham Forest",
+  "Brighton & Hove Albion": "Brighton",
+  "Newcastle United": "Newcastle",
+  "AFC Bournemouth": "Bournemouth",
+  "Tottenham Hotspur": "Tottenham",
+  "West Ham United": "West Ham",
+  "Wolverhampton Wanderers": "Wolves",
+  "Hull City": "Hull",
+  "Coventry City": "Coventry",
+  "Leeds United": "Leeds",
+  "Ipswich Town": "Ipswich",
+  "Leicester City": "Leicester",
+  "Luton Town": "Luton",
+});
+
+const digest = (value) => createHash("sha256").update(value).digest("hex");
+const sha256 = (value) => digest(Buffer.isBuffer(value) ? value : Buffer.from(value));
+
+function stableJson(value) {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableJson(value[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function parseZonedTime(value) {
+  if (typeof value !== "string" || !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(value.trim())) return null;
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? time : null;
+}
+
+function isoUtc(value) {
+  const time = typeof value === "number" ? value : parseZonedTime(value);
+  return time === null ? null : new Date(time).toISOString();
+}
+
+function normTeam(value) {
+  return String(value || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/ı/g, "i")
+    .replace(/ß/g, "ss")
+    .replace(/&/g, " and ")
+    .replace(/\b(afc|fc|cf|sc|club|football club)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function resolveTeam(value, mappings) {
+  const direct = ALIASES[String(value || "").trim()] || String(value || "").trim();
+  if (Object.hasOwn(mappings.teams, direct)) return direct;
+  const target = normTeam(direct);
+  const matches = Object.keys(mappings.teams).filter((name) => normTeam(name) === target);
+  return matches.length === 1 ? matches[0] : null;
+}
+
+async function fetchVerified(url, expectedSha256) {
+  const response = await fetch(url, { headers: { "User-Agent": "Quantum-Betting-Analytics/1.0" } });
+  if (!response.ok) throw new Error(`Pinned model artifact HTTP ${response.status}`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const actual = sha256(bytes);
+  if (actual !== expectedSha256) throw new Error(`Pinned model artifact checksum mismatch: expected ${expectedSha256}, got ${actual}`);
