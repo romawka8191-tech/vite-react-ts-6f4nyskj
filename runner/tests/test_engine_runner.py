@@ -201,8 +201,8 @@ class RunnerTests(unittest.TestCase):
         import types
         source=(ROOT/"upstream_adapter.py").read_text(encoding="utf-8")
         tree=ast.parse(source)
-        node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="_ledger_breakdowns")
-        isolated=ast.Module(body=[node],type_ignores=[])
+        nodes=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in {"_ledger_summary","_ledger_breakdowns"}]
+        isolated=ast.Module(body=nodes,type_ignores=[])
         namespace={}
         exec(compile(isolated,"upstream_adapter.py","exec"),namespace)
         ledger=[
