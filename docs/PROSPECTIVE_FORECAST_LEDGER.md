@@ -29,3 +29,9 @@ Release is not complete until the branch CI passes, a preview from the exact com
 ## Access control
 
 The ledger export on the existing `/api/agents?ledgerKind=forecasts|odds|settlements` route reads private Blob data and requires `Authorization: Bearer CRON_SECRET`. The scheduled GitHub Actions exporter reads the same value from the repository secret `QBA_FORECAST_EXPORT_TOKEN`. Before scheduled evaluation can run, configure that GitHub Actions secret to exactly match the protected Vercel production `CRON_SECRET`. The token is never written into artifacts or printed in logs.
+
+## Quota-safe registration
+
+The Odds API daily cap must not stop the independent model from processing fixtures already recorded by Scout. Both the quota-paused path and the normal coordinator path now rebuild a deduplicated queue from cached candidate rows for the five supported QuantBet competitions. Only future, timezone-qualified fixtures are passed to the registrar. The newest stored bookmaker quote snapshot for each selection is copied to the separate quote ledger; it is never passed into model inference. This fallback makes no new The Odds API requests and cannot create a forecast for an event that has already started.
+
+The registrar still enforces the original T−26h feature cutoff, at least five earlier same-league matches for both teams, frozen model checksums, immutable event/model keys, and abstention for unsupported teams. A cached fixture is not itself a forecast: only a successfully validated immutable forecast write increments the published count.

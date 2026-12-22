@@ -1,6 +1,7 @@
 import { get, put } from "@vercel/blob";
 import { createHash } from "node:crypto";
 import { registerIndependentForecasts } from "../lib/forecast-journal.js";
+import { buildCachedForecastInputs } from "../lib/cached-forecast-inputs.js";
 import { exportLedgerPage, isAuthorizedLedgerExport } from "../lib/forecast-export.js";
 import { analyzeH2H } from "./quant.js";
 import { buildHistoricalSample } from "./historical-sample.js";
@@ -191,7 +192,42 @@ async function runScraperHub(s,run){
 }
 async function execute(trigger){
  const s=await read();reset(s);const run={id:"run_"+Date.now(),trigger,startedAt:new Date().toISOString(),status:"running",agents:{},eventCount:0,candidateCount:0,approvedCount:0,rejectedCount:0};
- if(s.daily.calls>=DAILY_CAP||s.quotaStop){await runScraperHub(s,run);try{const journal=await registerIndependentForecasts({events:[],candidates:s.candidates||[],historicalResults:s.results||{},now:new Date().toISOString()});run.agents.ForecastRegistrar={...journal,status:journal.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",mode:"settlement_only_quota_pause"};s.forecastJournalSummary={checkedAt:new Date().toISOString(),...journal}}catch(error){run.agents.ForecastRegistrar={status:"error",mode:"settlement_only_quota_pause",error:String(error?.message||error)}}run.agents.Coordinator={status:"completed",sequence:["ScraperHub","ForecastRegistrar","Scout","Analyst","ResultCollector","Lab","Shield","Journal"],note:"При квотной паузе новые прогнозы не публикуются; регистратор сверяет только уже опубликованные прогнозы и результаты."};run.status="paused_quota";run.error="Защитная пауза The Odds API; новые прогнозы не публиковались.";run.finishedAt=new Date().toISOString();s.lastRun=run;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)}}
+ if(s.daily.calls>=DAILY_CAP||s.quotaStop){
+  await runScraperHub(s,run);
+  const journalAt=new Date().toISOString();
+  const cached=buildCachedForecastInputs(s.candidates||[],journalAt);
+  try{
+   const journal=await registerIndependentForecasts({
+    events:cached.events,
+    candidates:s.candidates||[],
+    historicalResults:s.results||{},
+    scannedQuotes:cached.quoteRows,
+    now:journalAt
+   });
+   run.agents.ForecastRegistrar={
+    ...journal,
+    cacheDiagnostics:cached.diagnostics,
+    status:journal.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",
+    mode:"cached_fixture_quota_pause"
+   };
+   s.forecastJournalSummary={checkedAt:journalAt,cacheDiagnostics:cached.diagnostics,...journal};
+  }catch(error){
+   run.agents.ForecastRegistrar={
+    status:"error",mode:"cached_fixture_quota_pause",
+    cacheDiagnostics:cached.diagnostics,error:String(error?.message||error)
+   };
+  }
+  run.agents.Coordinator={
+   status:"completed",
+   sequence:["ScraperHub","ForecastRegistrar","Scout","Analyst","ResultCollector","Lab","Shield","Journal"],
+   note:"При квотной паузе новые запросы к The Odds API не выполняются; регистратор использует ранее сохранённые будущие футбольные события и их снимки котировок."
+  };
+  run.status="paused_quota";
+  run.error="Защитная пауза The Odds API; обработка ранее сохранённых будущих событий продолжается.";
+  run.finishedAt=new Date().toISOString();s.lastRun=run;s.lastError=null;
+  s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);
+  return {ok:true,run,state:pub(s)};
+ }
  try{
   const at=new Date().toISOString();
   await runScraperHub(s,run);
@@ -238,9 +274,18 @@ async function execute(trigger){
   run.agents.Journal={status:"completed",newUniqueCandidates:candidates.length,updatedQuoteSeries:run.updatedExistingCandidates,rejectedLogged:rejected.length};
   await collectOneResultSet(s,run);
   try{
-   const journal=await registerIndependentForecasts({events:scanned,candidates:s.candidates||[],historicalResults:s.results||{},scannedQuotes:scanned,now:new Date().toISOString()});
-   run.agents.ForecastRegistrar={...journal,status:journal.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed"};
-   s.forecastJournalSummary={checkedAt:new Date().toISOString(),...journal};
+   const journalAt=new Date().toISOString();
+   const cached=buildCachedForecastInputs(s.candidates||[],journalAt);
+   const journal=await registerIndependentForecasts({
+    events:cached.events,candidates:s.candidates||[],historicalResults:s.results||{},
+    scannedQuotes:cached.quoteRows,now:journalAt
+   });
+   run.agents.ForecastRegistrar={
+    ...journal,cacheDiagnostics:cached.diagnostics,
+    status:journal.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",
+    mode:"current_and_cached_fixtures"
+   };
+   s.forecastJournalSummary={checkedAt:journalAt,cacheDiagnostics:cached.diagnostics,...journal};
   }catch(error){run.agents.ForecastRegistrar={status:"error",error:String(error?.message||error)}}
   run.agents.Lab={...labReport(s),status:"data_collection",note:"Сбор и сверка результатов выполняются автоматически. Показатели описательные; решение о стратегии и допуске не принимается."};
   run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","Analyst","ResultCollector","ForecastRegistrar","Lab","Shield","Journal"],note:"Независимые прогнозы публикуются в отдельный неизменяемый журнал; рыночные котировки хранятся отдельно; Shield остаётся заблокированным."};
