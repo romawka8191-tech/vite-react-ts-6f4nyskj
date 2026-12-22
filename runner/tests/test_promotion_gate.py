@@ -23,6 +23,16 @@ class PromotionGateTests(unittest.TestCase):
         self.assertEqual(result["status"], "promising_paper_candidate")
         self.assertFalse(result["eligible"])
 
+    def test_missing_drawdown_cannot_pass_stage_two(self):
+        result = promotion_gate(
+            {"roi": 0.02},
+            {"bets": 200, "roi": 0.03},
+            {"low": -0.01, "high": 0.08, "clusters": 100},
+        )
+        self.assertEqual(result["status"], "exploratory")
+        self.assertIsNone(result["drawdownPctOfReferenceBank"])
+        self.assertTrue(any("maximum drawdown is missing" in item for item in result["advisory"]))
+
     def test_500_bet_promotion_uses_cluster_interval_not_event_bootstrap(self):
         result = promotion_gate(
             {"roi": 0.02},
