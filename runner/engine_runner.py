@@ -447,6 +447,49 @@ def bootstrap_ci(rows, name, threshold=0.0, samples=1000):
     vals.sort()
     return {"low":vals[int(.025*(len(vals)-1))],"high":vals[int(.975*(len(vals)-1))]} if vals else None
 
+def cluster_bootstrap_ci_strategy(rows, name, threshold=0.0, samples=2000):
+    """Resample whole competition × UTC match-day clusters for a strategy ROI CI.
+
+    The event bootstrap remains a diagnostic only. Missing competition or UTC
+    kickoff metadata makes this interval unavailable rather than falling back
+    to an unclustered interval.
+    """
+    if len(rows) < 2:
+        return None
+    grouped={}
+    for row in rows:
+        league=str(row.get("league") or "").strip()
+        kickoff=row.get("kickoff")
+        if isinstance(kickoff,str):
+            kickoff=parse_time(kickoff)
+        if not league or not isinstance(kickoff,dt.datetime) or kickoff.tzinfo is None:
+            return None
+        kickoff_utc=kickoff.astimezone(dt.timezone.utc)
+        key=(league,kickoff_utc.date().isoformat())
+        grouped.setdefault(key,[]).append(row)
+    if len(grouped)<2:
+        return None
+    keys=sorted(grouped)
+    rng=random.Random(25199)
+    values=[]
+    for _ in range(samples):
+        picked=[keys[rng.randrange(len(keys))] for _ in keys]
+        sample=[row for key in picked for row in grouped[key]]
+        metrics=run_bets(sample,name,threshold)
+        if metrics.get("roi") is not None:
+            values.append(metrics["roi"])
+    values.sort()
+    if not values:
+        return None
+    return {
+        "low":values[int(.025*(len(values)-1))],
+        "high":values[int(.975*(len(values)-1))],
+        "clusters":len(grouped),
+        "samples":len(values),
+        "method":"league + UTC kickoff date cluster bootstrap",
+        "stakeUnit":COSTS["stake"],
+    }
+
 def source_checkout_probe():
     sources=[]
     base=Path(os.environ.get("QBA_UPSTREAM_DIR","/tmp/qba-upstreams"))
@@ -766,10 +809,11 @@ def main():
         for name,threshold in specs:
             train_metrics=run_bets(train,name,threshold)
             test_metrics=run_bets(test,name,threshold)
-            ci=bootstrap_ci(test,name,threshold)
+            event_ci=bootstrap_ci(test,name,threshold)
+            cluster_ci=cluster_bootstrap_ci_strategy(test,name,threshold)
             report["strategies"][name]={"train":train_metrics,"test":test_metrics,
-                "testBootstrap95":ci,"threshold":threshold,
-                "promotionGate":promotion_gate(train_metrics,test_metrics,ci),
+                "testBootstrap95":event_ci,"testClusterBootstrap95":cluster_ci,"threshold":threshold,
+                "promotionGate":promotion_gate(train_metrics,test_metrics,cluster_ci),
                 "method":"one fixed 1-unit selection per event at most; hash-verified Pinnacle pin_open price reduced by 50 bps; 2% commission on net winnings"}
         # Immutable pre-fix report was archived on main before this runner change.
         try:
