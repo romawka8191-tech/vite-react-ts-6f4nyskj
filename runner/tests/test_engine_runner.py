@@ -174,6 +174,13 @@ class RunnerTests(unittest.TestCase):
                 spec.loader.exec_module(adapter)
             finally:
                 sys.argv=old_argv
+        # UTC normalization must be shared by all engines, including offsets
+        # that cross a calendar-day boundary.
+        utc_cluster=adapter.ledger_context({
+            "league":"League A","kickoff":"2026-01-02T00:30:00+02:00"
+        })
+        self.assertEqual(utc_cluster["gameDayUtc"],"2026-01-01")
+        self.assertEqual(utc_cluster["cluster"],"league a|2026-01-01")
         ledger=[]
         for i,(league,day,pnl) in enumerate([
             ("League A","2026-01-01",1.0),("League A","2026-01-01",-1.0),
