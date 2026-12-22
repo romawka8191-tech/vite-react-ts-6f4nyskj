@@ -248,3 +248,53 @@ function parseCsvLine(line) {
   let value = "", quoted = false;
   for (let i = 0; i < line.length; i++) {
     const char = line[i];
+    if (char === '"') {
+      if (quoted && line[i + 1] === '"') { value += '"'; i++; }
+      else quoted = !quoted;
+    } else if (char === "," && !quoted) {
+      fields.push(value); value = "";
+    } else value += char;
+  }
+  fields.push(value);
+  return fields;
+}
+
+export function parseTrainingCsv(csv, mappings) {
+  const lines = csv.replace(/^\uFEFF/, "").split(/\r?\n/).filter(Boolean);
+  if (lines.length < 2) throw new Error("Pinned QuantBet training dataset is empty");
+  const headers = parseCsvLine(lines[0]);
+  const index = Object.fromEntries(headers.map((name, i) => [name, i]));
+  const required = ["date", "league_id", "home_team", "away_team", "home_goals", "away_goals"];
+  if (required.some((name) => !Object.hasOwn(index, name))) throw new Error("Pinned QuantBet training dataset schema mismatch");
+  const history = [];
+  for (const line of lines.slice(1)) {
+    const columns = parseCsvLine(line);
+    const leagueId = String(columns[index.league_id] || "");
+    if (!Object.values(LEAGUE_IDS).includes(leagueId)) continue;
+    const kickoffMs = parseZonedTime(columns[index.date] || "");
+    const homeGoals = Number(columns[index.home_goals]);
+    const awayGoals = Number(columns[index.away_goals]);
+    const home = resolveTeam(columns[index.home_team], mappings);
+    const away = resolveTeam(columns[index.away_team], mappings);
+    if (kickoffMs === null || !Number.isInteger(homeGoals) || !Number.isInteger(awayGoals) || homeGoals < 0 || awayGoals < 0 || !home || !away || home === away) continue;
+    history.push({ leagueId, kickoffMs, home, away, homeGoals, awayGoals, source: "QuantBet pinned training dataset" });
+  }
+  return history.sort((a, b) => a.kickoffMs - b.kickoffMs);
+}
+
+function historyFromResults(results, publishedAtMs, mappings) {
+  const rows = [];
+  for (const result of Object.values(results || {})) {
+    if (!result?.completed || !Array.isArray(result.scores) || !result.home || !result.away) continue;
+    const checkedAtMs = parseZonedTime(result.checkedAt || "");
+    const kickoffMs = parseZonedTime(result.commenceTime || "");
+    const leagueId = LEAGUE_IDS[result.sportKey];
+    if (checkedAtMs === null || kickoffMs === null || checkedAtMs > publishedAtMs || kickoffMs + DAY_MS > publishedAtMs || !leagueId) continue;
+    const homeGoalsRaw = result.scores.find((item) => normTeam(item.name) === normTeam(result.home));
+    const awayGoalsRaw = result.scores.find((item) => normTeam(item.name) === normTeam(result.away));
+    const homeGoals = Number(homeGoalsRaw?.score), awayGoals = Number(awayGoalsRaw?.score);
+    const home = resolveTeam(result.home, mappings), away = resolveTeam(result.away, mappings);
+    if (!homeGoalsRaw || !awayGoalsRaw || !Number.isInteger(homeGoals) || !Number.isInteger(awayGoals) || homeGoals < 0 || awayGoals < 0 || !home || !away || home === away) continue;
+    rows.push({
+      eventId: String(result.eventId || ""), leagueId, kickoffMs, checkedAt: isoUtc(checkedAtMs),
+      home, away, homeGoals, awayGoals, source: result.source || "The Odds API Scores",
