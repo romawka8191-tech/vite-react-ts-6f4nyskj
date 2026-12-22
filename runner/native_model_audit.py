@@ -1039,6 +1039,59 @@ def main() -> None:
         }
         roi_ledgers[source_id] = strategy_ledger(test_serialized, data["quotes"], by_id)
 
+    # Pair every native probability source with FootInsights on the exact same fixtures.
+    paired_forecast_metrics = {}
+    baseline_predictions = predictions["footinsights_baseline"]
+    for source_id, source_predictions in sorted(predictions.items()):
+        if source_id == "footinsights_baseline":
+            continue
+        shared_rows = [
+            event for event in test_serialized
+            if baseline_predictions.get(event["fixture_id"], {}).get("status") == "predicted"
+            and source_predictions.get(event["fixture_id"], {}).get("status") == "predicted"
+        ]
+        if not shared_rows:
+            paired_forecast_metrics[source_id] = {
+                "matched_fixtures": 0,
+                "baseline": None,
+                "model": None,
+                "delta_model_minus_baseline": None,
+            }
+            continue
+        baseline_score = metric_rows(shared_rows, baseline_predictions)
+        model_score = metric_rows(shared_rows, source_predictions)
+        deltas = []
+        for event in shared_rows:
+            fid = event["fixture_id"]
+            bp = baseline_predictions[fid]["p"]
+            mp = source_predictions[fid]["p"]
+            actual = event["actual"]
+            brier_baseline = sum((bp[k] - (1.0 if k == actual else 0.0)) ** 2
+                                 for k in ("home", "draw", "away"))
+            brier_model = sum((mp[k] - (1.0 if k == actual else 0.0)) ** 2
+                              for k in ("home", "draw", "away"))
+            ll_baseline = -math.log(max(1e-12, bp[actual]))
+            ll_model = -math.log(max(1e-12, mp[actual]))
+            deltas.append({
+                "event": event,
+                "brier_delta": brier_model - brier_baseline,
+                "log_loss_delta": ll_model - ll_baseline,
+            })
+        paired_forecast_metrics[source_id] = {
+            "matched_fixtures": len(shared_rows),
+            "baseline": baseline_score,
+            "model": model_score,
+            "delta_model_minus_baseline": {
+                "brier": sum(x["brier_delta"] for x in deltas) / len(deltas),
+                "log_loss": sum(x["log_loss_delta"] for x in deltas) / len(deltas),
+                "brier_iid_bootstrap95": bootstrap_mean([x["brier_delta"] for x in deltas], seed=7411),
+                "log_loss_iid_bootstrap95": bootstrap_mean([x["log_loss_delta"] for x in deltas], seed=7413),
+                "brier_cluster_bootstrap95": cluster_bootstrap_mean(deltas, "brier_delta", seed=18481),
+                "log_loss_cluster_bootstrap95": cluster_bootstrap_mean(deltas, "log_loss_delta", seed=18483),
+                "negative_delta_is_better": True,
+            },
+        }
+
     # Fair paired comparisons use exactly the fixtures with a verified quote and every source forecast.
     core_sources = ["footinsights_baseline", "oddsquant_poisson", "betting_backtester_dixon_coles",
                     "sports_forecasting_native_stacker", "quantbet_neural_stale_features",
@@ -1147,6 +1200,7 @@ def main() -> None:
             "holdout_cutoff_utc": cutoff_iso, "test_quote_coverage": sum(x["fixture_id"] in quote_map for x in test),
         },
         "native_model_results": metrics,
+        "paired_forecast_comparison_vs_footinsights": paired_forecast_metrics,
         "strategy_roi_fixed_unit_same_rules": per_source_roi,
         "paired_roi_same_test_fixtures_and_verified_quotes": {
             "shared_fixtures": len(paired_ids), "sources": paired_roi,
