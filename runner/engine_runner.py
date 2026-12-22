@@ -891,6 +891,23 @@ def main():
         report.get("quantumMasterModel"),
         report.get("specialistResults",{}),
     )
+    # Summarize completeness explicitly: partial source/engine coverage must never be
+    # labelled as a fully completed pipeline stage.
+    source_ready_statuses = {"source_checkout_compiled", "docs_only_source_pinned"}
+    source_ready_count = sum(1 for item in report.get("sources", [])
+                             if item.get("status") in source_ready_statuses)
+    source_count = len(report.get("sources", []))
+    expected_native_engines = {
+        "smart_odds", "backtestbuddy", "betting_backtester",
+        "forecasting_calibration", "quantbet_safe", "quantbet_value", "quantbet_neural",
+    }
+    native_results = report.get("upstreamEngineResults", {})
+    native_engine_count = len(native_results)
+    native_execution_complete = expected_native_engines.issubset(native_results)
+    promotion_results = [native_results.get(engine, {}).get("promotionGate")
+                         for engine in expected_native_engines if engine in native_results]
+    promotion_gates_complete = (native_execution_complete and
+                                all(isinstance(gate, dict) for gate in promotion_results))
     # Publish a typed, auditable result message from every engine to the coordinator.
     # Engines share the run snapshot but do not forward peer predictions to one another.
     report["agentBus"]=build_agent_bus(
@@ -920,12 +937,17 @@ def main():
             },
             "source_checkout_and_license_probe": {
                 "dependsOn": ["run:shared_dataset"],
-                "status": "completed" if report.get("sources") else "unavailable",
-                "sourceCount": len(report.get("sources", [])),
+                "status": ("completed" if source_count and source_ready_count == source_count
+                           else "partial" if source_ready_count else "unavailable"),
+                "sourceCount": source_count,
+                "sourceReadyCount": source_ready_count,
             },
             "point_in_time_snapshot_verification": {
                 "dependsOn": ["pipeline:source_checkout_and_license_probe"],
-                "status": "verified" if (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRowsWithVerifiedPreKickoffAppearance", 0) else "partial_or_unavailable",
+                "status": ("verified" if (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRows", 0)
+                           and (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRowsWithVerifiedPreKickoffAppearance", 0)
+                           == (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRows", 0)
+                           else "partial_or_unavailable"),
                 **(report.get("data", {}).get("tipsSnapshotVerification") or {}),
             },
             "quote_timestamp_validation": {
@@ -950,14 +972,18 @@ def main():
             },
             "native_engine_execution": {
                 "dependsOn": ["pipeline:fixture_matching", "pipeline:source_checkout_and_license_probe"],
-                "status": "executed" if report.get("upstreamEngineResults") else "unavailable",
-                "engineCount": len(report.get("upstreamEngineResults", {})),
+                "status": ("executed" if native_execution_complete
+                           else "partial" if native_engine_count else "unavailable"),
+                "engineCount": native_engine_count,
+                "expectedEngineCount": len(expected_native_engines),
             },
             "promotion_gates": {
                 "dependsOn": ["pipeline:native_engine_execution", "pipeline:strategy_backtests"],
-                "status": "evaluated" if report.get("upstreamEngineResults") else "unavailable",
-                "engineCount": len(report.get("upstreamEngineResults", {})),
-                "passed": sum(1 for item in (report.get("upstreamEngineResults") or {}).values() if (item.get("promotionGate") or {}).get("passed") is True),
+                "status": ("evaluated" if promotion_gates_complete
+                           else "partial" if promotion_results else "unavailable"),
+                "engineCount": native_engine_count,
+                "expectedEngineCount": len(expected_native_engines),
+                "passed": sum(1 for gate in promotion_results if gate.get("eligible") is True),
             },
             "shield_safety_gate": {
                 **report.get("shield", {"status": "blocked", "executionEnabled": False, "realMoneyExecution": False}),
