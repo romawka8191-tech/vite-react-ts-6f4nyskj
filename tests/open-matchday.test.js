@@ -98,7 +98,7 @@ test("builds future fixtures and completed historical results with pinned proven
 
   assert.equal(snapshot.provider, "oladeeayo/open-matchday");
   assert.equal(snapshot.sourceCommit, COMMIT);
-  assert.equal(snapshot.sourceCommitAt, COMMIT_AT);
+  assert.equal(snapshot.sourceCommitAt, "2026-12-22T17:54:16.000Z");
   assert.equal(snapshot.events.length, 2);
   assert.equal(snapshot.diagnostics.duplicateFixtures, 1);
   assert.equal(snapshot.events[0].commenceTime, "2026-12-26T12:30:00.000Z");
