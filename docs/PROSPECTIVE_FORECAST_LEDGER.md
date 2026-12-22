@@ -12,7 +12,7 @@ Settlements are written only when the provider reports a completed event, both t
 
 The initial adapter is the frozen QuantBet native SuperSoccerNet package. Runtime, support mapping, training CSV, and checkpoint identity are SHA-256 pinned. The current adapter accepts five mapped football competitions only: UEFA Champions League, UEFA Europa League, EPL, Brazil Campeonato, and Turkey Super Lig. Unsupported competitions, unknown or ambiguous teams, and missing model support abstain. No market probability is substituted for an independent forecast.
 
-Historical feature inputs use the native QuantBet training cutoff at T−26 hours before kickoff. For live results, both the match kickoff and its checked timestamp must be at or before that feature cutoff; a result checked later is excluded even if it becomes available before publication. The last-five sequence, zero padding, points sum, mean goal difference, neutral importance, and clipping follow the pinned upstream feature contract. Model weights and thresholds are not tuned against this prospective cohort.
+A forecast is not published earlier than its native QuantBet feature cutoff (T−26 hours before kickoff). Both teams must have at least five earlier matches in the same competition. For live results, both the match kickoff and its checked timestamp must be at or before that feature cutoff; a result checked later is excluded even if it becomes available before publication. The last-five sequence, zero padding, points sum, mean goal difference, neutral importance, and clipping follow the pinned upstream feature contract. Model weights and thresholds are not tuned against this prospective cohort.
 
 ## Evaluation policy
 
