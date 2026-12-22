@@ -60,6 +60,7 @@ class RunnerTests(unittest.TestCase):
         grouped,audit=mod.valid_tips([row])
         self.assertEqual(grouped,{})
         self.assertEqual(audit["missing_quote_timestamp"],1)
+        self.assertFalse(audit["sourceHasAnyRecognizedQuoteTimestampColumn"])
 
     def test_market_quotes_require_timestamp_strictly_before_kickoff(self):
         row={"kickoff_utc":"2026-06-01T18:00:00Z","quote_timestamp":"2026-06-01T17:55:00Z",
