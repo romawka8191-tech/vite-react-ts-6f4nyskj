@@ -450,3 +450,53 @@ async function settleExistingForecasts(storage, candidates, results, nowMs) {
       recordType: "forecast_settlement",
       canonicalEventId: id,
       modelVersion: forecast.modelVersion,
+      weightsSha256: forecast.weightsSha256,
+      forecastPath: forecastPath(id),
+      kickoffUtc: forecast.kickoffUtc,
+      settledAt: isoUtc(checkedMs),
+      finalScore: { home: homeGoals, away: awayGoals },
+      outcome,
+      source: result.source || "The Odds API Scores",
+      verified: true,
+    };
+    try {
+      const status = await persistImmutable(storage, settlementPath(id), settlement);
+      if (status === "registered") settled++; else duplicates++;
+    } catch (_) { failed++; }
+  }
+  return { settled, duplicates, pending, failed };
+}
+
+async function defaultBlobStorage() {
+  const sdk = await import("@vercel/blob");
+  return { get: sdk.get, put: sdk.put };
+}
+
+export async function registerIndependentForecasts({ events = [], candidates = [], historicalResults = {}, scannedQuotes = [], now = new Date().toISOString(), storage: suppliedStorage, modelLoader = loadFrozenQuantBetModel } = {}) {
+  const storage = suppliedStorage || await defaultBlobStorage();
+  const nowMs = parseZonedTime(now);
+  if (nowMs === null) throw new TypeError("Forecast publication time must include an explicit timezone");
+  const quotes = await registerQuotes(storage, scannedQuotes, nowMs);
+  const uniqueEvents = buildEventIndex(events);
+  const futureFootball = uniqueEvents.filter((event) => LEAGUE_IDS[event.sportKey] && parseZonedTime(event.commenceTime) !== null && parseZonedTime(event.commenceTime) > nowMs);
+  let model = null;
+  if (futureFootball.length) model = await modelLoader();
+  const liveHistory = model ? historyFromResults(historicalResults, nowMs, model.runtime.maps) : [];
+  const history = model ? combineHistory(model.trainingHistory, liveHistory) : [];
+  const summary = { modelVersion: MODEL_VERSION, scannedEvents: uniqueEvents.length, eligibleFootballEvents: futureFootball.length,
+    published: 0, duplicates: 0, abstained: 0, rejected: 0, failed: 0, quotes, settlements: null };
+  for (const event of futureFootball) {
+    const kickoffMs = parseZonedTime(event.commenceTime);
+    if (kickoffMs === null || nowMs >= kickoffMs) { summary.rejected++; continue; }
+    const leagueId = LEAGUE_IDS[event.sportKey];
+    const home = resolveTeam(event.home, model.runtime.maps);
+    const away = resolveTeam(event.away, model.runtime.maps);
+    if (!home || !away || home === away) { summary.abstained++; continue; }
+    const featureAsOfMs = kickoffMs - 36 * 60 * 60 * 1000;
+    const features = buildQuantBetFeatures(history, home, away, leagueId, featureAsOfMs);
+    const prediction = inferQuantBetProbabilities(model, home, away, leagueId, features);
+    if (prediction.status !== "predicted" || !validProbabilities(prediction.probabilities)) { summary.abstained++; continue; }
+    const id = canonicalEventId(event);
+    const featureSnapshot = {
+      schemaVersion: 1,
+      featureVersion: "epl-last5-regulation-neutral-importance-v1",
