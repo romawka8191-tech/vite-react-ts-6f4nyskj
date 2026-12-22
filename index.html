@@ -600,10 +600,11 @@ async function runStrategyLabUI(){
     runnerReportLoaded=true;
    }
    if(!fastResponse.ok||!fastJson.ok)throw Error(fastJson.error||"Runner-only report is unavailable");
-   status.textContent="Отчёт восьми движков показан. Дополнительно проверяю исторические выборки…";
+   status.textContent="Отчёт Runner загружен. Тяжёлая историческая сверка временно отключена: прежний объединённый запрос превышает лимит Vercel Hobby в 15 секунд. Историческую панель нужно вынести в отдельную задачу.";
   }catch(fastError){
-   status.textContent="Быстрый отчёт Runner недоступен: "+fastError.message+" · пробую полную историческую сверку…";
+   status.textContent="Быстрый отчёт Runner недоступен: "+fastError.message+" · историческая панель не запускается, чтобы не создавать повторные тайм-ауты.";
   }
+  return;
   const params=new URLSearchParams({stake:document.getElementById("labStake").value,commission:document.getElementById("labCommission").value,slippage:document.getElementById("labSlippage").value,bank:document.getElementById("labBank").value});
   const response=await fetch("/api/strategy-lab?"+params.toString(),{cache:"no-store"}),json=await response.json();
   if(!response.ok||!json.ok)throw Error(json.error||"Strategy Lab API error");
@@ -763,7 +764,7 @@ async function runStrategyLabUI(){
   if(runnerReportLoaded)status.textContent="Отчёт восьми движков и исследований загружен. Дополнительная историческая панель недоступна: "+e.message;
   else status.textContent="Ошибка загрузки отчёта: "+e.message;
  }
- finally{button.disabled=false;button.textContent="Обновить отчёт восьми движков"}
+ finally{button.disabled=false;button.textContent="Обновить отчёт Runner"}
 }
 document.getElementById("runStrategyLab").onclick=runStrategyLabUI;
 refreshAgentStatus();
