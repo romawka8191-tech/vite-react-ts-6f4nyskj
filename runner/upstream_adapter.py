@@ -8,6 +8,9 @@ payload=json.loads(Path(input_path).read_text())
 rows=payload["rows"]
 split=int(payload["split"])
 train,test=rows[:split],rows[split:]
+forecast_rows=payload.get("forecastRows",rows)
+forecast_split=int(payload.get("forecastSplit",split))
+forecast_train,forecast_test=forecast_rows[:forecast_split],forecast_rows[forecast_split:]
 OUT=Path(output_path)
 
 def metrics_from_ledger(ledger):
@@ -388,13 +391,32 @@ def run_quantbet_neural(train_rows, test_rows):
 
         scored_train, rejected_train = score_rows(train_rows)
         scored_test, rejected_test = score_rows(test_rows)
+        def forecast_only_metrics(items):
+            if not items:
+                return {"n":0,"hit_rate":None,"brier":None,"log_loss":None,"roi":None}
+            brier_score=0.0; loss=0.0; hits=0
+            for item in items:
+                p=item["p"]; actual=item["actual"]
+                brier_score += sum((p[k]-(1.0 if k==actual else 0.0))**2 for k in ("home","draw","away"))
+                loss -= math.log(max(1e-12,min(1-1e-12,p[actual])))
+                hits += max(p,key=p.get)==actual
+            return {"n":len(items),"hit_rate":hits/len(items),"brier":brier_score/len(items),
+                    "log_loss":loss/len(items),"roi":None}
+        # QuantBet SAFE/VALUE remain strategy overlays and require verified prices.
+        # With forecast-only rows, score the native neural probabilities but do not
+        # invent prices or report a synthetic betting ROI.
         profiles = {}
-        for profile in ("safe", "value"):
-            profiles[profile] = {
-                "train": run_quantbet(scored_train, "train", profile, probability_source="QuantBet native SuperSoccerNet"),
-                "test": run_quantbet(scored_test, "test", profile, probability_source="QuantBet native SuperSoccerNet"),
-            }
-        primary = profiles["safe"]
+        if all("odds" in x for x in scored_train+scored_test):
+            for profile in ("safe", "value"):
+                profiles[profile] = {
+                    "train": run_quantbet(scored_train, "train", profile, probability_source="QuantBet native SuperSoccerNet"),
+                    "test": run_quantbet(scored_test, "test", profile, probability_source="QuantBet native SuperSoccerNet"),
+                }
+            primary = profiles["safe"]
+            train_metrics, test_metrics = primary["train"], primary["test"]
+        else:
+            train_metrics = forecast_only_metrics(scored_train)
+            test_metrics = forecast_only_metrics(scored_test)
         return {
             "engine": "quantbet_neural",
             "status": "executed" if scored_train or scored_test else "no_supported_fixtures",
@@ -410,12 +432,13 @@ def run_quantbet_neural(train_rows, test_rows):
             "qbaScoredFixtures": {"train": len(scored_train), "test": len(scored_test)},
             "rejectedFixtures": {"train": rejected_train, "test": rejected_test},
             "profiles": profiles,
+            "evaluationMode": "native probability quality only; strategy overlays require timestamped executable odds" if not profiles else "native probability and SAFE/VALUE strategy replay",
             "predictions": {
                 "train": [{"fixtureKey": r["fixtureKey"], "kickoff": r["kickoff"], "probabilities": r["p"]} for r in scored_train],
                 "test": [{"fixtureKey": r["fixtureKey"], "kickoff": r["kickoff"], "probabilities": r["p"]} for r in scored_test],
             },
-            "train": primary["train"],
-            "test": primary["test"],
+            "train": train_metrics,
+            "test": test_metrics,
             "sourceDataset": "QuantBet's pinned historical match CSV for model training; QBA post-training fixtures for chronological paper evaluation",
             "selection": "Native SuperSoccerNet probabilities; native SAFE/VALUE filters and fractional-Kelly staking; one selection per event; 50 bps odds haircut and 2% commission",
             "leakageControls": "Only fixtures after the final training-data timestamp plus 36 hours are scored; team form uses only same-competition results available 36 hours before kickoff; unsupported teams/leagues abstain.",
@@ -424,7 +447,7 @@ def run_quantbet_neural(train_rows, test_rows):
 
 def main():
     if engine=="quantbet_neural":
-        result=run_quantbet_neural(train,test)
+        result=run_quantbet_neural(forecast_train,forecast_test)
     elif engine=="forecasting_calibration":
         result=run_forecasting_calibration(train,test)
         result.update({"engine":engine,"status":"executed",
