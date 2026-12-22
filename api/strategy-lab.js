@@ -132,6 +132,18 @@ const number=(v,d,min,max)=>{const n=Number(v);return Number.isFinite(n)?Math.ma
 export default async function handler(req,res){
   res.setHeader("Cache-Control","no-store");
   if(req.method!=="GET")return res.status(405).json({ok:false,error:"Method not allowed"});
+  // Fast, read-only Runner endpoint: no Blob reads, CSV parsing, legacy backtests,
+  // or external benchmark imports. Keeps the eight-engine report available inside
+  // Vercel Hobby's 15-second function limit.
+  if(req.query?.runnerOnly==="1"){
+    try{
+      const pythonRunner=await loadPythonRunner();
+      if(!pythonRunner.available)return res.status(503).json({ok:false,error:pythonRunner.error||"Python Runner report is not available yet.",report:{pythonRunner}});
+      return res.status(200).json({ok:true,report:{pythonRunner}});
+    }catch(error){
+      return res.status(503).json({ok:false,error:String(error?.message||error)});
+    }
+  }
   try{
     const [s,historical,tipsAudit,olympusJournal,footInsights,pythonRunner,multiSportMarketCalibration,multiSportModelTraining]=await Promise.all([read(),loadHistorical(),loadTipsAudit(req.query?.refresh==="1"),loadOlympusJournal(req.query?.refresh==="1"),loadFootInsights(req.query?.refresh==="1"),loadPythonRunner(),loadMultiSportBenchmark(),loadMultiSportModel()]);
     const externalBenchmark=tipsAudit.report;
