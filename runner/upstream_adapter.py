@@ -338,7 +338,9 @@ def run_forecasting_calibration(train_rows, test_rows):
                 else:
                     advisory.append("100+ test bets reached, but positive ROI and drawdown within 50% of the 100-unit reference bank are not both present")
             if test_bets>=500:
+                validation_roi = ((validation_metrics or {}).get("selectedMetrics") or {}).get("roi")
                 final_checks=[
+                    (validation_roi is not None and validation_roi>0,"chronological validation ROI is not positive"),
                     (test_roi is not None and test_roi>0,"untouched test ROI is not positive"),
                     (ci.get("low") is not None and ci["low"]>0,"95% bootstrap lower bound is not above zero"),
                     (drawdown_units<=25,"maximum drawdown exceeds 25% of reference bankroll"),
