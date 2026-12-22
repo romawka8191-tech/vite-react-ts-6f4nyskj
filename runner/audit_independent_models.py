@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Read-only independent-model audit. Produces row-level predictions, strategy ledger and metrics."""
+"""Read-only independent-model audit. Produces row-level predictions, strategy ledger and metrics.
+
+Experiment-only file on audit/independent-engines-20261222; not imported by production Runner.
+"""
 from __future__ import annotations
 import argparse, csv, hashlib, json, math, os, re, sys, tempfile, unicodedata
 from collections import defaultdict
