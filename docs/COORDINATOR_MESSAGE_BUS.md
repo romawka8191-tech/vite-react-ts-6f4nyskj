@@ -44,9 +44,8 @@ The data/evaluation path is:
 2. point-in-time snapshot verification;
 3. quote timestamp validation;
 4. fixture matching;
-5. forecast evaluation and strategy backtests;
-6. native engine execution;
-7. promotion gates;
+5. forecast evaluation, strategy backtests, and native engine execution (parallel branches from the matched snapshot);
+6. promotion gates;
 8. Shield safety gate.
 
 Native engine nodes also depend on their pinned source adapter. QuantBet SAFE/VALUE/NEURAL are separate sub-engine nodes; strategy profiles remain policy modules.
