@@ -1,0 +1,54 @@
+name: QBA Native Model Audit
+
+on:
+  push:
+    branches:
+      - audit/native-models-2026-12-22
+    paths:
+      - "runner/native_model_audit.py"
+      - ".github/workflows/native-model-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qba-native-model-audit
+  cancel-in-progress: false
+
+jobs:
+  native-model-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout isolated audit branch
+        uses: actions/checkout@v4
+        with:
+          ref: audit/native-models-2026-12-22
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install runner bootstrap requirements
+        run: |
+          python -m pip install --upgrade pip
+          python -m py_compile runner/engine_runner.py runner/native_model_audit.py
+
+      - name: Rebuild source evidence and verified quote ledger
+        run: python runner/engine_runner.py
+
+      - name: Run native model comparison and create match-level journal
+        run: python runner/native_model_audit.py
+
+      - name: Upload immutable native audit results
+        uses: actions/upload-artifact@v4
+        with:
+          name: qba-native-model-audit
+          path: |
+            runner/native_model_audit_output/**
+            runner/latest.json
+            runner/tipsaudit_first_appearance.csv
+          if-no-files-found: error
+          retention-days: 30
