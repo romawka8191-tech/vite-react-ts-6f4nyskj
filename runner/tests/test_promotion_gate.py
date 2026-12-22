@@ -31,7 +31,7 @@ class PromotionGateTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "exploratory")
         self.assertIsNone(result["drawdownPctOfReferenceBank"])
-        self.assertIn("maximum drawdown is missing", result["advisory"])
+        self.assertTrue(any("maximum drawdown is missing" in item for item in result["advisory"]))
 
     def test_500_bet_promotion_uses_cluster_interval_not_event_bootstrap(self):
         result = promotion_gate(
