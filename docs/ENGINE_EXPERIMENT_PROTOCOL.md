@@ -102,3 +102,9 @@ The current pinned research register is emitted in every Runner report as `resea
 - Label a result as a hypothesis or external evidence until its data can be independently reproduced on QBA's own chronological cohort.
 - Do not add new studies as extra engines. Keep the eight permanent engine roles and expose research candidates under `researchRegistry.experimentQueue`.
 - A positive ROI claim is not accepted unless it survives executable pre-kickoff prices, full costs, point-in-time controls, cluster uncertainty and forward replication.
+
+
+### Additional xG source review
+
+- **StatsBomb Open Data** is a potential small research-only source. The pinned repository revision is `4b73468fc5b0f1950f9f66fada70ad3a4f9327cb`; its README says selected competitions/seasons may be used for research with StatsBomb attribution and logo. The GitHub API reports `NOASSERTION` rather than an SPDX license, and the source requires compliance with the StatsBomb User Agreement/registration. The pinned tree contains 80 competition-season match files and 4,235 event JSON files, including selected Bundesliga, La Liga and Champions League seasons. It is not a broad or current live feed. The Runner does not download or consume it until the terms and registration requirement are reviewed.
+- **Football-Data.co.uk** currently states that its free files are for private betting/academic research, manual download or light automated downloads no more than twice weekly; it excludes automated bots and AI data-training projects. This source is therefore not used by the autonomous Runner. Any manually downloaded data would need to be restricted to permitted private research and must not be repurposed as an automated production feed.
