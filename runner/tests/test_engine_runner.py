@@ -53,6 +53,27 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(mod.norm_team("Arsenal FC"),"arsenal")
         self.assertEqual(mod.norm_team("Atlético de Madrid"),"atletico de madrid")
 
+    def test_market_quotes_without_real_pre_kickoff_timestamp_are_rejected(self):
+        row={"kickoff_utc":"2026-06-01T18:00:00Z","home":"Alpha","away":"Beta","result":"1",
+             "fair_prob_home":"0.5","fair_prob_draw":"0.25","fair_prob_away":"0.25",
+             "best_soft_home":"2.0","best_soft_draw":"3.5","best_soft_away":"4.0"}
+        grouped,audit=mod.valid_tips([row])
+        self.assertEqual(grouped,{})
+        self.assertEqual(audit["missing_quote_timestamp"],1)
+
+    def test_market_quotes_require_timestamp_strictly_before_kickoff(self):
+        row={"kickoff_utc":"2026-06-01T18:00:00Z","quote_timestamp":"2026-06-01T17:55:00Z",
+             "home":"Alpha","away":"Beta","result":"1","fair_prob_home":"0.5",
+             "fair_prob_draw":"0.25","fair_prob_away":"0.25","best_soft_home":"2.0",
+             "best_soft_draw":"3.5","best_soft_away":"4.0"}
+        grouped,audit=mod.valid_tips([row])
+        self.assertEqual(audit["eligible_quotes"],1)
+        self.assertEqual(grouped[("alpha","beta")][0]["quote_timestamp"].isoformat(),"2026-06-01T17:55:00+00:00")
+        row["quote_timestamp"]="2026-06-01T18:00:00Z"
+        grouped,audit=mod.valid_tips([row])
+        self.assertEqual(grouped,{})
+        self.assertEqual(audit["quote_not_pre_kickoff"],1)
+
     def test_costed_fixed_stake_backtest(self):
         rows=[{"actual":"home","p":{"home":.7,"draw":.2,"away":.1},"market_p":{"home":.6,"draw":.25,"away":.15},
                "odds":{"home":2.0,"draw":3.5,"away":6.0}}]
