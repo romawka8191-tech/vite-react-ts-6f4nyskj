@@ -121,11 +121,22 @@ function runnerVersionSupported(value){
 }
 async function loadPythonRunner(){
  try{
-  const response=await fetch(PYTHON_RUNNER_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"}});
+  // GitHub raw can serve a stale CDN object even when Cache-Control: no-cache is sent.
+  // A unique query key plus fetch cache:no-store makes each Strategy Lab refresh
+  // read the currently published immutable runner-results branch.
+  const requestUrl=PYTHON_RUNNER_URL+"?qba_refresh="+Date.now();
+  const response=await fetch(requestUrl,{
+   cache:"no-store",
+   headers:{
+    "User-Agent":"Quantum-Betting-Analytics/1.0",
+    "Cache-Control":"no-cache, no-store, max-age=0",
+    "Pragma":"no-cache"
+   }
+  });
   if(!response.ok)return {available:false,status:"waiting_for_first_run",httpStatus:response.status};
   const report=await response.json();
   if(report.schemaVersion!=="1.0"||!runnerVersionSupported(report.runnerVersion)||report.mode!=="paper_research_only"||report.realMoneyExecution!==false||report.executionEnabled!==false)throw Error("Python Runner report is stale or failed safety contract validation.");
-  return {available:true,status:"report_available",reportUrl:PYTHON_RUNNER_URL,...report};
+  return {available:true,status:"report_available",reportUrl:PYTHON_RUNNER_URL,fetchedFrom:requestUrl,...report};
  }catch(e){return {available:false,status:"unavailable",error:String(e?.message||e)};}
 }
 const number=(v,d,min,max)=>{const n=Number(v);return Number.isFinite(n)?Math.max(min,Math.min(max,n)):d};

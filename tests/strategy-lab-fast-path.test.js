@@ -17,7 +17,14 @@ test("Runner-only API branch returns before legacy historical data loads", () =>
   assert.doesNotMatch(block, /loadHistorical\(\)|loadTipsAudit\(|loadOlympusJournal\(|loadFootInsights\(/);
 });
 
-test("Strategy Lab displays Python Runner output before requesting the slow legacy report", () => {
+
+test("Runner loader bypasses stale raw GitHub CDN cache on every refresh", () => {
+  assert.match(api, /PYTHON_RUNNER_URL\s*\+\s*["']\?qba_refresh=["']\s*\+\s*Date\.now\(\)/);
+  assert.match(api, /cache:\s*["']no-store["']/);
+  assert.match(api, /["']Cache-Control["']:\s*["']no-cache, no-store, max-age=0["']/);
+  assert.match(api, /["']Pragma["']:\s*["']no-cache["']/);
+});
+\ntest("Strategy Lab displays Python Runner output before requesting the slow legacy report", () => {
   const fastFetch = html.indexOf('fetch("/api/strategy-lab?runnerOnly=1"');
   const fullFetch = html.indexOf('fetch("/api/strategy-lab?"+params.toString()');
   assert.ok(fastFetch >= 0, "fast Runner fetch must be present");
