@@ -350,8 +350,6 @@ async function persistImmutable(storage, path, record) {
     throw error;
   }
 }
-  }
-}
 
 function buildEventIndex(rows) {
   const events = new Map();
