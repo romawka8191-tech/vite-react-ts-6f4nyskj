@@ -547,7 +547,7 @@ def source_checkout_probe():
                     package_arg=str(project_root)+("[dev]" if spec.get("installExtra")=="dev" else "")
                     install_args=(["pytest",*spec.get("extraPip",[])] if spec["probe"]=="source_test_only" else
                                   ["-e",package_arg,"pytest","pytest-asyncio",*spec.get("extraPip",[])])
-                    install=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check",*install_args],capture_output=True,text=True,timeout=1800)
+                    install=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check",*install_args],capture_output=True,text=True,timeout=900)
                     if install.returncode!=0:
                         item["dependenciesInstalled"]=False
                         item["testStatus"]="dependency_install_failed"
