@@ -263,7 +263,64 @@ def run_forecasting_calibration(train_rows, test_rows):
     final_calibrated=calibrate(final_base,X_cal,y_cal)
     test_probs=full_probabilities(final_calibrated,X_test)
     test_metrics=score(test_rows,test_probs,"chronological_holdout")
+
+    # Separate outcome model trained only on chronological training fixtures.
+    # It learns calibrated outcome probabilities from pre-kickoff model, market,
+    # and price features; the strategy layer then evaluates net expected value.
+    # The untouched chronological test set is never used for fitting or threshold tuning.
+    def profit_features(rows):
+        matrix=[]
+        for r in rows:
+            model_p=[float(r["p"][k]) for k in keys]
+            market_p=[float(r["market_p"][k]) for k in keys]
+            adjusted_odds=[float(r["odds"][k])*(1-.005) for k in keys]
+            edge=[model_p[i]*adjusted_odds[i]-1.0 for i in range(3)]
+            matrix.append(model_p+market_p+adjusted_odds+edge)
+        return np.asarray(matrix,dtype=float)
+
+    profit_model_result={"status":"not_trained","reason":None}
+    if len(train_rows)>=150 and len(np.unique(y_train))==3 and len(np.unique(y_test))==3:
+        try:
+            from sklearn.pipeline import make_pipeline
+            from sklearn.preprocessing import StandardScaler
+            profit_model=make_pipeline(
+                StandardScaler(),
+                LogisticRegression(C=0.1,max_iter=3000,random_state=42)
+            )
+            profit_model.fit(profit_features(train_rows),y_train)
+            raw_profit_probs=profit_model.predict_proba(profit_features(test_rows))
+            profit_probs=np.zeros((len(test_rows),3),dtype=float)
+            fitted_classes=profit_model.named_steps["logisticregression"].classes_
+            for j,klass in enumerate(fitted_classes):
+                profit_probs[:,int(klass)]=raw_profit_probs[:,j]
+            profit_model_metrics=score(test_rows,profit_probs,"untouched_chronological_holdout")
+            profit_model_result={
+                "status":"trained_and_tested",
+                "model":"StandardScaler + regularized multiclass LogisticRegression (C=0.1)",
+                "trainingRows":len(train_rows),
+                "testRows":len(test_rows),
+                "featureSet":["FootInsights home/draw/away probabilities",
+                              "TipsAudit fair market home/draw/away probabilities",
+                              "verified Pinnacle home/draw/away odds after 50 bps haircut",
+                              "three model-probability x adjusted-odds expected-value features"],
+                "target":"settled 1X2 outcome; not direct future-profit labels",
+                "selectionPolicy":"select highest positive expected-value outcome only when model probability x adjusted odds - 1 >= 2%; one selection per event; 2% commission on positive winnings",
+                "probabilityAndProfitMetrics":profit_model_metrics,
+                "fitScope":"training partition only; no test fitting, no test threshold search",
+                "promotionGate":{"eligible":False,"status":"blocked",
+                    "reasons":["requires at least 500 untouched test bets",
+                               "requires positive ROI with 95% bootstrap lower bound above zero",
+                               "requires validation on at least two independent datasets"]}
+            }
+        except Exception as exc:
+            profit_model_result={"status":"training_failed","reason":str(exc)[:400]}
+    else:
+        profit_model_result={"status":"insufficient_training_coverage",
+            "trainingRows":len(train_rows),"testRows":len(test_rows),
+            "reason":"Need at least 150 training rows and all three outcomes in both chronological partitions."}
+
     return {
+        "profitabilityModel":profit_model_result,
         "library":"sports-forecasting-platform",
         "libraryVersion":"pinned-source",
         "nativeModules":["bip.train.calibration.calibrate","bip.train.walkforward.WalkForwardSplitter","bip.train.backtest.simulate_pick"],
