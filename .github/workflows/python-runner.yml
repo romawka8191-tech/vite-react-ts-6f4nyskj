@@ -122,3 +122,32 @@ jobs:
           git add latest.json tipsaudit_first_appearance.csv
           git commit -m "Publish QBA Python Runner report"
           git push origin HEAD:runner-results --force
+
+  evaluate-prospective-ledger:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: run-engines
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout QBA
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Export and score the independent prospective ledger
+        env:
+          QBA_FORECAST_EXPORT_URL: ${{ vars.QBA_FORECAST_EXPORT_URL }}
+        run: |
+          set -euo pipefail
+          BASE_URL="${QBA_FORECAST_EXPORT_URL:-https://quantum-betting-analytics.vercel.app/api/forecast-export}"
+          python runner/export_prospective_forecasts.py --base-url "$BASE_URL" --out runner/prospective_forecast_evaluation.json
+      - name: Upload prospective ledger evaluation separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: qba-prospective-forecast-evaluation
+          path: |
+            runner/prospective_forecast_evaluation.json
+            /tmp/qba-prospective-ledgers/*.jsonl
+          if-no-files-found: error
+          retention-days: 90
