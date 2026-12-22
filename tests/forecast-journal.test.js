@@ -58,3 +58,53 @@ function fakeModel() {
   return {
     runtime: { maps, weights },
     trainingHistory: [],
+    support: { teams: { Alpha: { count: 20 }, Beta: { count: 18 } } },
+    metadata: {
+      sourceCommit: "a0c232493f9946d1795cca8af1bf8eff89180172",
+      vendoredSourceCommit: "e88528ccb39e273983158df9d2e8eeae228b6c61",
+      weightsSha256: MODEL_WEIGHTS_SHA256,
+      mappingsSha256: "3dae26990a2dd7f9d1e1949c4dc0a4af3f68a648ccb45453e6e5731d24fb7778",
+      runtimeSha256: "ff5e87efc1bca9ef8ee2a38bccf1e097ea7012eae9cae0ed35cdc7bcefd319fd",
+      supportSha256: "8441ea8b4ad74fbe5b376f52e76ab467b3e39d0c754a76212548d2faeaf7173b",
+    },
+  };
+}
+
+const event = {
+  eventId: "fixture-123", sportKey: "soccer_epl", sportTitle: "Premier League",
+  home: "Alpha", away: "Beta", commenceTime: "2026-12-25T17:00:00Z",
+};
+const historicalResults = {
+  old1: {
+    eventId: "old1", sportKey: "soccer_epl", home: "Alpha", away: "Beta",
+    commenceTime: "2026-12-20T15:00:00Z", checkedAt: "2026-12-21T10:00:00Z",
+    completed: true, scores: [{ name: "Alpha", score: 2 }, { name: "Beta", score: 1 }], source: "The Odds API Scores",
+  },
+};
+
+
+test("canonical event identifiers and deterministic storage paths are stable", () => {
+  const id = _test.canonicalEventId(event);
+  assert.equal(id, "the-odds-api:soccer_epl:fixture-123");
+  assert.match(_test.forecastPath(id), new RegExp(`^forecast-ledger/v1/${MODEL_VERSION}/[a-f0-9]{48}\\.json$`));
+  assert.match(_test.settlementPath(id), /^forecast-settlements\/v1\//);
+});
+
+test("feature snapshots exclude results checked after publication and sort form chronologically", () => {
+  const history = [
+    { leagueId: "39", kickoffMs: Date.parse("2026-12-20T15:00:00Z"), home: "Alpha", away: "Beta", homeGoals: 2, awayGoals: 1 },
+    { leagueId: "39", kickoffMs: Date.parse("2026-12-21T15:00:00Z"), home: "Beta", away: "Alpha", homeGoals: 0, awayGoals: 2 },
+  ];
+  const features = buildQuantBetFeatures(history, "Alpha", "Beta", "39", Date.parse("2026-12-24T00:00:00Z"));
+  assert.equal(features.homeHistoryCount, 2);
+  assert.equal(features.awayHistoryCount, 2);
+  assert.equal(features.sequence.length, 5);
+  assert.deepEqual(features.sequence[4], [2, 0, 0, 2]);
+});
+
+
+test("training CSV loader keeps only checksum-verified model competitions and mapped teams", () => {
+  const csv = "date,league_id,home_team,away_team,home_goals,away_goals\n2026-01-01 12:00:00+00:00,39,Alpha,Beta,2,1\n2026-01-02 12:00:00+00:00,999,Alpha,Beta,0,0\n";
+  const history = parseTrainingCsv(csv, fakeModel().runtime.maps);
+  assert.equal(history.length, 1);
+  assert.equal(history[0].leagueId, "39");
