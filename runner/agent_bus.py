@@ -71,6 +71,7 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
     research_components = research_components or {}
     pipeline_components = pipeline_components or {}
     team_agents = (agent_team or {}).get("agents") or {}
+    source_ids = {source.get("id") for source in sources if isinstance(source, dict) and source.get("id")}
     context = {
         "runId": str(run_context.get("runId") or "unversioned-run"),
         "datasetSnapshotSha256": run_context.get("datasetSnapshotSha256"),
@@ -110,17 +111,23 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
             agent.get("status", "unavailable"), agent.get("sourceCommit"),
             "top_level_agent",
             output.get("independentForecasts", 0) if isinstance(output, dict) else 0,
-            ["run:shared_dataset"],
+            ["run:shared_dataset"] + (["source:" + agent_id] if agent_id in source_ids else []),
             agent.get("limitations", []),
         )
 
     # All native engine adapters, including QuantBet SAFE/VALUE/NEURAL etc.
     for engine_id, output in engine_results.items():
+        source_for_engine = ("forecasting_platform" if engine_id == "forecasting_calibration"
+                             else "quantbet" if engine_id.startswith("quantbet_")
+                             else engine_id)
+        engine_dependencies = ["run:shared_dataset"]
+        if source_for_engine in source_ids:
+            engine_dependencies.append("source:" + source_for_engine)
         register(
             "engine:" + engine_id, engine_id, "native_engine_output", output,
             _status(output), None, "native_engine",
             output.get("independentForecasts", 0) if isinstance(output, dict) else 0,
-            ["run:shared_dataset"],
+            engine_dependencies,
         )
         # Profiles are separate policy modules, not independent forecast models.
         profiles = output.get("profiles", {}) if isinstance(output, dict) else {}
@@ -137,7 +144,8 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
         register(
             "specialist:" + specialist_id, specialist_id,
             "specialist_quality_or_data_task", output, _status(output),
-            None, "specialist", 0, ["run:shared_dataset"],
+            None, "specialist", 0,
+            ["run:shared_dataset"] + (["source:" + specialist_id] if specialist_id in source_ids else []),
         )
 
     for source in sources:
@@ -185,7 +193,7 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
             "pipeline:" + str(component_id), str(component_id),
             "runtime_pipeline_stage", component,
             _status(component), None, "pipeline_component", 0,
-            ["run:shared_dataset"],
+            (component.get("dependsOn") or ["run:shared_dataset"]) if isinstance(component, dict) else ["run:shared_dataset"],
             (component.get("notes", []) if isinstance(component, dict) else []),
         )
 
