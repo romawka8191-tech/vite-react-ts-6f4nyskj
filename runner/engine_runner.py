@@ -363,13 +363,13 @@ def promotion_gate(train, test, ci, independent_datasets=1):
     return {"eligible":False if reasons else True,"status":"blocked" if reasons else "candidate_for_manual_paper_review",
             "reasons":reasons,"policy":"QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"}
 
-def build_quantum_master_model(joined, split, engine_results):
-    """Equal-weight blend of genuinely separate pre-match forecasts; no learned meta-weights."""
+def build_quantum_master_model(forecast_rows, split, engine_results):
+    """Diagnostic forecast comparison only; never infer strategy ROI without verified prices."""
     neural = engine_results.get("quantbet_neural", {})
     prediction_sets = neural.get("predictions", {})
     def evaluate(rows, predictions, phase):
         by_key = {x.get("fixtureKey"): x.get("probabilities") for x in predictions if x.get("fixtureKey")}
-        blended = []
+        blended, baseline = [], []
         for row in rows:
             key = row["home"] + "|" + row["away"] + "|" + row["kickoff"].isoformat()
             q = by_key.get(key)
@@ -380,41 +380,36 @@ def build_quantum_master_model(joined, split, engine_results):
             if not math.isfinite(total) or total <= 0:
                 continue
             probs = {k: v / total for k, v in probs.items()}
-            item = {**row, "p": probs}
-            item["master_pick"] = max(("home", "draw", "away"), key=lambda k: probs[k])
-            blended.append(item)
-        forecast = forecast_metrics(blended, "p", "master_pick")
-        strategy = run_bets(blended, "value_edge_2pct", .02)
-        ci = bootstrap_ci(blended, "value_edge_2pct", .02, samples=2000)
-        baseline_rows = [{**x, "p": x["p_foot"]} for x in blended]
-        baseline_strategy = run_bets(baseline_rows, "value_edge_2pct", .02)
-        baseline_ci = bootstrap_ci(baseline_rows, "value_edge_2pct", .02, samples=2000)
-        return {"phase": phase, "matchedForecasts": len(blended), "forecast": forecast,
-                "strategy": strategy, "bootstrap95": ci,
-                "footInsightsBaseline": forecast_metrics(blended, "p_foot", "foot_pick") if blended else None,
-                "footInsightsBaselineStrategy": baseline_strategy,
-                "footInsightsBaselineBootstrap95": baseline_ci}
-    # Keep the original FootInsights probabilities for same-fixture baseline comparison.
-    train_rows = [{**x, "p_foot": x["p"], "foot_pick": x["pick"]} for x in joined[:split]]
-    test_rows = [{**x, "p_foot": x["p"], "foot_pick": x["pick"]} for x in joined[split:]]
-    train = evaluate(train_rows, prediction_sets.get("train", []), "chronological_train_overlap")
-    test = evaluate(test_rows, prediction_sets.get("test", []), "untouched_chronological_test")
-    gate = promotion_gate(train["strategy"], test["strategy"], test["bootstrap95"], independent_datasets=1)
-    status = "evaluated_insufficient_sample" if test["matchedForecasts"] else "waiting_for_independent_forecast_overlap"
+            item = {**row, "p_blend": probs, "blend_pick": max(probs, key=probs.get)}
+            baseline_item = {**row, "p_foot": row["p"], "foot_pick": row["pick"]}
+            blended.append(item); baseline.append(baseline_item)
+        return {"phase":phase,"matchedForecasts":len(blended),
+                "blend":forecast_metrics(blended,"p_blend","blend_pick") if blended else forecast_metrics([],"p","pick"),
+                "footInsightsBaseline":forecast_metrics(baseline,"p_foot","foot_pick") if baseline else forecast_metrics([],"p","pick")}
+    train = evaluate(forecast_rows[:split], prediction_sets.get("train", []), "chronological_train_overlap")
+    test = evaluate(forecast_rows[split:], prediction_sets.get("test", []), "untouched_chronological_test")
+    blend_metrics=test["blend"]; base_metrics=test["footInsightsBaseline"]
+    delta={}
+    for metric in ("brier","log_loss"):
+        if blend_metrics.get(metric) is not None and base_metrics.get(metric) is not None:
+            delta[metric]=round(blend_metrics[metric]-base_metrics[metric],6)
     return {
-        "name": "Quantum Master Model",
-        "status": status,
-        "method": "equal-weight blend of FootInsights pre-kickoff probabilities and native QuantBet SuperSoccerNet probabilities",
-        "metaLearner": "not trained; fixed 50/50 blend prevents fitting weights on the small overlap",
-        "independentForecastSources": ["FootInsights", "QuantBet SuperSoccerNet"],
-        "train": train, "test": test, "promotionGate": gate,
-        "limitations": [
-            "Only fixtures scored by both forecast sources are included; unsupported QuantBet fixtures abstain.",
-            "The overlap is too small for a reliable profitability claim or production promotion.",
-            "OddsQuant and backtest libraries are execution/research agents, not independent probability forecasts.",
-            "The calibration adapter reuses FootInsights probabilities and is not counted as an independent model.",
-        ],
-        "executionEnabled": False, "realMoneyExecution": False,
+        "name":"Quantum Master Model",
+        "status":"evaluated_forecast_only" if test["matchedForecasts"] else "waiting_for_independent_forecast_overlap",
+        "method":"diagnostic 50/50 blend of FootInsights and native QuantBet probabilities; no strategy selection or staking",
+        "metaLearner":"disabled; blend is a diagnostic only and cannot be promoted unless it beats both inputs on untouched out-of-sample forecasts",
+        "independentForecastSources":["FootInsights","QuantBet SuperSoccerNet"],
+        "train":train,"test":test,"testForecastDeltaVsFootInsights":delta,
+        "strategyStatus":"blocked_no_verified_timestamped_prices",
+        "promotionGate":{"eligible":False,"status":"blocked",
+            "reasons":["forecast-only comparison cannot establish betting profitability",
+                       "verified timezone-aware pre-kickoff bookmaker prices are unavailable",
+                       "ensemble must beat its constituent baseline on untouched data before further consideration"]},
+        "limitations":["Forecast skill and strategy ROI are separate experiments.",
+                       "No quote timestamp means no strategy ROI, CLV, or executable-price claim.",
+                       "A 50/50 blend is diagnostic only; it is not automatically preferred.",
+                       "OddsQuant and backtest libraries remain research/strategy agents, not independent probability forecasts."],
+        "executionEnabled":False,"realMoneyExecution":False
     }
 
 def main():
@@ -459,7 +454,7 @@ def main():
                 "method":"one fixed 1-unit selection per event at most; best-soft price reduced by 50 bps; 2% commission on net winnings"}
         if not joined:report["data"]["status"]="no_exact_overlap"
         report["upstreamEngineResults"]=run_native_upstream_adapters(report,joined,cut,foot,forecast_cut)
-        report["quantumMasterModel"]=build_quantum_master_model(joined,cut,report["upstreamEngineResults"])
+        report["quantumMasterModel"]=build_quantum_master_model(foot,forecast_cut,report["upstreamEngineResults"])
         for engine_result in report["upstreamEngineResults"].values():
             if engine_result.get("profiles"):
                 for profile_result in engine_result["profiles"].values():
