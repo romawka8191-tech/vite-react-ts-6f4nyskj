@@ -49,6 +49,33 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(dropped, 1)
         self.assertEqual(unique[0]["version"], "latest")
 
+    def test_first_public_commit_is_checked_against_csv_hash_and_all_timestamps(self):
+        from datetime import datetime, timezone
+        row={"id":"101","hash":"0123456789abcdef","kickoff_utc":"2026-06-01T18:00:00Z",
+             "pin_filled_at_utc":"2026-06-01T17:00:00Z","logged_before_kickoff":True}
+        index={"101":{"0123456789abcdef"}}
+        good=mod.evaluate_tipsaudit_first_appearance(row,datetime(2026,6,1,17,5,tzinfo=timezone.utc),index)
+        self.assertTrue(good["accepted"])
+        late=mod.evaluate_tipsaudit_first_appearance(row,datetime(2026,6,1,18,0,tzinfo=timezone.utc),index)
+        self.assertIn("public_appearance_not_before_kickoff",late["reasons"])
+        bad_hash=mod.evaluate_tipsaudit_first_appearance(row,datetime(2026,6,1,17,5,tzinfo=timezone.utc),{"101":{"ffffffffffffffff"}})
+        self.assertIn("csv_hash_mismatch",bad_hash["reasons"])
+        no_flag={**row,"logged_before_kickoff":False}
+        rejected=mod.evaluate_tipsaudit_first_appearance(no_flag,datetime(2026,6,1,17,5,tzinfo=timezone.utc),index)
+        self.assertIn("missing_logged_before_kickoff",rejected["reasons"])
+
+    def test_first_public_appearance_uses_first_snapshot_row_not_later_fill(self):
+        from datetime import datetime, timezone
+        row={"id":"102","hash":"abcdef0123456789","kickoff_utc":"2026-06-01T18:00:00Z",
+             "logged_at_utc":"2026-06-01T17:00:00Z","logged_before_kickoff":True}
+        result=mod.evaluate_tipsaudit_first_appearance(
+            row,datetime(2026,6,1,17,5,tzinfo=timezone.utc),{"102":{"abcdef0123456789"}})
+        self.assertIn("missing_fill_timestamp_field",result["reasons"])
+        later_fill={**row,"pin_filled_at_utc":"2026-06-01T17:10:00Z"}
+        result=mod.evaluate_tipsaudit_first_appearance(
+            later_fill,datetime(2026,6,1,17,5,tzinfo=timezone.utc),{"102":{"abcdef0123456789"}})
+        self.assertIn("public_commit_before_quote_time",result["reasons"])
+
     def test_quote_timestamp_requires_explicit_timezone(self):
         self.assertIsNotNone(mod.parse_time_with_timezone("2026-06-01T17:55:00Z"))
         self.assertIsNone(mod.parse_time_with_timezone("2026-06-01T17:55:00"))
