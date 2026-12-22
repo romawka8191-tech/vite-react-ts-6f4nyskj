@@ -643,7 +643,8 @@ def promotion_gate(train, test, cluster_ci, independent_datasets=1):
     bets=int(test.get("bets",test.get("n",0)) or 0)
     train_roi=train.get("roi")
     roi=test.get("roi")
-    drawdown=float(test.get("max_drawdown_units",test.get("maxDrawdownUnits",0)) or 0)
+    raw_drawdown=test.get("max_drawdown_units",test.get("maxDrawdownUnits"))
+    drawdown=float(raw_drawdown) if raw_drawdown is not None else None
     drawdown_pct=drawdown
     lower=(cluster_ci or {}).get("low")
     reasons=[]
@@ -659,7 +660,7 @@ def promotion_gate(train, test, cluster_ci, independent_datasets=1):
         stage2_checks=[
             (train_roi is not None and train_roi > 0, "training ROI is not positive"),
             (roi is not None and roi > 0, "untouched test ROI is not positive"),
-            (drawdown_pct <= 50, "maximum drawdown exceeds 50% of reference bankroll"),
+            (drawdown_pct is not None and drawdown_pct <= 50, "maximum drawdown is missing or exceeds 50% of reference bankroll"),
         ]
         failed=[message for passed,message in stage2_checks if not passed]
         if not failed:
@@ -672,7 +673,7 @@ def promotion_gate(train, test, cluster_ci, independent_datasets=1):
             (train_roi is not None and train_roi > 0, "training ROI is not positive"),
             (roi is not None and roi > 0, "untouched test ROI is not positive"),
             (lower is not None and lower > 0, "league-day cluster-bootstrap 95% lower bound is not above zero"),
-            (drawdown_pct <= 25, "maximum drawdown exceeds 25% of reference bankroll"),
+            (drawdown_pct is not None and drawdown_pct <= 25, "maximum drawdown is missing or exceeds 25% of reference bankroll"),
         ]
         failed=[message for passed,message in final_checks if not passed]
         if not failed:
@@ -689,7 +690,7 @@ def promotion_gate(train, test, cluster_ci, independent_datasets=1):
         "sampleBets":bets,
         "trainRoi":train_roi,
         "testRoi":roi,
-        "drawdownPctOfReferenceBank":round(drawdown_pct,4),
+        "drawdownPctOfReferenceBank":round(drawdown_pct,4) if drawdown_pct is not None else None,
         "clusterBootstrap95":cluster_ci,
         "uncertaintyMethod":"league + UTC kickoff date cluster bootstrap" if cluster_ci else None,
         "reasons":reasons,
