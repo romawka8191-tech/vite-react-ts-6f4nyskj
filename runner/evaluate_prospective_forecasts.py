@@ -88,3 +88,93 @@ def cluster_bootstrap(rows: list[dict[str, Any]], metric: str, iterations: int =
                 "reason": "fewer_than_two_competition_utc_day_clusters", "method": "cluster_percentile_bootstrap"}
 
     rng = random.Random(seed)
+    values = []
+    for _ in range(iterations):
+        sample = []
+        for _ in keys:
+            sample.extend(clusters[keys[rng.randrange(len(keys))]])
+        if metric == "roi":
+            stake = sum(x["stake"] for x in sample)
+            total = sum(x["pnl"] for x in sample)
+            if stake:
+                values.append(total / stake)
+        elif metric == "brier":
+            values.append(sum(x["brier"] for x in sample) / len(sample))
+        elif metric == "log_loss":
+            values.append(sum(x["log_loss"] for x in sample) / len(sample))
+        else:
+            raise ValueError(f"Unsupported bootstrap metric: {metric}")
+    interval = _interval(values)
+    return {**(interval or {"low": None, "high": None}), "clusters": len(keys),
+            "samples": len(values), "iterations": iterations, "method": "competition_x_utc_game_day_cluster_percentile_bootstrap", "seed": seed}
+
+
+def evaluate_forecast_ledgers(
+    forecasts: list[dict[str, Any]],
+    odds_snapshots: list[dict[str, Any]],
+    settlements: list[dict[str, Any]],
+    commission_pct: float = DEFAULT_COMMISSION_PCT,
+    slippage_bps: int = DEFAULT_SLIPPAGE_BPS,
+    bootstrap_iterations: int = DEFAULT_BOOTSTRAPS,
+    seed: int = DEFAULT_SEED,
+) -> dict[str, Any]:
+    if not 0 <= commission_pct <= 20 or not 0 <= slippage_bps <= 500:
+        raise ValueError("Invalid cost settings")
+    forecasts_by_key = {}
+    invalid_forecasts = 0
+    for row in forecasts:
+        if row.get("recordType") != "independent_model_forecast" or row.get("status") != "published" or row.get("immutable") is not True:
+            invalid_forecasts += 1
+            continue
+        event_id, model_version = _forecast_key(row)
+        kickoff, published = parse_time(row.get("kickoffUtc")), parse_time(row.get("publishedAt"))
+        weights_sha = str(row.get("weightsSha256") or "")
+        feature_sha = str(row.get("featureSnapshotSha256") or "")
+        if not event_id or not model_version or kickoff is None or published is None or published >= kickoff or not _valid_probability_vector(row.get("probabilities")) or not WEIGHT_SHA256_RE.fullmatch(weights_sha) or not WEIGHT_SHA256_RE.fullmatch(feature_sha):
+            invalid_forecasts += 1
+            continue
+        if (event_id, model_version) in forecasts_by_key:
+            raise ValueError(f"Duplicate immutable forecast for {event_id} / {model_version}")
+        forecasts_by_key[(event_id, model_version)] = row
+
+    settlements_by_key = {}
+    for row in settlements:
+        if row.get("recordType") != "forecast_settlement" or row.get("verified") is not True or row.get("outcome") not in OUTCOMES:
+            continue
+        key = _forecast_key(row)
+        if key in settlements_by_key:
+            raise ValueError(f"Duplicate settlement for {key[0]} / {key[1]}")
+        settled_at, kickoff = parse_time(row.get("settledAt")), parse_time(row.get("kickoffUtc"))
+        score = row.get("finalScore") or {}
+        if settled_at is None or kickoff is None or settled_at < kickoff or not all(isinstance(score.get(k), int) and score.get(k) >= 0 for k in ("home", "away")):
+            continue
+        actual = "home" if score["home"] > score["away"] else "away" if score["home"] < score["away"] else "draw"
+        if actual != row.get("outcome"):
+            raise ValueError(f"Settlement outcome / score mismatch for {key[0]}")
+        settlements_by_key[key] = row
+
+    quotes_by_event_outcome: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    invalid_quotes = 0
+    for row in odds_snapshots:
+        if row.get("recordType") != "odds_snapshot" or not row.get("canonicalEventId") or row.get("selection") not in OUTCOMES:
+            invalid_quotes += 1
+            continue
+        capture, updated, kickoff = (parse_time(row.get(k)) for k in ("capturedAt", "quoteUpdatedAt", "kickoffUtc"))
+        odds = row.get("decimalOdds")
+        if capture is None or updated is None or kickoff is None or not isinstance(odds, (int, float)) or not math.isfinite(odds) or odds <= 1 or capture >= kickoff or updated > capture or (capture - updated).total_seconds() > 20 * 60:
+            invalid_quotes += 1
+            continue
+        quotes_by_event_outcome[(str(row["canonicalEventId"]), str(row["selection"]))].append(row)
+
+    scored = []
+    roi_rows = []
+    pending = 0
+    missing_prices = 0
+    matched_settlements = 0
+    for key, forecast in forecasts_by_key.items():
+        settlement = settlements_by_key.get(key)
+        if settlement is None:
+            pending += 1
+            continue
+        matched_settlements += 1
+        actual = settlement["outcome"]
