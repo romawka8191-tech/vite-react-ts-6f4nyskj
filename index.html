@@ -254,7 +254,9 @@ function renderEngineAgentTeam(payload){
  const card=document.createElement("div");card.className="card section";
  const title=document.createElement("h2");title.textContent="8 базовых агентов — часть полной системы";card.append(title);
  const summary=document.createElement("p");summary.className="note";
- summary.textContent="Последний Runner: "+(payload?.runAt?new Date(payload.runAt).toLocaleString("ru-RU"):"нет отчёта")+" · исполнено базовых агентов: "+(coord.agentsExecuted??0)+"/"+(coord.agentsTotal??8)+" · ансамбль: "+(coord.aggregationStatus||"ожидает данных")+" · полная карта компонентов: "+(payload?.agentBus?.runtimeComponentsDiscovered??"ожидается")+".";
+ const readiness=payload?.agentBus?.runtimeReadiness;
+ const readinessText=readiness?" · операционная готовность: "+(readiness.componentsReady??0)+"/"+((readiness.componentsReady??0)+(readiness.componentsNotReady??0))+" · заблокировано зависимостями: "+(readiness.componentsBlockedByDependencies??0):" · операционная готовность: ожидается";
+ summary.textContent="Последний Runner: "+(payload?.runAt?new Date(payload.runAt).toLocaleString("ru-RU"):"нет отчёта")+" · исполнено базовых агентов: "+(coord.agentsExecuted??0)+"/"+(coord.agentsTotal??8)+" · ансамбль: "+(coord.aggregationStatus||"ожидает данных")+" · полная карта компонентов: "+(payload?.agentBus?.runtimeComponentsDiscovered??"ожидается")+readinessText+".";
  card.append(summary);
  const grid=document.createElement("div");grid.className="agent-live-grid";
  const labels={executed:"Исполнен",blocked_dependencies:"Нет зависимостей",execution_failed:"Ошибка",contract_tested_not_executed:"Тесты пройдены",reference_only:"Только документация",source_checked_not_executed:"Источник проверен",unavailable:"Недоступен"};
