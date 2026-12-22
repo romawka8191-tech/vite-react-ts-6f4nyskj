@@ -1,0 +1,4145 @@
+{
+  "schemaVersion": "1.0",
+  "runnerVersion": "0.2.9",
+  "runAt": "2026-12-22T02:10:52.339357+00:00",
+  "pythonVersion": "3.12.16",
+  "mode": "paper_research_only",
+  "executionEnabled": false,
+  "realMoneyExecution": false,
+  "costs": {
+    "stake": 1.0,
+    "commission_pct": 2.0,
+    "slippage_bps": 50
+  },
+  "sources": [
+    {
+      "id": "smart_odds",
+      "name": "OddsQuant / smart-odds",
+      "repository": "sparegk/smart-odds",
+      "licenseDeclared": "MIT",
+      "role": "market normalization and value research",
+      "probe": "install_test",
+      "pythonPath": "",
+      "status": "source_checkout_compiled",
+      "commit": "fd11a51a7599417b2299a3dea050cdd6f3308514",
+      "pythonFiles": 185,
+      "licenseFile": true,
+      "compileOk": true,
+      "testStatus": "upstream_tests_passed",
+      "notes": [
+        "........................................................................ [ 20%]\n........................................................................ [ 40%]\n........................................................................ [ 61%]\n........................................................................ [ 81%]\n..................................................................       [100%]\n=============================== warnings summary ===============================\n../../smart_odds-venv/lib/python3.12/site-packages/starlette/testclient.py:51\n  /tmp/qba-upstreams/smart_odds-venv/lib/python3.12/site-packages/starlette/testclient.py:51: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.\n    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n354 passed, 1 warning in 37.23s\n\\n/tmp/qba-upstreams/smart_odds-venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n"
+      ],
+      "integrationStatus": "native_library_executed_on_qba_fixtures"
+    },
+    {
+      "id": "sportsdata_agents",
+      "name": "sportsdata-agents",
+      "repository": "DanielTomaro13/sportsdata-agents",
+      "licenseDeclared": "MIT",
+      "role": "agent orchestration and provider integration",
+      "probe": "install_test",
+      "pythonPath": "",
+      "status": "source_checkout_compiled",
+      "commit": "77e8d0da4bac53aa398a15d40f4330f8403f4fdd",
+      "pythonFiles": 326,
+      "licenseFile": true,
+      "compileOk": true,
+      "testStatus": "upstream_tests_passed",
+      "notes": [
+        "Agent orchestration/provider integration, not a standalone betting strategy; live provider tests remain disabled.",
+        "........................................................................ [  9%]\n........................................................................ [ 18%]\n........................................................................ [ 27%]\n........................................................................ [ 36%]\n........................................................................ [ 45%]\n........................................................................ [ 54%]\n........................................................................ [ 63%]\n........................................................................ [ 72%]\n........................................................................ [ 81%]\n........................................................................ [ 90%]\n........................................................................ [ 99%]\n....                                                                     [100%]\n796 passed, 2 skipped, 455 deselected in 25.21s\n\\n/tmp/qba-upstreams/sportsdata_agents-venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n"
+      ]
+    },
+    {
+      "id": "odds_harvester",
+      "name": "OddsHarvester",
+      "repository": "jordantete/OddsHarvester",
+      "licenseDeclared": "MIT",
+      "role": "odds ingestion",
+      "probe": "install_test",
+      "pythonPath": "",
+      "status": "source_checkout_compiled",
+      "commit": "9ce345646026a0c1f0fd2d71f4b2396c4b107aca",
+      "pythonFiles": 213,
+      "licenseFile": true,
+      "compileOk": true,
+      "testStatus": "upstream_tests_passed",
+      "notes": [
+        "Odds ingestion library, not a standalone profitable strategy. Tests run without enabling unauthorized website scraping; provider integration requires a permitted data API.",
+        "........................................................................ [  3%]\n........................................................................ [  6%]\n........................................................................ [  9%]\n........................................................................ [ 13%]\n........................................................................ [ 16%]\n........................................................................ [ 19%]\n........................................................................ [ 23%]\n........................................................................ [ 26%]\n........................................................................ [ 29%]\n........................................................................ [ 33%]\n........................................................................ [ 36%]\n........................................................................ [ 39%]\n........................................................................ [ 42%]\n........................................................................ [ 46%]\n........................................................................ [ 49%]\n........................................................................ [ 52%]\n........................................................................ [ 56%]\n........................................................................ [ 59%]\n........................................................................ [ 62%]\n........................................................................ [ 66%]\n........................................................................ [ 69%]\n........................................................................ [ 72%]\n........................................................................ [ 76%]\n........................................................................ [ 79%]\n........................................................................ [ 82%]\n........................................................................ [ 85%]\n........................................................................ [ 89%]\n........................................................................ [ 92%]\n........................................................................ [ 95%]\n........................................................................ [ 99%]\n.................                                                        [100%]\n2177 passed, 209 deselected in 13.08s\n\\n"
+      ]
+    },
+    {
+      "id": "backtestbuddy",
+      "name": "BacktestBuddy",
+      "repository": "Pacman1984/backtestbuddy",
+      "licenseDeclared": "MIT",
+      "role": "sequential bankroll and risk backtesting",
+      "probe": "install_test",
+      "pythonPath": "",
+      "status": "source_checkout_compiled",
+      "commit": "93174449efd5f86aa4553d36a622626dd66d206c",
+      "pythonFiles": 46,
+      "licenseFile": true,
+      "compileOk": true,
+      "testStatus": "upstream_tests_passed",
+      "notes": [
+        "============================= test session starts ==============================\nplatform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0\nbacktestbuddy Test Suite\n============================================================\nTest Structure:\n  - tests/unit/        : Unit tests\n  - tests/integration/ : Integration tests\n============================================================\nrootdir: /tmp/qba-upstreams/backtestbuddy\nconfigfile: pytest.ini (WARNING: ignoring pytest config in pyproject.toml!)\nplugins: platformdirs-4.16.0, asyncio-1.5.0\nasyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function\ncollected 535 items\n\ntests/documentation/test_doc_examples.py .............                   [  2%]\ntests/integration/test_backtest_workflow.py ......                       [  3%]\ntests/integration/test_metrics_reference.py ....................         [  7%]\ntests/unit/backtest/test_closing_and_stress.py ..............            [  9%]\ntests/unit/backtest/test_evaluate.py ......................              [ 14%]\ntests/unit/backtest/test_simultaneous.py ...............                 [ 16%]\ntests/unit/backtest/test_slot_day_keys.py .............................. [ 22%]\n..........................................................               [ 33%]\ntests/unit/backtest/test_sport_backtest.py ......................        [ 37%]\ntests/unit/metrics/test_clv_and_market.py ...........                    [ 39%]\ntests/unit/metrics/test_metric_semantics.py .............                [ 41%]\ntests/unit/metrics/test_risk_adjusted_roi.py ...                         [ 42%]\ntests/unit/metrics/test_sport_metrics.py ............................... [ 48%]\n.......................................................                  [ 58%]\ntests/unit/odds/test_margin.py ......................                    [ 62%]\ntests/unit/plots/test_sport_plots.py ................................    [ 68%]\ntests/unit/strategies/test_backward_compat.py ..........                 [ 70%]\ntests/unit/strategies/test_history.py .............                      [ 72%]\ntests/unit/strategies/test_risk_limits.py .........................      [ 77%]\ntests/unit/strategies/test_sport_strategies.py ......................... [ 82%]\n...................................                                      [ 88%]\ntests/unit/strategies/test_stake_size.py .......................         [ 93%]\ntests/unit/strategies/test_toolkit.py ......................             [ 97%]\ntests/unit/test_audit_regressions.py ...............                     [100%]\n\n============================= 535 passed in 8.82s ==============================\n\\n"
+      ],
+      "integrationStatus": "native_library_executed_on_qba_fixtures"
+    },
+    {
+      "id": "betting_backtester",
+      "name": "betting-backtester",
+      "repository": "R1ch1k/betting-backtester",
+      "licenseDeclared": "MIT",
+      "role": "walk-forward and bootstrap backtesting",
+      "probe": "install_test",
+      "pythonPath": "",
+      "status": "source_checkout_compiled",
+      "commit": "a941b246630819bf1c9fa2bb7285d9846440ef62",
+      "pythonFiles": 34,
+      "licenseFile": true,
+      "compileOk": true,
+      "testStatus": "upstream_tests_passed",
+      "notes": [
+        "........................................................................ [  9%]\n........................................................................ [ 18%]\n........................................................................ [ 28%]\n........................................................................ [ 37%]\n........................................................................ [ 47%]\n........................................................................ [ 56%]\n........................................................................ [ 65%]\n........................................................................ [ 75%]\n........................................................................ [ 84%]\n........................................................................ [ 94%]\n............................................                             [100%]\n764 passed in 2.85s\n\\n/tmp/qba-upstreams/betting_backtester-venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n",
+        "\\nTraceback (most recent call last):\n  File \"/home/runner/work/vite-react-ts-6f4nyskj/vite-react-ts-6f4nyskj/runner/upstream_adapter.py\", line 465, in <module>\n    if __name__==\"__main__\":main()\n                            ^^^^^^\n  File \"/home/runner/work/vite-react-ts-6f4nyskj/vite-react-ts-6f4nyskj/runner/upstream_adapter.py\", line 458, in main\n    result={\"engine\":engine,\"status\":\"executed\",\"train\":runner(train,\"train\"),\"test\":runner(test,\"test\"),\n                                                        ^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/vite-react-ts-6f4nyskj/vite-react-ts-6f4nyskj/runner/upstream_adapter.py\", line 103, in run_betting_backtester\n    events.append(MatchSettled(result=MatchResult(match_id=mid,timestamp=kickoff+timedelta(hours=2),home_goals=hg,away_goals=ag)))\n                                                                                 ^^^^^^^^^\nNameError: name 'timedelta' is not defined\n"
+      ],
+      "integrationStatus": "adapter_execution_failed"
+    },
+    {
+      "id": "forecasting_platform",
+      "name": "sports-forecasting-platform",
+      "repository": "Kevinbeltran123/sports-forecasting-platform",
+      "licenseDeclared": "MIT",
+      "role": "probabilistic forecasting and calibration",
+      "probe": "install_test",
+      "pythonPath": "src",
+      "status": "source_checkout_compiled",
+      "commit": "2f1328b1f7a0927da66883a43cd4a9b07368a056",
+      "pythonFiles": 517,
+      "licenseFile": true,
+      "compileOk": true,
+      "testStatus": "upstream_tests_passed",
+      "notes": [
+        "Install and test the complete upstream ML platform with its declared runtime and dev dependencies. Full model training is enabled only when the required pre-kickoff team/player feature matrix and permitted historical data are available; calibration-only replay must never be labelled an independent forecast.",
+        ".........................................ssss.......ssss............. [ 90%]\n...ssssssssssssssssssssssssssssss....................................... [ 93%]\n........................................................................ [ 95%]\n........................................................................ [ 97%]\n...................................................................      [100%]\n=============================== warnings summary ===============================\ntests/evaluation/live/engine_v3/test_lambda_store.py::test_predict_lambdas_emits_correct_row\ntests/evaluation/live/engine_v3/test_lambda_store.py::test_build_lambda_store_writes_parquet\ntests/evaluation/live/engine_v3/test_lambda_store.py::test_build_lambda_store_writes_parquet\n  /tmp/qba-upstreams/forecasting_platform-venv/lib/python3.12/site-packages/penaltyblog/models/dixon_coles.py:243: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.\n  As an alternative, you can create a new view using np.reshape (with copy=False if needed).\n    score_matrix.shape = (max_goals, max_goals)\n\ntests/models/ligas/test_backtest.py: 56 warnings\ntests/models/ligas/test_markets.py: 26 warnings\ntests/models/ligas/test_model_contract.py: 26 warnings\ntests/test_stacking_oof.py: 12 warnings\ntests/test_training_pipeline_e2e.py: 43 warnings\n  /tmp/qba-upstreams/forecasting_platform-venv/lib/python3.12/site-packages/sklearn/utils/validation.py:2691: UserWarning: X does not have valid feature names, but LGBMClassifier was fitted with feature names\n    warnings.warn(\n\ntests/models/ligas/test_gate.py::TestBootstrapBrierCI::test_empty_returns_nan\n  /tmp/qba-upstreams/forecasting_platform-venv/lib/python3.12/site-packages/numpy/_core/fromnumeric.py:3862: RuntimeWarning: Mean of empty slice\n    return _methods._mean(a, axis=axis, dtype=dtype,\n\ntests/models/ligas/test_gate.py::TestBootstrapBrierCI::test_empty_returns_nan\n  /tmp/qba-upstreams/forecasting_platform-venv/lib/python3.12/site-packages/numpy/_core/_methods.py:142: RuntimeWarning: invalid value encountered in scalar divide\n    ret = ret.dtype.type(ret / rcount)\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n3021 passed, 62 skipped, 26 deselected, 8 xfailed, 168 warnings in 64.77s (0:01:04)\n\\n/tmp/qba-upstreams/forecasting_platform-venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n"
+      ],
+      "integrationStatus": "native_library_executed_on_qba_fixtures"
+    },
+    {
+      "id": "multi_sport_odds",
+      "name": "nba-nfl-mlb-nhl-odds-api",
+      "repository": "minmaxerdev/nba-nfl-mlb-nhl-odds-api",
+      "licenseDeclared": "MIT documentation/examples only",
+      "role": "historical odds data reference",
+      "probe": "docs_only",
+      "pythonPath": "",
+      "status": "docs_only_source_pinned",
+      "commit": "132f17224995b5f3b468199d8a804e88495fd197",
+      "pythonFiles": 1,
+      "licenseFile": true,
+      "compileOk": true,
+      "testStatus": "not_run",
+      "notes": [
+        "Apify Actor and underlying data are not licensed by this repository license; no actor code is copied or executed."
+      ]
+    },
+    {
+      "id": "quantbet",
+      "name": "QuantBet",
+      "repository": "aykan2004/quantbet",
+      "licenseDeclared": "MIT",
+      "role": "market baseline, calibrated model and paper ledger",
+      "probe": "install_test",
+      "pythonPath": "",
+      "status": "source_checkout_compiled",
+      "commit": "a0c232493f9946d1795cca8af1bf8eff89180172",
+      "pythonFiles": 48,
+      "licenseFile": true,
+      "compileOk": true,
+      "testStatus": "upstream_tests_passed",
+      "notes": [
+        "Full upstream PyTorch package, training CSV, pretrained checkpoint and mappings are retained. The native SuperSoccerNet is trained in an isolated CPU environment; out-of-time QBA scoring is restricted to post-training fixtures with supported team and competition histories. Unsupported fixtures abstain.",
+        "........................................................................ [ 56%]\n.......................................................                  [100%]\n\\n/tmp/qba-upstreams/quantbet-venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:306: PytestDeprecationWarning: The configuration option \"asyncio_default_fixture_loop_scope\" is unset.\nThe event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to \"function\" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: \"function\", \"class\", \"module\", \"package\", \"session\". Set it to \"fixture-scope\" to keep the current behavior.\n\n  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))\n"
+      ],
+      "integrationStatus": "native_library_executed_on_qba_fixtures"
+    }
+  ],
+  "data": {
+    "status": "loaded",
+    "footInsightsRows": 63414,
+    "tipsAuditRows": 9663,
+    "footInsightsEligiblePreKickoff1x2": 5929,
+    "tipsAuditEventsWithOddsAndProbabilities": 4036,
+    "tipsQuoteTimestampAudit": {
+      "rows": 9663,
+      "missing_quote_timestamp": 5558,
+      "quote_not_pre_kickoff": 0,
+      "missing_or_invalid_market_fields": 64,
+      "reversed_teams": 5,
+      "eligible_quotes": 4036,
+      "timestampColumnsPresent": [],
+      "sourceHasAnyRecognizedQuoteTimestampColumn": false,
+      "sourceCsvTimestampColumns": [],
+      "snapshotVerifiedRowsInjected": 4065
+    },
+    "tipsSnapshotVerification": {
+      "snapshotFiles": 187,
+      "snapshotRows": 915354,
+      "rowsWithHash": 915354,
+      "verifiedPreKickoffRows": 5571,
+      "snapshotRowsWithoutCommitTime": 0,
+      "snapshotRowsWithoutQuoteTime": 220088,
+      "snapshotRowsWithQuoteTime": 262798,
+      "snapshotRowsWithUnknownLegacyFillTime": 432468
+    },
+    "matchedSameFixturesWithVerifiedPrices": 1130,
+    "strategyTrain": 791,
+    "strategyTest": 339,
+    "forecastTrain": 4150,
+    "forecastTest": 1779,
+    "testCutoff": "2026-11-08T13:30:00+00:00",
+    "forecastTestCutoff": "2026-11-24T19:45:00+00:00",
+    "footInsightsAudit": {
+      "rows": 63414,
+      "not_1x2": 57234,
+      "missing_or_invalid": 0,
+      "published_not_before_kickoff": 2,
+      "correct_flag_mismatch": 0,
+      "duplicateFixtureRowsDropped": 249,
+      "uniqueFixturesAfterDeduplication": 5929
+    },
+    "joinRule": "normalized home/away names, same orientation, kickoff within six hours; record hash must appear in an immutable TipsAudit snapshot committed before kickoff; only Pinnacle pin_open 1X2 prices covered by that hash are used; settled outcomes must agree",
+    "sourceUrls": {
+      "footInsights": "https://footinsights.com/data/predictions.csv",
+      "tipsAudit": "https://raw.githubusercontent.com/tipsaudit/track-record-public/main/datasets/tipsaudit-predictions-all.csv"
+    }
+  },
+  "forecastComparison": {
+    "train": {
+      "footInsights": {
+        "n": 4150,
+        "hit_rate": 0.5373493975903615,
+        "brier": 0.5774271949012069,
+        "log_loss": 0.971412407912657
+      }
+    },
+    "test": {
+      "footInsights": {
+        "n": 1779,
+        "hit_rate": 0.5177065767284992,
+        "brier": 0.5839760415233276,
+        "log_loss": 0.9794306972374625
+      }
+    },
+    "scope": "Forecast-only evaluation on all valid pre-kickoff FootInsights 1X2 predictions; no odds or profitability claims. Strategy ROI is evaluated separately only on verified timestamped prices."
+  },
+  "strategies": {
+    "market_favorite": {
+      "train": {
+        "bets": 791,
+        "wins": 419,
+        "losses": 372,
+        "hit_rate": 0.5297092288242731,
+        "profit_units": -25.230577,
+        "roi": -0.03189706321112516,
+        "max_drawdown_units": 42.620795,
+        "ending_bankroll": 74.769423
+      },
+      "test": {
+        "bets": 339,
+        "wins": 180,
+        "losses": 159,
+        "hit_rate": 0.5309734513274337,
+        "profit_units": -14.718863,
+        "roi": -0.043418474926253704,
+        "max_drawdown_units": 24.561191,
+        "ending_bankroll": 85.281137
+      },
+      "testBootstrap95": {
+        "low": -0.1364057964601771,
+        "high": 0.05894150737463126
+      },
+      "threshold": 0,
+      "promotionGate": {
+        "eligible": false,
+        "status": "blocked",
+        "reasons": [
+          "test sample below 500 bets",
+          "train ROI is not positive",
+          "test ROI is not positive",
+          "95% bootstrap lower bound is not above zero",
+          "requires at least two independent historical datasets"
+        ],
+        "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+      },
+      "method": "one fixed 1-unit selection per event at most; best-soft price reduced by 50 bps; 2% commission on net winnings"
+    },
+    "footinsights_favorite": {
+      "train": {
+        "bets": 791,
+        "wins": 424,
+        "losses": 367,
+        "hit_rate": 0.5360303413400759,
+        "profit_units": -1.347888,
+        "roi": -0.0017040303413400387,
+        "max_drawdown_units": 34.958066,
+        "ending_bankroll": 98.652112
+      },
+      "test": {
+        "bets": 339,
+        "wins": 186,
+        "losses": 153,
+        "hit_rate": 0.5486725663716814,
+        "profit_units": 4.288824,
+        "roi": 0.012651398230088479,
+        "max_drawdown_units": 15.136707,
+        "ending_bankroll": 104.288824
+      },
+      "testBootstrap95": {
+        "low": -0.0906290324483776,
+        "high": 0.1116503982300886
+      },
+      "threshold": 0,
+      "promotionGate": {
+        "eligible": false,
+        "status": "blocked",
+        "reasons": [
+          "test sample below 500 bets",
+          "train ROI is not positive",
+          "95% bootstrap lower bound is not above zero",
+          "requires at least two independent historical datasets"
+        ],
+        "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+      },
+      "method": "one fixed 1-unit selection per event at most; best-soft price reduced by 50 bps; 2% commission on net winnings"
+    },
+    "value_edge_2pct": {
+      "train": {
+        "bets": 441,
+        "wins": 141,
+        "losses": 300,
+        "hit_rate": 0.3197278911564626,
+        "profit_units": -9.243261,
+        "roi": -0.020959775510204098,
+        "max_drawdown_units": 29.9096,
+        "ending_bankroll": 90.756739
+      },
+      "test": {
+        "bets": 202,
+        "wins": 69,
+        "losses": 133,
+        "hit_rate": 0.3415841584158416,
+        "profit_units": 2.434824,
+        "roi": 0.012053584158415837,
+        "max_drawdown_units": 29.026811,
+        "ending_bankroll": 102.434824
+      },
+      "testBootstrap95": {
+        "low": -0.19300910426540285,
+        "high": 0.2121618960396039
+      },
+      "threshold": 0.02,
+      "promotionGate": {
+        "eligible": false,
+        "status": "blocked",
+        "reasons": [
+          "test sample below 500 bets",
+          "train ROI is not positive",
+          "95% bootstrap lower bound is not above zero",
+          "test maximum drawdown exceeds 25 units (25% of 100-unit reference bank)",
+          "requires at least two independent historical datasets"
+        ],
+        "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+      },
+      "method": "one fixed 1-unit selection per event at most; best-soft price reduced by 50 bps; 2% commission on net winnings"
+    },
+    "value_edge_5pct": {
+      "train": {
+        "bets": 306,
+        "wins": 97,
+        "losses": 209,
+        "hit_rate": 0.31699346405228757,
+        "profit_units": 4.198363,
+        "roi": 0.013720140522875795,
+        "max_drawdown_units": 21.927113,
+        "ending_bankroll": 104.198363
+      },
+      "test": {
+        "bets": 137,
+        "wins": 41,
+        "losses": 96,
+        "hit_rate": 0.29927007299270075,
+        "profit_units": -10.567618,
+        "roi": -0.07713589781021897,
+        "max_drawdown_units": 21.408744,
+        "ending_bankroll": 89.432382
+      },
+      "testBootstrap95": {
+        "low": -0.3291383733333333,
+        "high": 0.17520868148148153
+      },
+      "threshold": 0.05,
+      "promotionGate": {
+        "eligible": false,
+        "status": "blocked",
+        "reasons": [
+          "test sample below 500 bets",
+          "test ROI is not positive",
+          "95% bootstrap lower bound is not above zero",
+          "requires at least two independent historical datasets"
+        ],
+        "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+      },
+      "method": "one fixed 1-unit selection per event at most; best-soft price reduced by 50 bps; 2% commission on net winnings"
+    },
+    "value_edge_10pct": {
+      "train": {
+        "bets": 128,
+        "wins": 41,
+        "losses": 87,
+        "hit_rate": 0.3203125,
+        "profit_units": 9.753293,
+        "roi": 0.07619760156249997,
+        "max_drawdown_units": 9.000472,
+        "ending_bankroll": 109.753293
+      },
+      "test": {
+        "bets": 60,
+        "wins": 19,
+        "losses": 41,
+        "hit_rate": 0.31666666666666665,
+        "profit_units": 6.326013,
+        "roi": 0.10543354999999996,
+        "max_drawdown_units": 8.203029,
+        "ending_bankroll": 106.326013
+      },
+      "testBootstrap95": {
+        "low": -0.3147185384615385,
+        "high": 0.5876841333333332
+      },
+      "threshold": 0.1,
+      "promotionGate": {
+        "eligible": false,
+        "status": "blocked",
+        "reasons": [
+          "test sample below 500 bets",
+          "95% bootstrap lower bound is not above zero",
+          "requires at least two independent historical datasets"
+        ],
+        "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+      },
+      "method": "one fixed 1-unit selection per event at most; best-soft price reduced by 50 bps; 2% commission on net winnings"
+    },
+    "underdog_value": {
+      "train": {
+        "bets": 279,
+        "wins": 67,
+        "losses": 212,
+        "hit_rate": 0.24014336917562723,
+        "profit_units": -13.144623,
+        "roi": -0.04711334408602155,
+        "max_drawdown_units": 27.983432,
+        "ending_bankroll": 86.855377
+      },
+      "test": {
+        "bets": 124,
+        "wins": 29,
+        "losses": 95,
+        "hit_rate": 0.23387096774193547,
+        "profit_units": -11.507773,
+        "roi": -0.09280462096774196,
+        "max_drawdown_units": 25.681127,
+        "ending_bankroll": 88.492227
+      },
+      "testBootstrap95": {
+        "low": -0.38692430827067664,
+        "high": 0.21633345528455272
+      },
+      "threshold": 0,
+      "promotionGate": {
+        "eligible": false,
+        "status": "blocked",
+        "reasons": [
+          "test sample below 500 bets",
+          "train ROI is not positive",
+          "test ROI is not positive",
+          "95% bootstrap lower bound is not above zero",
+          "test maximum drawdown exceeds 25 units (25% of 100-unit reference bank)",
+          "requires at least two independent historical datasets"
+        ],
+        "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+      },
+      "method": "one fixed 1-unit selection per event at most; best-soft price reduced by 50 bps; 2% commission on net winnings"
+    }
+  },
+  "warnings": [
+    "These are open-source research projects, not eight proven profitable systems.",
+    "Source compilation is not the same as a successful QBA integration or a profitable backtest.",
+    "No live orders, real-money execution, or automatic approval are enabled."
+  ],
+  "upstreamEngineResults": {
+    "smart_odds": {
+      "engine": "smart_odds",
+      "status": "executed",
+      "train": {
+        "bets": 274,
+        "wins": 90,
+        "hitRate": 0.3284671532846715,
+        "stakedUnits": 274.0,
+        "profitUnits": 11.973392999999998,
+        "roi": 0.04369851459854014,
+        "bootstrap95": {
+          "low": -0.14075455109489052,
+          "high": 0.24265859489051095
+        },
+        "maxDrawdownUnits": 18.959228000000024,
+        "endingBankroll": 111.973393,
+        "library": "OddsQuant",
+        "libraryVersion": "0.1.0",
+        "costsApplied": "50 bps odds haircut; 2% commission on positive winnings; one selection per event",
+        "sourcePolicyThresholds": {
+          "minimumExpectedValue": 0.05,
+          "minimumProbabilityEdge": 0.03
+        },
+        "policyLimitations": "Core EV/edge thresholds only. Full signal classifier not used because per-team sample, model calibration, and live freshness inputs are not present in the joined historical CSV."
+      },
+      "test": {
+        "bets": 121,
+        "wins": 38,
+        "hitRate": 0.3140495867768595,
+        "stakedUnits": 121.0,
+        "profitUnits": -4.651646000000001,
+        "roi": -0.038443355371900835,
+        "bootstrap95": {
+          "low": -0.30409029752066113,
+          "high": 0.23968630578512395
+        },
+        "maxDrawdownUnits": 18.278250000000014,
+        "endingBankroll": 95.348354,
+        "library": "OddsQuant",
+        "libraryVersion": "0.1.0",
+        "costsApplied": "50 bps odds haircut; 2% commission on positive winnings; one selection per event",
+        "sourcePolicyThresholds": {
+          "minimumExpectedValue": 0.05,
+          "minimumProbabilityEdge": 0.03
+        },
+        "policyLimitations": "Core EV/edge thresholds only. Full signal classifier not used because per-team sample, model calibration, and live freshness inputs are not present in the joined historical CSV."
+      },
+      "sourceDataset": "FootInsights pre-kickoff 1X2 probabilities joined to TipsAudit best-soft prices/results",
+      "selection": "One bet per match maximum; train/test chronologically separated; paper only",
+      "promotionGate": {
+        "eligible": false,
+        "status": "blocked",
+        "reasons": [
+          "test sample below 500 bets",
+          "test ROI is not positive",
+          "95% bootstrap lower bound is not above zero",
+          "requires at least two independent historical datasets"
+        ],
+        "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+      }
+    },
+    "backtestbuddy": {
+      "engine": "backtestbuddy",
+      "status": "executed",
+      "train": {
+        "bets": 791,
+        "wins": 424,
+        "hitRate": 0.5360303413400759,
+        "stakedUnits": 791.0,
+        "profitUnits": -1.3478880000000046,
+        "roi": -0.0017040303413400817,
+        "bootstrap95": {
+          "low": -0.07073000252844501,
+          "high": 0.06475720606826801
+        },
+        "maxDrawdownUnits": 34.958065999999974,
+        "endingBankroll": 98.65211199999999,
+        "library": "BacktestBuddy",
+        "libraryVersion": "0.3.2",
+        "costsApplied": "50 bps odds haircut inside library; 2% commission applied to positive net market winnings per single selection"
+      },
+      "test": {
+        "bets": 339,
+        "wins": 186,
+        "hitRate": 0.5486725663716814,
+        "stakedUnits": 339.0,
+        "profitUnits": 4.288823999999996,
+        "roi": 0.012651398230088484,
+        "bootstrap95": {
+          "low": -0.09129354277286136,
+          "high": 0.11369558112094394
+        },
+        "maxDrawdownUnits": 15.136706999999973,
+        "endingBankroll": 104.28882399999999,
+        "library": "BacktestBuddy",
+        "libraryVersion": "0.3.2",
+        "costsApplied": "50 bps odds haircut inside library; 2% commission applied to positive net market winnings per single selection"
+      },
+      "sourceDataset": "FootInsights pre-kickoff 1X2 probabilities joined to TipsAudit best-soft prices/results",
+      "selection": "One bet per match maximum; train/test chronologically separated; paper only",
+      "promotionGate": {
+        "eligible": false,
+        "status": "blocked",
+        "reasons": [
+          "test sample below 500 bets",
+          "train ROI is not positive",
+          "95% bootstrap lower bound is not above zero",
+          "requires at least two independent historical datasets"
+        ],
+        "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+      }
+    },
+    "forecasting_calibration": {
+      "library": "sports-forecasting-platform",
+      "libraryVersion": "pinned-source",
+      "nativeModules": [
+        "bip.train.calibration.calibrate",
+        "bip.train.walkforward.WalkForwardSplitter",
+        "bip.train.backtest.simulate_pick"
+      ],
+      "calibrationMethod": "platt",
+      "calibrationSamples": 238,
+      "walkForwardFoldsPassed": 5,
+      "walkForwardFoldFailures": [],
+      "baseModel": "CPU LogisticRegression meta-calibrator on three external pre-kickoff probability features",
+      "modelInputLimitation": "The platform's full XGBoost/CatBoost/LightGBM feature pipeline is not trained. This adapter calibrates FootInsights' existing 1X2 probability vector; it is not an independent forecast.",
+      "costsApplied": "QBA-normalized 50 bps odds haircut and 2% commission on positive winnings. The source's 1.5% SLIPPAGE_PCT default is reported but overridden for cross-engine comparability.",
+      "sourceDefaultSlippagePct": 0.015,
+      "selectionThreshold": 0.05,
+      "train": {
+        "bets": 384,
+        "wins": 142,
+        "hitRate": 0.3697916666666667,
+        "stakedUnits": 384.0,
+        "profitUnits": 6.071711999999994,
+        "roi": 0.015811749999999982,
+        "bootstrap95": {
+          "low": -0.1346169869791667,
+          "high": 0.16592539322916663
+        },
+        "maxDrawdownUnits": 35.38015300000001,
+        "endingBankroll": 106.07171199999999,
+        "brierScore": 0.581856049411617,
+        "logLoss": 0.9792503959186172,
+        "probabilityRows": 641,
+        "phase": "walk_forward_out_of_fold"
+      },
+      "test": {
+        "bets": 218,
+        "wins": 79,
+        "hitRate": 0.3623853211009174,
+        "stakedUnits": 218.0,
+        "profitUnits": -4.169983000000005,
+        "roi": -0.01912836238532112,
+        "bootstrap95": {
+          "low": -0.22070626146788994,
+          "high": 0.19106631192660548
+        },
+        "maxDrawdownUnits": 29.489660000000015,
+        "endingBankroll": 95.830017,
+        "brierScore": 0.5849395571989395,
+        "logLoss": 0.9885176585572614,
+        "probabilityRows": 339,
+        "phase": "chronological_holdout"
+      },
+      "engine": "forecasting_calibration",
+      "status": "executed",
+      "sourceDataset": "FootInsights pre-kickoff 1X2 probabilities joined to TipsAudit best-soft prices/results",
+      "selection": "Leakage-safe walk-forward calibration on training data; untouched chronological holdout; one selection per event; paper only",
+      "promotionGate": {
+        "eligible": false,
+        "status": "blocked",
+        "reasons": [
+          "test sample below 500 bets",
+          "test ROI is not positive",
+          "95% bootstrap lower bound is not above zero",
+          "test maximum drawdown exceeds 25 units (25% of 100-unit reference bank)",
+          "requires at least two independent historical datasets"
+        ],
+        "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+      }
+    },
+    "quantbet_safe": {
+      "engine": "quantbet_safe",
+      "status": "executed",
+      "train": {
+        "bets": 36,
+        "wins": 21,
+        "hitRate": 0.5833333333333334,
+        "stakedUnits": 174.886512063033,
+        "profitUnits": 2.121311071615538,
+        "roi": 0.012129643656287057,
+        "bootstrap95": {
+          "low": -0.31174695680360304,
+          "high": 0.34998237241015556
+        },
+        "maxDrawdownUnits": 35.81281051714596,
+        "endingBankroll": 102.12131107161554,
+        "library": "QuantBet",
+        "libraryVersion": "pinned-source",
+        "profile": "safe",
+        "staking": "Native fractional Kelly; profile hard cap applied to current bankroll",
+        "costsApplied": "50 bps odds haircut; 2% commission on positive winnings",
+        "probabilitySource": "FootInsights pre-kickoff probability vector",
+        "modelInputLimitation": "Uses FootInsights pre-kickoff probabilities as input; this SAFE/VALUE replay does not run QuantBet's neural model.",
+        "sourceCaveat": "QuantBet's published negative paper-trading result is preserved; this adapter is not a claim that the source model is profitable."
+      },
+      "test": {
+        "bets": 20,
+        "wins": 11,
+        "hitRate": 0.55,
+        "stakedUnits": 90.00316513723548,
+        "profitUnits": -7.539147004413627,
+        "roi": -0.08376535417302322,
+        "bootstrap95": {
+          "low": -0.4589104731622698,
+          "high": 0.3024527168040988
+        },
+        "maxDrawdownUnits": 14.841352062464395,
+        "endingBankroll": 92.46085299558638,
+        "library": "QuantBet",
+        "libraryVersion": "pinned-source",
+        "profile": "safe",
+        "staking": "Native fractional Kelly; profile hard cap applied to current bankroll",
+        "costsApplied": "50 bps odds haircut; 2% commission on positive winnings",
+        "probabilitySource": "FootInsights pre-kickoff probability vector",
+        "modelInputLimitation": "Uses FootInsights pre-kickoff probabilities as input; this SAFE/VALUE replay does not run QuantBet's neural model.",
+        "sourceCaveat": "QuantBet's published negative paper-trading result is preserved; this adapter is not a claim that the source model is profitable."
+      },
+      "sourceDataset": "FootInsights pre-kickoff 1X2 probabilities joined to TipsAudit best-soft prices/results",
+      "selection": "One bet per match maximum; train/test chronologically separated; paper only",
+      "promotionGate": {
+        "eligible": false,
+        "status": "blocked",
+        "reasons": [
+          "test sample below 500 bets",
+          "test ROI is not positive",
+          "95% bootstrap lower bound is not above zero",
+          "requires at least two independent historical datasets"
+        ],
+        "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+      }
+    },
+    "quantbet_value": {
+      "engine": "quantbet_value",
+      "status": "executed",
+      "train": {
+        "bets": 42,
+        "wins": 14,
+        "hitRate": 0.3333333333333333,
+        "stakedUnits": 96.3432336080587,
+        "profitUnits": -0.7848790074382959,
+        "roi": -0.008146695704976257,
+        "bootstrap95": {
+          "low": -0.42227847255664963,
+          "high": 0.4358388835164533
+        },
+        "maxDrawdownUnits": 13.995317364957671,
+        "endingBankroll": 99.21512099256171,
+        "library": "QuantBet",
+        "libraryVersion": "pinned-source",
+        "profile": "value",
+        "staking": "Native fractional Kelly; profile hard cap applied to current bankroll",
+        "costsApplied": "50 bps odds haircut; 2% commission on positive winnings",
+        "probabilitySource": "FootInsights pre-kickoff probability vector",
+        "modelInputLimitation": "Uses FootInsights pre-kickoff probabilities as input; this SAFE/VALUE replay does not run QuantBet's neural model.",
+        "sourceCaveat": "QuantBet's published negative paper-trading result is preserved; this adapter is not a claim that the source model is profitable."
+      },
+      "test": {
+        "bets": 24,
+        "wins": 8,
+        "hitRate": 0.3333333333333333,
+        "stakedUnits": 52.732650476625054,
+        "profitUnits": 1.3139033832386118,
+        "roi": 0.024916316008447733,
+        "bootstrap95": {
+          "low": -0.5417228349681252,
+          "high": 0.6523780451283281
+        },
+        "maxDrawdownUnits": 8.485155726830413,
+        "endingBankroll": 101.31390338323861,
+        "library": "QuantBet",
+        "libraryVersion": "pinned-source",
+        "profile": "value",
+        "staking": "Native fractional Kelly; profile hard cap applied to current bankroll",
+        "costsApplied": "50 bps odds haircut; 2% commission on positive winnings",
+        "probabilitySource": "FootInsights pre-kickoff probability vector",
+        "modelInputLimitation": "Uses FootInsights pre-kickoff probabilities as input; this SAFE/VALUE replay does not run QuantBet's neural model.",
+        "sourceCaveat": "QuantBet's published negative paper-trading result is preserved; this adapter is not a claim that the source model is profitable."
+      },
+      "sourceDataset": "FootInsights pre-kickoff 1X2 probabilities joined to TipsAudit best-soft prices/results",
+      "selection": "One bet per match maximum; train/test chronologically separated; paper only",
+      "promotionGate": {
+        "eligible": false,
+        "status": "blocked",
+        "reasons": [
+          "test sample below 500 bets",
+          "train ROI is not positive",
+          "95% bootstrap lower bound is not above zero",
+          "requires at least two independent historical datasets"
+        ],
+        "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+      }
+    },
+    "quantbet_neural": {
+      "engine": "quantbet_neural",
+      "status": "executed",
+      "library": "QuantBet SuperSoccerNet",
+      "libraryVersion": "pinned-source",
+      "modelArchitecture": "team/league embeddings + LSTM last-five sequence + continuous form/goal-difference + calibrated MLP",
+      "modelVariant": "full",
+      "trainingDataset": "/tmp/qba-upstreams/quantbet/data/soccer_data_full.csv",
+      "trainingRows": 4519,
+      "trainingDateRange": [
+        "2023-04-15T19:00:00+00:00",
+        "2026-02-24T20:00:00+00:00"
+      ],
+      "trainingModelHoldout": {
+        "temperature": 0.9945566664378523,
+        "test_raw": {
+          "n": 853,
+          "accuracy": 0.5017585158348083,
+          "log_loss": 1.0213463306427002,
+          "brier": 0.6137688755989075
+        },
+        "test_calibrated": {
+          "n": 853,
+          "accuracy": 0.5017585158348083,
+          "log_loss": 1.0213042497634888,
+          "brier": 0.6137455105781555
+        },
+        "baseline_log_loss": 1.063019260859405
+      },
+      "qbaFixtureCutoff": "2026-02-26T08:00:00+00:00",
+      "qbaScoredFixtures": {
+        "train": 76,
+        "test": 38
+      },
+      "rejectedFixtures": {
+        "train": {
+          "unsupported_competition": 3485,
+          "unsupported_team": 582,
+          "missing_pre_match_history": 7
+        },
+        "test": {
+          "unsupported_competition": 1417,
+          "unsupported_team": 323,
+          "missing_pre_match_history": 1
+        }
+      },
+      "profiles": {},
+      "evaluationMode": "native probability quality only; strategy overlays require timestamped executable odds",
+      "predictions": {
+        "train": [
+          {
+            "fixtureKey": "everton|crystal palace|2026-08-22T14:00:00+00:00",
+            "kickoff": "2026-08-22T14:00:00+00:00",
+            "probabilities": {
+              "home": 0.43799132108688354,
+              "draw": 0.3021652102470398,
+              "away": 0.2598433792591095
+            }
+          },
+          {
+            "fixtureKey": "manchester city|bournemouth|2026-08-23T13:00:00+00:00",
+            "kickoff": "2026-08-23T13:00:00+00:00",
+            "probabilities": {
+              "home": 0.48203137516975403,
+              "draw": 0.291266530752182,
+              "away": 0.22670213878154755
+            }
+          },
+          {
+            "fixtureKey": "fulham|chelsea|2026-08-24T19:00:00+00:00",
+            "kickoff": "2026-08-24T19:00:00+00:00",
+            "probabilities": {
+              "home": 0.2769085764884949,
+              "draw": 0.2734839618206024,
+              "away": 0.4496074616909027
+            }
+          },
+          {
+            "fixtureKey": "crystal palace|manchester city|2026-08-28T19:00:00+00:00",
+            "kickoff": "2026-08-28T19:00:00+00:00",
+            "probabilities": {
+              "home": 0.2630715072154999,
+              "draw": 0.2205742597579956,
+              "away": 0.5163542628288269
+            }
+          },
+          {
+            "fixtureKey": "liverpool|nottingham forest|2026-08-29T11:30:00+00:00",
+            "kickoff": "2026-08-29T11:30:00+00:00",
+            "probabilities": {
+              "home": 0.5915883183479309,
+              "draw": 0.1679898053407669,
+              "away": 0.24042187631130219
+            }
+          },
+          {
+            "fixtureKey": "bournemouth|everton|2026-08-29T14:00:00+00:00",
+            "kickoff": "2026-08-29T14:00:00+00:00",
+            "probabilities": {
+              "home": 0.5468052625656128,
+              "draw": 0.27380266785621643,
+              "away": 0.17939208447933197
+            }
+          },
+          {
+            "fixtureKey": "aston villa|arsenal|2026-08-31T19:00:00+00:00",
+            "kickoff": "2026-08-31T19:00:00+00:00",
+            "probabilities": {
+              "home": 0.45486709475517273,
+              "draw": 0.30355221033096313,
+              "away": 0.24158066511154175
+            }
+          },
+          {
+            "fixtureKey": "fulham|crystal palace|2026-09-05T14:00:00+00:00",
+            "kickoff": "2026-09-05T14:00:00+00:00",
+            "probabilities": {
+              "home": 0.36766180396080017,
+              "draw": 0.27874550223350525,
+              "away": 0.3535926938056946
+            }
+          },
+          {
+            "fixtureKey": "everton|manchester united|2026-09-06T13:00:00+00:00",
+            "kickoff": "2026-09-06T13:00:00+00:00",
+            "probabilities": {
+              "home": 0.3025146424770355,
+              "draw": 0.3210095465183258,
+              "away": 0.37647587060928345
+            }
+          },
+          {
+            "fixtureKey": "arsenal|chelsea|2026-09-06T15:30:00+00:00",
+            "kickoff": "2026-09-06T15:30:00+00:00",
+            "probabilities": {
+              "home": 0.37847045063972473,
+              "draw": 0.2847801446914673,
+              "away": 0.336749404668808
+            }
+          },
+          {
+            "fixtureKey": "brugge kv|aston villa|2026-09-08T16:45:00+00:00",
+            "kickoff": "2026-09-08T16:45:00+00:00",
+            "probabilities": {
+              "home": 0.33053162693977356,
+              "draw": 0.23201137781143188,
+              "away": 0.43745699524879456
+            }
+          },
+          {
+            "fixtureKey": "borussia dortmund|villarreal|2026-09-08T19:00:00+00:00",
+            "kickoff": "2026-09-08T19:00:00+00:00",
+            "probabilities": {
+              "home": 0.578765869140625,
+              "draw": 0.2869587242603302,
+              "away": 0.13427533209323883
+            }
+          },
+          {
+            "fixtureKey": "porto|manchester city|2026-09-08T19:00:00+00:00",
+            "kickoff": "2026-09-08T19:00:00+00:00",
+            "probabilities": {
+              "home": 0.4694375693798065,
+              "draw": 0.2565081715583801,
+              "away": 0.27405428886413574
+            }
+          },
+          {
+            "fixtureKey": "aston villa|nottingham forest|2026-09-12T14:00:00+00:00",
+            "kickoff": "2026-09-12T14:00:00+00:00",
+            "probabilities": {
+              "home": 0.4395544230937958,
+              "draw": 0.2909053564071655,
+              "away": 0.2695401906967163
+            }
+          },
+          {
+            "fixtureKey": "bournemouth|brentford|2026-09-12T14:00:00+00:00",
+            "kickoff": "2026-09-12T14:00:00+00:00",
+            "probabilities": {
+              "home": 0.5582293272018433,
+              "draw": 0.21475158631801605,
+              "away": 0.22701910138130188
+            }
+          },
+          {
+            "fixtureKey": "liverpool|fulham|2026-09-12T14:00:00+00:00",
+            "kickoff": "2026-09-12T14:00:00+00:00",
+            "probabilities": {
+              "home": 0.5477042198181152,
+              "draw": 0.2282281070947647,
+              "away": 0.22406764328479767
+            }
+          },
+          {
+            "fixtureKey": "manchester united|manchester city|2026-09-13T15:30:00+00:00",
+            "kickoff": "2026-09-13T15:30:00+00:00",
+            "probabilities": {
+              "home": 0.40742138028144836,
+              "draw": 0.304025262594223,
+              "away": 0.288553386926651
+            }
+          },
+          {
+            "fixtureKey": "brentford|chelsea|2026-09-18T19:00:00+00:00",
+            "kickoff": "2026-09-18T19:00:00+00:00",
+            "probabilities": {
+              "home": 0.3000779151916504,
+              "draw": 0.3298962116241455,
+              "away": 0.3700258731842041
+            }
+          },
+          {
+            "fixtureKey": "bournemouth|liverpool|2026-09-20T13:00:00+00:00",
+            "kickoff": "2026-09-20T13:00:00+00:00",
+            "probabilities": {
+              "home": 0.4875318706035614,
+              "draw": 0.25022631883621216,
+              "away": 0.26224178075790405
+            }
+          },
+          {
+            "fixtureKey": "fulham|manchester united|2026-09-20T15:30:00+00:00",
+            "kickoff": "2026-09-20T15:30:00+00:00",
+            "probabilities": {
+              "home": 0.26514649391174316,
+              "draw": 0.2636639475822449,
+              "away": 0.4711895287036896
+            }
+          },
+          {
+            "fixtureKey": "samsunspor|trabzonspor|2026-10-10T13:00:00+00:00",
+            "kickoff": "2026-10-10T13:00:00+00:00",
+            "probabilities": {
+              "home": 0.3382423520088196,
+              "draw": 0.33285054564476013,
+              "away": 0.3289071321487427
+            }
+          },
+          {
+            "fixtureKey": "aston villa|brentford|2026-10-10T14:00:00+00:00",
+            "kickoff": "2026-10-10T14:00:00+00:00",
+            "probabilities": {
+              "home": 0.5188236236572266,
+              "draw": 0.29511523246765137,
+              "away": 0.1860610693693161
+            }
+          },
+          {
+            "fixtureKey": "chelsea|bournemouth|2026-10-10T14:00:00+00:00",
+            "kickoff": "2026-10-10T14:00:00+00:00",
+            "probabilities": {
+              "home": 0.4962936341762543,
+              "draw": 0.265140563249588,
+              "away": 0.23856580257415771
+            }
+          },
+          {
+            "fixtureKey": "konyaspor|basaksehir|2026-10-11T10:30:00+00:00",
+            "kickoff": "2026-10-11T10:30:00+00:00",
+            "probabilities": {
+              "home": 0.30712589621543884,
+              "draw": 0.31708914041519165,
+              "away": 0.3757849335670471
+            }
+          },
+          {
+            "fixtureKey": "crystal palace|nottingham forest|2026-10-11T13:00:00+00:00",
+            "kickoff": "2026-10-11T13:00:00+00:00",
+            "probabilities": {
+              "home": 0.43809637427330017,
+              "draw": 0.2341155856847763,
+              "away": 0.32778802514076233
+            }
+          },
+          {
+            "fixtureKey": "liverpool|manchester city|2026-10-11T15:30:00+00:00",
+            "kickoff": "2026-10-11T15:30:00+00:00",
+            "probabilities": {
+              "home": 0.3835686445236206,
+              "draw": 0.2304752767086029,
+              "away": 0.3859560787677765
+            }
+          },
+          {
+            "fixtureKey": "eyupspor|goztepe|2026-10-12T17:00:00+00:00",
+            "kickoff": "2026-10-12T17:00:00+00:00",
+            "probabilities": {
+              "home": 0.4818305969238281,
+              "draw": 0.3199639618396759,
+              "away": 0.1982053965330124
+            }
+          },
+          {
+            "fixtureKey": "rb leipzig|psv eindhoven|2026-10-13T19:00:00+00:00",
+            "kickoff": "2026-10-13T19:00:00+00:00",
+            "probabilities": {
+              "home": 0.39430519938468933,
+              "draw": 0.24964742362499237,
+              "away": 0.3560474216938019
+            }
+          },
+          {
+            "fixtureKey": "manchester city|paris saint germain|2026-10-14T19:00:00+00:00",
+            "kickoff": "2026-10-14T19:00:00+00:00",
+            "probabilities": {
+              "home": 0.42346516251564026,
+              "draw": 0.24052311480045319,
+              "away": 0.33601170778274536
+            }
+          },
+          {
+            "fixtureKey": "red bull salzburg|ac milan|2026-10-15T16:45:00+00:00",
+            "kickoff": "2026-10-15T16:45:00+00:00",
+            "probabilities": {
+              "home": 0.2613655924797058,
+              "draw": 0.23552347719669342,
+              "away": 0.503110945224762
+            }
+          },
+          {
+            "fixtureKey": "everton|chelsea|2026-10-17T11:30:00+00:00",
+            "kickoff": "2026-10-17T11:30:00+00:00",
+            "probabilities": {
+              "home": 0.3467238247394562,
+              "draw": 0.3219772279262543,
+              "away": 0.33129894733428955
+            }
+          },
+          {
+            "fixtureKey": "brentford|liverpool|2026-10-17T14:00:00+00:00",
+            "kickoff": "2026-10-17T14:00:00+00:00",
+            "probabilities": {
+              "home": 0.30387362837791443,
+              "draw": 0.34136608242988586,
+              "away": 0.3547602593898773
+            }
+          },
+          {
+            "fixtureKey": "kas mpasa|samsunspor|2026-10-18T10:30:00+00:00",
+            "kickoff": "2026-10-18T10:30:00+00:00",
+            "probabilities": {
+              "home": 0.43080946803092957,
+              "draw": 0.2849362790584564,
+              "away": 0.2842542827129364
+            }
+          },
+          {
+            "fixtureKey": "nottingham forest|arsenal|2026-10-18T15:30:00+00:00",
+            "kickoff": "2026-10-18T15:30:00+00:00",
+            "probabilities": {
+              "home": 0.40612030029296875,
+              "draw": 0.2821633517742157,
+              "away": 0.3117164373397827
+            }
+          },
+          {
+            "fixtureKey": "basaksehir|gaziantep fk|2026-10-18T16:00:00+00:00",
+            "kickoff": "2026-10-18T16:00:00+00:00",
+            "probabilities": {
+              "home": 0.6647353768348694,
+              "draw": 0.18689829111099243,
+              "away": 0.14836636185646057
+            }
+          },
+          {
+            "fixtureKey": "trabzonspor|besiktas|2026-10-19T17:00:00+00:00",
+            "kickoff": "2026-10-19T17:00:00+00:00",
+            "probabilities": {
+              "home": 0.3627278506755829,
+              "draw": 0.2441483736038208,
+              "away": 0.3931238055229187
+            }
+          },
+          {
+            "fixtureKey": "liverpool|villarreal|2026-10-20T19:00:00+00:00",
+            "kickoff": "2026-10-20T19:00:00+00:00",
+            "probabilities": {
+              "home": 0.6829953789710999,
+              "draw": 0.2110605388879776,
+              "away": 0.10594408214092255
+            }
+          },
+          {
+            "fixtureKey": "manchester city|aek athens|2026-10-20T19:00:00+00:00",
+            "kickoff": "2026-10-20T19:00:00+00:00",
+            "probabilities": {
+              "home": 0.49709567427635193,
+              "draw": 0.29535865783691406,
+              "away": 0.20754565298557281
+            }
+          },
+          {
+            "fixtureKey": "porto|psv eindhoven|2026-10-20T19:00:00+00:00",
+            "kickoff": "2026-10-20T19:00:00+00:00",
+            "probabilities": {
+              "home": 0.5369876623153687,
+              "draw": 0.2769739031791687,
+              "away": 0.18603837490081787
+            }
+          },
+          {
+            "fixtureKey": "paris saint germain|barcelona|2026-10-20T19:00:00+00:00",
+            "kickoff": "2026-10-20T19:00:00+00:00",
+            "probabilities": {
+              "home": 0.3788042366504669,
+              "draw": 0.11623957753181458,
+              "away": 0.5049562454223633
+            }
+          },
+          {
+            "fixtureKey": "bayern munchen|arsenal|2026-10-21T19:00:00+00:00",
+            "kickoff": "2026-10-21T19:00:00+00:00",
+            "probabilities": {
+              "home": 0.3119039833545685,
+              "draw": 0.21313035488128662,
+              "away": 0.4749656617641449
+            }
+          },
+          {
+            "fixtureKey": "real madrid|rb leipzig|2026-10-21T19:00:00+00:00",
+            "kickoff": "2026-10-21T19:00:00+00:00",
+            "probabilities": {
+              "home": 0.5623744130134583,
+              "draw": 0.24875089526176453,
+              "away": 0.18887469172477722
+            }
+          },
+          {
+            "fixtureKey": "celje|red bull salzburg|2026-10-22T19:00:00+00:00",
+            "kickoff": "2026-10-22T19:00:00+00:00",
+            "probabilities": {
+              "home": 0.4500855803489685,
+              "draw": 0.27766430377960205,
+              "away": 0.27225005626678467
+            }
+          },
+          {
+            "fixtureKey": "eyupspor|kas mpasa|2026-10-24T10:30:00+00:00",
+            "kickoff": "2026-10-24T10:30:00+00:00",
+            "probabilities": {
+              "home": 0.38726702332496643,
+              "draw": 0.2769721448421478,
+              "away": 0.33576086163520813
+            }
+          },
+          {
+            "fixtureKey": "aston villa|manchester city|2026-10-24T11:30:00+00:00",
+            "kickoff": "2026-10-24T11:30:00+00:00",
+            "probabilities": {
+              "home": 0.315213680267334,
+              "draw": 0.2653944492340088,
+              "away": 0.4193918704986572
+            }
+          },
+          {
+            "fixtureKey": "arsenal|everton|2026-10-24T14:00:00+00:00",
+            "kickoff": "2026-10-24T14:00:00+00:00",
+            "probabilities": {
+              "home": 0.4763623774051666,
+              "draw": 0.32152363657951355,
+              "away": 0.2021140307188034
+            }
+          },
+          {
+            "fixtureKey": "manchester united|bournemouth|2026-10-25T14:00:00+00:00",
+            "kickoff": "2026-10-25T14:00:00+00:00",
+            "probabilities": {
+              "home": 0.47762787342071533,
+              "draw": 0.270262748003006,
+              "away": 0.2521093487739563
+            }
+          },
+          {
+            "fixtureKey": "besiktas|basaksehir|2026-10-26T16:00:00+00:00",
+            "kickoff": "2026-10-26T16:00:00+00:00",
+            "probabilities": {
+              "home": 0.5055360794067383,
+              "draw": 0.2574838101863861,
+              "away": 0.2369801104068756
+            }
+          },
+          {
+            "fixtureKey": "chelsea|manchester united|2026-10-31T12:30:00+00:00",
+            "kickoff": "2026-10-31T12:30:00+00:00",
+            "probabilities": {
+              "home": 0.46199584007263184,
+              "draw": 0.2702481150627136,
+              "away": 0.2677561044692993
+            }
+          },
+          {
+            "fixtureKey": "brentford|nottingham forest|2026-10-31T15:00:00+00:00",
+            "kickoff": "2026-10-31T15:00:00+00:00",
+            "probabilities": {
+              "home": 0.42063969373703003,
+              "draw": 0.23622865974903107,
+              "away": 0.3431316614151001
+            }
+          },
+          {
+            "fixtureKey": "aston villa|fulham|2026-10-31T20:00:00+00:00",
+            "kickoff": "2026-10-31T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.49093037843704224,
+              "draw": 0.35523277521133423,
+              "away": 0.15383681654930115
+            }
+          },
+          {
+            "fixtureKey": "basaksehir|samsunspor|2026-11-01T13:00:00+00:00",
+            "kickoff": "2026-11-01T13:00:00+00:00",
+            "probabilities": {
+              "home": 0.6052680015563965,
+              "draw": 0.20863988995552063,
+              "away": 0.1860920935869217
+            }
+          },
+          {
+            "fixtureKey": "trabzonspor|gaziantep fk|2026-11-01T13:00:00+00:00",
+            "kickoff": "2026-11-01T13:00:00+00:00",
+            "probabilities": {
+              "home": 0.6075263023376465,
+              "draw": 0.18435946106910706,
+              "away": 0.20811428129673004
+            }
+          },
+          {
+            "fixtureKey": "kas mpasa|besiktas|2026-11-01T16:00:00+00:00",
+            "kickoff": "2026-11-01T16:00:00+00:00",
+            "probabilities": {
+              "home": 0.2999577224254608,
+              "draw": 0.3245666027069092,
+              "away": 0.37547567486763
+            }
+          },
+          {
+            "fixtureKey": "liverpool|arsenal|2026-11-01T16:30:00+00:00",
+            "kickoff": "2026-11-01T16:30:00+00:00",
+            "probabilities": {
+              "home": 0.5671581029891968,
+              "draw": 0.19564086198806763,
+              "away": 0.2372010052204132
+            }
+          },
+          {
+            "fixtureKey": "barcelona|aston villa|2026-11-03T20:00:00+00:00",
+            "kickoff": "2026-11-03T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.35736700892448425,
+              "draw": 0.238837331533432,
+              "away": 0.40379562973976135
+            }
+          },
+          {
+            "fixtureKey": "villarreal|paris saint germain|2026-11-03T20:00:00+00:00",
+            "kickoff": "2026-11-03T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.29768455028533936,
+              "draw": 0.20876681804656982,
+              "away": 0.4935486316680908
+            }
+          },
+          {
+            "fixtureKey": "aek athens|real madrid|2026-11-04T17:45:00+00:00",
+            "kickoff": "2026-11-04T17:45:00+00:00",
+            "probabilities": {
+              "home": 0.3105241656303406,
+              "draw": 0.16375473141670227,
+              "away": 0.5257211327552795
+            }
+          },
+          {
+            "fixtureKey": "psv eindhoven|brugge kv|2026-11-04T20:00:00+00:00",
+            "kickoff": "2026-11-04T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.4489390254020691,
+              "draw": 0.3012674152851105,
+              "away": 0.24979355931282043
+            }
+          },
+          {
+            "fixtureKey": "rb leipzig|manchester city|2026-11-04T20:00:00+00:00",
+            "kickoff": "2026-11-04T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.2892305254936218,
+              "draw": 0.19620490074157715,
+              "away": 0.514564573764801
+            }
+          },
+          {
+            "fixtureKey": "anderlecht|red bull salzburg|2026-11-05T17:45:00+00:00",
+            "kickoff": "2026-11-05T17:45:00+00:00",
+            "probabilities": {
+              "home": 0.5360111594200134,
+              "draw": 0.265162855386734,
+              "away": 0.19882598519325256
+            }
+          },
+          {
+            "fixtureKey": "celtic|besiktas|2026-11-05T20:00:00+00:00",
+            "kickoff": "2026-11-05T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.4478566646575928,
+              "draw": 0.29087454080581665,
+              "away": 0.2612687647342682
+            }
+          },
+          {
+            "fixtureKey": "gaziantep fk|kas mpasa|2026-11-06T17:00:00+00:00",
+            "kickoff": "2026-11-06T17:00:00+00:00",
+            "probabilities": {
+              "home": 0.3815140724182129,
+              "draw": 0.25501975417137146,
+              "away": 0.36346614360809326
+            }
+          },
+          {
+            "fixtureKey": "samsunspor|konyaspor|2026-11-07T13:00:00+00:00",
+            "kickoff": "2026-11-07T13:00:00+00:00",
+            "probabilities": {
+              "home": 0.40726783871650696,
+              "draw": 0.29643550515174866,
+              "away": 0.29629671573638916
+            }
+          },
+          {
+            "fixtureKey": "goztepe|basaksehir|2026-11-07T16:00:00+00:00",
+            "kickoff": "2026-11-07T16:00:00+00:00",
+            "probabilities": {
+              "home": 0.3136288523674011,
+              "draw": 0.2906580865383148,
+              "away": 0.39571309089660645
+            }
+          },
+          {
+            "fixtureKey": "nottingham forest|manchester city|2026-11-07T17:30:00+00:00",
+            "kickoff": "2026-11-07T17:30:00+00:00",
+            "probabilities": {
+              "home": 0.28376156091690063,
+              "draw": 0.22915266454219818,
+              "away": 0.4870857894420624
+            }
+          },
+          {
+            "fixtureKey": "crystal palace|liverpool|2026-11-08T14:00:00+00:00",
+            "kickoff": "2026-11-08T14:00:00+00:00",
+            "probabilities": {
+              "home": 0.32826733589172363,
+              "draw": 0.2798067331314087,
+              "away": 0.3919259309768677
+            }
+          },
+          {
+            "fixtureKey": "alanyaspor|trabzonspor|2026-11-08T15:30:00+00:00",
+            "kickoff": "2026-11-08T15:30:00+00:00",
+            "probabilities": {
+              "home": 0.3970044255256653,
+              "draw": 0.2681936025619507,
+              "away": 0.33480197191238403
+            }
+          },
+          {
+            "fixtureKey": "manchester united|aston villa|2026-11-08T16:30:00+00:00",
+            "kickoff": "2026-11-08T16:30:00+00:00",
+            "probabilities": {
+              "home": 0.5808217525482178,
+              "draw": 0.2614620625972748,
+              "away": 0.15771614015102386
+            }
+          },
+          {
+            "fixtureKey": "manchester city|fulham|2026-11-21T12:30:00+00:00",
+            "kickoff": "2026-11-21T12:30:00+00:00",
+            "probabilities": {
+              "home": 0.5601638555526733,
+              "draw": 0.2848866581916809,
+              "away": 0.15494948625564575
+            }
+          },
+          {
+            "fixtureKey": "bournemouth|nottingham forest|2026-11-21T15:00:00+00:00",
+            "kickoff": "2026-11-21T15:00:00+00:00",
+            "probabilities": {
+              "home": 0.57108074426651,
+              "draw": 0.19766336679458618,
+              "away": 0.23125587403774261
+            }
+          },
+          {
+            "fixtureKey": "kas mpasa|alanyaspor|2026-11-22T13:00:00+00:00",
+            "kickoff": "2026-11-22T13:00:00+00:00",
+            "probabilities": {
+              "home": 0.38447049260139465,
+              "draw": 0.36361947655677795,
+              "away": 0.2519100308418274
+            }
+          },
+          {
+            "fixtureKey": "konyaspor|besiktas|2026-11-22T13:00:00+00:00",
+            "kickoff": "2026-11-22T13:00:00+00:00",
+            "probabilities": {
+              "home": 0.2719346880912781,
+              "draw": 0.2879686951637268,
+              "away": 0.4400966465473175
+            }
+          },
+          {
+            "fixtureKey": "trabzonspor|eyupspor|2026-11-22T16:00:00+00:00",
+            "kickoff": "2026-11-22T16:00:00+00:00",
+            "probabilities": {
+              "home": 0.6681893467903137,
+              "draw": 0.19470319151878357,
+              "away": 0.1371074616909027
+            }
+          },
+          {
+            "fixtureKey": "liverpool|manchester united|2026-11-22T16:30:00+00:00",
+            "kickoff": "2026-11-22T16:30:00+00:00",
+            "probabilities": {
+              "home": 0.39428800344467163,
+              "draw": 0.2710396647453308,
+              "away": 0.33467230200767517
+            }
+          },
+          {
+            "fixtureKey": "brentford|everton|2026-11-23T20:00:00+00:00",
+            "kickoff": "2026-11-23T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.43504756689071655,
+              "draw": 0.30424854159355164,
+              "away": 0.2607038915157318
+            }
+          }
+        ],
+        "test": [
+          {
+            "fixtureKey": "arsenal|borussia dortmund|2026-11-24T20:00:00+00:00",
+            "kickoff": "2026-11-24T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.6005992293357849,
+              "draw": 0.22988849878311157,
+              "away": 0.16951222717761993
+            }
+          },
+          {
+            "fixtureKey": "real madrid|psv eindhoven|2026-11-24T20:00:00+00:00",
+            "kickoff": "2026-11-24T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.5633838772773743,
+              "draw": 0.2307661473751068,
+              "away": 0.20584993064403534
+            }
+          },
+          {
+            "fixtureKey": "brugge kv|liverpool|2026-11-25T20:00:00+00:00",
+            "kickoff": "2026-11-25T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.28104516863822937,
+              "draw": 0.2388395518064499,
+              "away": 0.4801153540611267
+            }
+          },
+          {
+            "fixtureKey": "alanyaspor|konyaspor|2026-11-27T17:00:00+00:00",
+            "kickoff": "2026-11-27T17:00:00+00:00",
+            "probabilities": {
+              "home": 0.4791409373283386,
+              "draw": 0.264055997133255,
+              "away": 0.25680306553840637
+            }
+          },
+          {
+            "fixtureKey": "nottingham forest|chelsea|2026-11-27T20:00:00+00:00",
+            "kickoff": "2026-11-27T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.3082841634750366,
+              "draw": 0.32296285033226013,
+              "away": 0.36875292658805847
+            }
+          },
+          {
+            "fixtureKey": "manchester united|brentford|2026-11-28T15:00:00+00:00",
+            "kickoff": "2026-11-28T15:00:00+00:00",
+            "probabilities": {
+              "home": 0.661926805973053,
+              "draw": 0.20896011590957642,
+              "away": 0.12911316752433777
+            }
+          },
+          {
+            "fixtureKey": "everton|liverpool|2026-11-29T12:00:00+00:00",
+            "kickoff": "2026-11-29T12:00:00+00:00",
+            "probabilities": {
+              "home": 0.3472343385219574,
+              "draw": 0.3023781478404999,
+              "away": 0.35038745403289795
+            }
+          },
+          {
+            "fixtureKey": "eyupspor|basaksehir|2026-11-29T13:00:00+00:00",
+            "kickoff": "2026-11-29T13:00:00+00:00",
+            "probabilities": {
+              "home": 0.2960270345211029,
+              "draw": 0.3589199483394623,
+              "away": 0.3450530171394348
+            }
+          },
+          {
+            "fixtureKey": "fulham|bournemouth|2026-11-29T14:05:00+00:00",
+            "kickoff": "2026-11-29T14:05:00+00:00",
+            "probabilities": {
+              "home": 0.2784232199192047,
+              "draw": 0.2538501024246216,
+              "away": 0.4677267372608185
+            }
+          },
+          {
+            "fixtureKey": "arsenal|manchester city|2026-11-29T16:30:00+00:00",
+            "kickoff": "2026-11-29T16:30:00+00:00",
+            "probabilities": {
+              "home": 0.37068724632263184,
+              "draw": 0.2500168979167938,
+              "away": 0.37929585576057434
+            }
+          },
+          {
+            "fixtureKey": "goztepe|trabzonspor|2026-11-30T16:00:00+00:00",
+            "kickoff": "2026-11-30T16:00:00+00:00",
+            "probabilities": {
+              "home": 0.34840691089630127,
+              "draw": 0.289231538772583,
+              "away": 0.3623615801334381
+            }
+          },
+          {
+            "fixtureKey": "chelsea|crystal palace|2026-12-02T19:30:00+00:00",
+            "kickoff": "2026-12-02T19:30:00+00:00",
+            "probabilities": {
+              "home": 0.6042060852050781,
+              "draw": 0.22316960990428925,
+              "away": 0.17262430489063263
+            }
+          },
+          {
+            "fixtureKey": "aston villa|everton|2026-12-02T20:15:00+00:00",
+            "kickoff": "2026-12-02T20:15:00+00:00",
+            "probabilities": {
+              "home": 0.5070167779922485,
+              "draw": 0.3276684582233429,
+              "away": 0.16531479358673096
+            }
+          },
+          {
+            "fixtureKey": "brentford|arsenal|2026-12-02T20:15:00+00:00",
+            "kickoff": "2026-12-02T20:15:00+00:00",
+            "probabilities": {
+              "home": 0.3923650085926056,
+              "draw": 0.2749232351779938,
+              "away": 0.33271172642707825
+            }
+          },
+          {
+            "fixtureKey": "konyaspor|gaziantep fk|2026-12-05T10:30:00+00:00",
+            "kickoff": "2026-12-05T10:30:00+00:00",
+            "probabilities": {
+              "home": 0.47184550762176514,
+              "draw": 0.25501346588134766,
+              "away": 0.273141086101532
+            }
+          },
+          {
+            "fixtureKey": "chelsea|liverpool|2026-12-05T12:30:00+00:00",
+            "kickoff": "2026-12-05T12:30:00+00:00",
+            "probabilities": {
+              "home": 0.5619887709617615,
+              "draw": 0.22493305802345276,
+              "away": 0.21307820081710815
+            }
+          },
+          {
+            "fixtureKey": "aston villa|crystal palace|2026-12-05T15:00:00+00:00",
+            "kickoff": "2026-12-05T15:00:00+00:00",
+            "probabilities": {
+              "home": 0.4849242866039276,
+              "draw": 0.3449871242046356,
+              "away": 0.17008861899375916
+            }
+          },
+          {
+            "fixtureKey": "brentford|manchester city|2026-12-05T20:00:00+00:00",
+            "kickoff": "2026-12-05T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.2950232923030853,
+              "draw": 0.2670965790748596,
+              "away": 0.43788012862205505
+            }
+          },
+          {
+            "fixtureKey": "besiktas|samsunspor|2026-12-06T13:00:00+00:00",
+            "kickoff": "2026-12-06T13:00:00+00:00",
+            "probabilities": {
+              "home": 0.6221646070480347,
+              "draw": 0.19160762429237366,
+              "away": 0.18622776865959167
+            }
+          },
+          {
+            "fixtureKey": "everton|fulham|2026-12-06T14:00:00+00:00",
+            "kickoff": "2026-12-06T14:00:00+00:00",
+            "probabilities": {
+              "home": 0.4303114712238312,
+              "draw": 0.3064091205596924,
+              "away": 0.26327937841415405
+            }
+          },
+          {
+            "fixtureKey": "kas mpasa|goztepe|2026-12-07T17:00:00+00:00",
+            "kickoff": "2026-12-07T17:00:00+00:00",
+            "probabilities": {
+              "home": 0.46670541167259216,
+              "draw": 0.3224419057369232,
+              "away": 0.210852712392807
+            }
+          },
+          {
+            "fixtureKey": "aston villa|paris saint germain|2026-12-08T20:00:00+00:00",
+            "kickoff": "2026-12-08T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.5136731863021851,
+              "draw": 0.27400222420692444,
+              "away": 0.21232451498508453
+            }
+          },
+          {
+            "fixtureKey": "barcelona|manchester city|2026-12-08T20:00:00+00:00",
+            "kickoff": "2026-12-08T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.36305755376815796,
+              "draw": 0.2173423171043396,
+              "away": 0.41960012912750244
+            }
+          },
+          {
+            "fixtureKey": "manchester united|rb leipzig|2026-12-08T20:00:00+00:00",
+            "kickoff": "2026-12-08T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.45428407192230225,
+              "draw": 0.3075467050075531,
+              "away": 0.23816916346549988
+            }
+          },
+          {
+            "fixtureKey": "arsenal|real madrid|2026-12-09T20:00:00+00:00",
+            "kickoff": "2026-12-09T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.6257873177528381,
+              "draw": 0.2217763215303421,
+              "away": 0.15243639051914215
+            }
+          },
+          {
+            "fixtureKey": "liverpool|porto|2026-12-09T20:00:00+00:00",
+            "kickoff": "2026-12-09T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.5383397340774536,
+              "draw": 0.2269793599843979,
+              "away": 0.2346809208393097
+            }
+          },
+          {
+            "fixtureKey": "alanyaspor|samsunspor|2026-12-12T13:00:00+00:00",
+            "kickoff": "2026-12-12T13:00:00+00:00",
+            "probabilities": {
+              "home": 0.5167193412780762,
+              "draw": 0.21324533224105835,
+              "away": 0.2700352966785431
+            }
+          },
+          {
+            "fixtureKey": "fulham|brentford|2026-12-12T15:00:00+00:00",
+            "kickoff": "2026-12-12T15:00:00+00:00",
+            "probabilities": {
+              "home": 0.42390942573547363,
+              "draw": 0.18878960609436035,
+              "away": 0.38730090856552124
+            }
+          },
+          {
+            "fixtureKey": "manchester city|chelsea|2026-12-12T17:30:00+00:00",
+            "kickoff": "2026-12-12T17:30:00+00:00",
+            "probabilities": {
+              "home": 0.4586518406867981,
+              "draw": 0.2728389799594879,
+              "away": 0.26850923895835876
+            }
+          },
+          {
+            "fixtureKey": "goztepe|konyaspor|2026-12-13T13:00:00+00:00",
+            "kickoff": "2026-12-13T13:00:00+00:00",
+            "probabilities": {
+              "home": 0.42503821849823,
+              "draw": 0.271498441696167,
+              "away": 0.30346331000328064
+            }
+          },
+          {
+            "fixtureKey": "arsenal|bournemouth|2026-12-13T14:00:00+00:00",
+            "kickoff": "2026-12-13T14:00:00+00:00",
+            "probabilities": {
+              "home": 0.38845348358154297,
+              "draw": 0.2840913236141205,
+              "away": 0.3274551331996918
+            }
+          },
+          {
+            "fixtureKey": "crystal palace|manchester united|2026-12-13T19:00:00+00:00",
+            "kickoff": "2026-12-13T19:00:00+00:00",
+            "probabilities": {
+              "home": 0.2878643274307251,
+              "draw": 0.2584953010082245,
+              "away": 0.45364031195640564
+            }
+          },
+          {
+            "fixtureKey": "gaziantep fk|besiktas|2026-12-14T17:00:00+00:00",
+            "kickoff": "2026-12-14T17:00:00+00:00",
+            "probabilities": {
+              "home": 0.28133535385131836,
+              "draw": 0.28515729308128357,
+              "away": 0.4335073232650757
+            }
+          },
+          {
+            "fixtureKey": "konyaspor|eyupspor|2026-12-19T10:30:00+00:00",
+            "kickoff": "2026-12-19T10:30:00+00:00",
+            "probabilities": {
+              "home": 0.5221056342124939,
+              "draw": 0.2829288840293884,
+              "away": 0.19496546685695648
+            }
+          },
+          {
+            "fixtureKey": "samsunspor|gaziantep fk|2026-12-20T13:00:00+00:00",
+            "kickoff": "2026-12-20T13:00:00+00:00",
+            "probabilities": {
+              "home": 0.4818296432495117,
+              "draw": 0.254194438457489,
+              "away": 0.2639758586883545
+            }
+          },
+          {
+            "fixtureKey": "nottingham forest|everton|2026-12-20T14:00:00+00:00",
+            "kickoff": "2026-12-20T14:00:00+00:00",
+            "probabilities": {
+              "home": 0.4569331407546997,
+              "draw": 0.2740466296672821,
+              "away": 0.2690202295780182
+            }
+          },
+          {
+            "fixtureKey": "arsenal|manchester united|2026-12-20T16:30:00+00:00",
+            "kickoff": "2026-12-20T16:30:00+00:00",
+            "probabilities": {
+              "home": 0.3565638065338135,
+              "draw": 0.28289520740509033,
+              "away": 0.36054104566574097
+            }
+          },
+          {
+            "fixtureKey": "chelsea|aston villa|2026-12-21T20:00:00+00:00",
+            "kickoff": "2026-12-21T20:00:00+00:00",
+            "probabilities": {
+              "home": 0.5978114604949951,
+              "draw": 0.20897477865219116,
+              "away": 0.19321377575397491
+            }
+          }
+        ]
+      },
+      "train": {
+        "n": 76,
+        "hit_rate": 0.5,
+        "brier": 0.6021022932218889,
+        "log_loss": 1.0018159770990935,
+        "roi": null
+      },
+      "test": {
+        "n": 38,
+        "hit_rate": 0.3684210526315789,
+        "brier": 0.663583013093856,
+        "log_loss": 1.0918924297615487,
+        "roi": null
+      },
+      "sourceDataset": "QuantBet's pinned historical match CSV for model training; QBA post-training fixtures for chronological paper evaluation",
+      "selection": "Native SuperSoccerNet probabilities; native SAFE/VALUE filters and fractional-Kelly staking; one selection per event; 50 bps odds haircut and 2% commission",
+      "leakageControls": "Only fixtures after the final training-data timestamp plus 36 hours are scored; team form uses only same-competition results available 36 hours before kickoff; unsupported teams/leagues abstain.",
+      "limitations": "Model training uses the source repository's historical dataset. Only QBA fixtures in competitions and teams represented in the model vocabulary can be scored; this is not evidence of profitability.",
+      "promotionGate": {
+        "eligible": false,
+        "status": "blocked",
+        "reasons": [
+          "test sample below 500 bets",
+          "train ROI is not positive",
+          "test ROI is not positive",
+          "95% bootstrap lower bound is not above zero",
+          "requires at least two independent historical datasets"
+        ],
+        "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+      }
+    }
+  },
+  "quantumMasterModel": {
+    "name": "Quantum Master Model",
+    "status": "evaluated_forecast_only",
+    "method": "diagnostic 50/50 blend of FootInsights and native QuantBet probabilities; no strategy selection or staking",
+    "metaLearner": "disabled; blend is a diagnostic only and cannot be promoted unless it beats both inputs on untouched out-of-sample forecasts",
+    "independentForecastSources": [
+      "FootInsights",
+      "QuantBet SuperSoccerNet"
+    ],
+    "train": {
+      "phase": "chronological_train_overlap",
+      "matchedForecasts": 76,
+      "blend": {
+        "n": 76,
+        "hit_rate": 0.5921052631578947,
+        "brier": 0.5516672710745049,
+        "log_loss": 0.9328870586759018
+      },
+      "footInsightsBaseline": {
+        "n": 76,
+        "hit_rate": 0.6052631578947368,
+        "brier": 0.5201303938157895,
+        "log_loss": 0.8881795865408337
+      }
+    },
+    "test": {
+      "phase": "untouched_chronological_test",
+      "matchedForecasts": 38,
+      "blend": {
+        "n": 38,
+        "hit_rate": 0.47368421052631576,
+        "brier": 0.620114100053232,
+        "log_loss": 1.0294770912473938
+      },
+      "footInsightsBaseline": {
+        "n": 38,
+        "hit_rate": 0.4473684210526316,
+        "brier": 0.5978952071052631,
+        "log_loss": 0.9934145845960325
+      }
+    },
+    "testForecastDeltaVsFootInsights": {
+      "brier": 0.022219,
+      "log_loss": 0.036063
+    },
+    "strategyStatus": "blocked_no_verified_timestamped_prices",
+    "promotionGate": {
+      "eligible": false,
+      "status": "blocked",
+      "reasons": [
+        "forecast-only comparison cannot establish betting profitability",
+        "verified timezone-aware pre-kickoff bookmaker prices are unavailable",
+        "ensemble must beat its constituent baseline on untouched data before further consideration"
+      ]
+    },
+    "limitations": [
+      "Forecast skill and strategy ROI are separate experiments.",
+      "No quote timestamp means no strategy ROI, CLV, or executable-price claim.",
+      "A 50/50 blend is diagnostic only; it is not automatically preferred.",
+      "OddsQuant and backtest libraries remain research/strategy agents, not independent probability forecasts."
+    ],
+    "executionEnabled": false,
+    "realMoneyExecution": false
+  },
+  "shield": {
+    "status": "blocked",
+    "executionEnabled": false,
+    "realMoneyExecution": false,
+    "reason": "No engine currently passes the QBA sample, train/test, uncertainty, drawdown and independent-dataset research gate."
+  },
+  "engineAgentTeam": {
+    "agents": {
+      "smart_odds": {
+        "agentName": "OddsQuant Agent",
+        "status": "executed",
+        "singleResponsibility": "Value and market-price analysis",
+        "sourceRepository": "sparegk/smart-odds",
+        "sourceCommit": "fd11a51a7599417b2299a3dea050cdd6f3308514",
+        "sourceProbe": "source_checkout_compiled",
+        "testStatus": "upstream_tests_passed",
+        "integrationStatus": "native_library_executed_on_qba_fixtures",
+        "output": {
+          "engine": "smart_odds",
+          "status": "executed",
+          "train": {
+            "bets": 274,
+            "wins": 90,
+            "hitRate": 0.3284671532846715,
+            "stakedUnits": 274.0,
+            "profitUnits": 11.973392999999998,
+            "roi": 0.04369851459854014,
+            "bootstrap95": {
+              "low": -0.14075455109489052,
+              "high": 0.24265859489051095
+            },
+            "maxDrawdownUnits": 18.959228000000024,
+            "endingBankroll": 111.973393,
+            "library": "OddsQuant",
+            "libraryVersion": "0.1.0",
+            "costsApplied": "50 bps odds haircut; 2% commission on positive winnings; one selection per event",
+            "sourcePolicyThresholds": {
+              "minimumExpectedValue": 0.05,
+              "minimumProbabilityEdge": 0.03
+            },
+            "policyLimitations": "Core EV/edge thresholds only. Full signal classifier not used because per-team sample, model calibration, and live freshness inputs are not present in the joined historical CSV."
+          },
+          "test": {
+            "bets": 121,
+            "wins": 38,
+            "hitRate": 0.3140495867768595,
+            "stakedUnits": 121.0,
+            "profitUnits": -4.651646000000001,
+            "roi": -0.038443355371900835,
+            "bootstrap95": {
+              "low": -0.30409029752066113,
+              "high": 0.23968630578512395
+            },
+            "maxDrawdownUnits": 18.278250000000014,
+            "endingBankroll": 95.348354,
+            "library": "OddsQuant",
+            "libraryVersion": "0.1.0",
+            "costsApplied": "50 bps odds haircut; 2% commission on positive winnings; one selection per event",
+            "sourcePolicyThresholds": {
+              "minimumExpectedValue": 0.05,
+              "minimumProbabilityEdge": 0.03
+            },
+            "policyLimitations": "Core EV/edge thresholds only. Full signal classifier not used because per-team sample, model calibration, and live freshness inputs are not present in the joined historical CSV."
+          },
+          "sourceDataset": "FootInsights pre-kickoff 1X2 probabilities joined to TipsAudit best-soft prices/results",
+          "selection": "One bet per match maximum; train/test chronologically separated; paper only",
+          "promotionGate": {
+            "eligible": false,
+            "status": "blocked",
+            "reasons": [
+              "test sample below 500 bets",
+              "test ROI is not positive",
+              "95% bootstrap lower bound is not above zero",
+              "requires at least two independent historical datasets"
+            ],
+            "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+          }
+        },
+        "limitations": [
+          "Uses the licensed OddsQuant adapter on matched historical fixtures."
+        ],
+        "executionEnabled": false,
+        "realMoneyExecution": false
+      },
+      "sportsdata_agents": {
+        "agentName": "SportsData Agent",
+        "status": "contract_tested_not_executed",
+        "singleResponsibility": "Provider orchestration and data contracts",
+        "sourceRepository": "DanielTomaro13/sportsdata-agents",
+        "sourceCommit": "77e8d0da4bac53aa398a15d40f4330f8403f4fdd",
+        "sourceProbe": "source_checkout_compiled",
+        "testStatus": "upstream_tests_passed",
+        "integrationStatus": null,
+        "output": null,
+        "limitations": [
+          "Upstream contract/tests only; no live provider credentials or independent forecast."
+        ],
+        "executionEnabled": false,
+        "realMoneyExecution": false
+      },
+      "odds_harvester": {
+        "agentName": "OddsHarvester Agent",
+        "status": "contract_tested_not_executed",
+        "singleResponsibility": "Permitted odds ingestion",
+        "sourceRepository": "jordantete/OddsHarvester",
+        "sourceCommit": "9ce345646026a0c1f0fd2d71f4b2396c4b107aca",
+        "sourceProbe": "source_checkout_compiled",
+        "testStatus": "upstream_tests_passed",
+        "integrationStatus": null,
+        "output": null,
+        "limitations": [
+          "Source/test probe only; no unauthorized OddsPortal scraping or live ingestion."
+        ],
+        "executionEnabled": false,
+        "realMoneyExecution": false
+      },
+      "backtestbuddy": {
+        "agentName": "BacktestBuddy Agent",
+        "status": "executed",
+        "singleResponsibility": "Sequential bankroll backtesting",
+        "sourceRepository": "Pacman1984/backtestbuddy",
+        "sourceCommit": "93174449efd5f86aa4553d36a622626dd66d206c",
+        "sourceProbe": "source_checkout_compiled",
+        "testStatus": "upstream_tests_passed",
+        "integrationStatus": "native_library_executed_on_qba_fixtures",
+        "output": {
+          "engine": "backtestbuddy",
+          "status": "executed",
+          "train": {
+            "bets": 791,
+            "wins": 424,
+            "hitRate": 0.5360303413400759,
+            "stakedUnits": 791.0,
+            "profitUnits": -1.3478880000000046,
+            "roi": -0.0017040303413400817,
+            "bootstrap95": {
+              "low": -0.07073000252844501,
+              "high": 0.06475720606826801
+            },
+            "maxDrawdownUnits": 34.958065999999974,
+            "endingBankroll": 98.65211199999999,
+            "library": "BacktestBuddy",
+            "libraryVersion": "0.3.2",
+            "costsApplied": "50 bps odds haircut inside library; 2% commission applied to positive net market winnings per single selection"
+          },
+          "test": {
+            "bets": 339,
+            "wins": 186,
+            "hitRate": 0.5486725663716814,
+            "stakedUnits": 339.0,
+            "profitUnits": 4.288823999999996,
+            "roi": 0.012651398230088484,
+            "bootstrap95": {
+              "low": -0.09129354277286136,
+              "high": 0.11369558112094394
+            },
+            "maxDrawdownUnits": 15.136706999999973,
+            "endingBankroll": 104.28882399999999,
+            "library": "BacktestBuddy",
+            "libraryVersion": "0.3.2",
+            "costsApplied": "50 bps odds haircut inside library; 2% commission applied to positive net market winnings per single selection"
+          },
+          "sourceDataset": "FootInsights pre-kickoff 1X2 probabilities joined to TipsAudit best-soft prices/results",
+          "selection": "One bet per match maximum; train/test chronologically separated; paper only",
+          "promotionGate": {
+            "eligible": false,
+            "status": "blocked",
+            "reasons": [
+              "test sample below 500 bets",
+              "train ROI is not positive",
+              "95% bootstrap lower bound is not above zero",
+              "requires at least two independent historical datasets"
+            ],
+            "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+          }
+        },
+        "limitations": [
+          "Runs the native BacktestBuddy library on the common QBA fixture set."
+        ],
+        "executionEnabled": false,
+        "realMoneyExecution": false
+      },
+      "betting_backtester": {
+        "agentName": "BettingBacktester Agent",
+        "status": "execution_failed",
+        "singleResponsibility": "Walk-forward event-ledger backtesting",
+        "sourceRepository": "R1ch1k/betting-backtester",
+        "sourceCommit": "a941b246630819bf1c9fa2bb7285d9846440ef62",
+        "sourceProbe": "source_checkout_compiled",
+        "testStatus": "upstream_tests_passed",
+        "integrationStatus": "adapter_execution_failed",
+        "output": null,
+        "limitations": [
+          "Runs the native betting-backtester library on the common QBA fixture set."
+        ],
+        "executionEnabled": false,
+        "realMoneyExecution": false
+      },
+      "forecasting_platform": {
+        "agentName": "Forecasting Platform Agent",
+        "status": "executed",
+        "singleResponsibility": "Probability calibration research",
+        "sourceRepository": "Kevinbeltran123/sports-forecasting-platform",
+        "sourceCommit": "2f1328b1f7a0927da66883a43cd4a9b07368a056",
+        "sourceProbe": "source_checkout_compiled",
+        "testStatus": "upstream_tests_passed",
+        "integrationStatus": "native_library_executed_on_qba_fixtures",
+        "output": {
+          "library": "sports-forecasting-platform",
+          "libraryVersion": "pinned-source",
+          "nativeModules": [
+            "bip.train.calibration.calibrate",
+            "bip.train.walkforward.WalkForwardSplitter",
+            "bip.train.backtest.simulate_pick"
+          ],
+          "calibrationMethod": "platt",
+          "calibrationSamples": 238,
+          "walkForwardFoldsPassed": 5,
+          "walkForwardFoldFailures": [],
+          "baseModel": "CPU LogisticRegression meta-calibrator on three external pre-kickoff probability features",
+          "modelInputLimitation": "The platform's full XGBoost/CatBoost/LightGBM feature pipeline is not trained. This adapter calibrates FootInsights' existing 1X2 probability vector; it is not an independent forecast.",
+          "costsApplied": "QBA-normalized 50 bps odds haircut and 2% commission on positive winnings. The source's 1.5% SLIPPAGE_PCT default is reported but overridden for cross-engine comparability.",
+          "sourceDefaultSlippagePct": 0.015,
+          "selectionThreshold": 0.05,
+          "train": {
+            "bets": 384,
+            "wins": 142,
+            "hitRate": 0.3697916666666667,
+            "stakedUnits": 384.0,
+            "profitUnits": 6.071711999999994,
+            "roi": 0.015811749999999982,
+            "bootstrap95": {
+              "low": -0.1346169869791667,
+              "high": 0.16592539322916663
+            },
+            "maxDrawdownUnits": 35.38015300000001,
+            "endingBankroll": 106.07171199999999,
+            "brierScore": 0.581856049411617,
+            "logLoss": 0.9792503959186172,
+            "probabilityRows": 641,
+            "phase": "walk_forward_out_of_fold"
+          },
+          "test": {
+            "bets": 218,
+            "wins": 79,
+            "hitRate": 0.3623853211009174,
+            "stakedUnits": 218.0,
+            "profitUnits": -4.169983000000005,
+            "roi": -0.01912836238532112,
+            "bootstrap95": {
+              "low": -0.22070626146788994,
+              "high": 0.19106631192660548
+            },
+            "maxDrawdownUnits": 29.489660000000015,
+            "endingBankroll": 95.830017,
+            "brierScore": 0.5849395571989395,
+            "logLoss": 0.9885176585572614,
+            "probabilityRows": 339,
+            "phase": "chronological_holdout"
+          },
+          "engine": "forecasting_calibration",
+          "status": "executed",
+          "sourceDataset": "FootInsights pre-kickoff 1X2 probabilities joined to TipsAudit best-soft prices/results",
+          "selection": "Leakage-safe walk-forward calibration on training data; untouched chronological holdout; one selection per event; paper only",
+          "promotionGate": {
+            "eligible": false,
+            "status": "blocked",
+            "reasons": [
+              "test sample below 500 bets",
+              "test ROI is not positive",
+              "95% bootstrap lower bound is not above zero",
+              "test maximum drawdown exceeds 25 units (25% of 100-unit reference bank)",
+              "requires at least two independent historical datasets"
+            ],
+            "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+          }
+        },
+        "limitations": [
+          "Current adapter calibrates external probabilities; it is not the upstream full feature model."
+        ],
+        "executionEnabled": false,
+        "realMoneyExecution": false
+      },
+      "multi_sport_odds": {
+        "agentName": "Multi-Sport Data Agent",
+        "status": "reference_only",
+        "singleResponsibility": "Historical odds-source documentation",
+        "sourceRepository": "minmaxerdev/nba-nfl-mlb-nhl-odds-api",
+        "sourceCommit": "132f17224995b5f3b468199d8a804e88495fd197",
+        "sourceProbe": "docs_only_source_pinned",
+        "testStatus": "not_run",
+        "integrationStatus": null,
+        "output": null,
+        "limitations": [
+          "Documentation/examples only; no licensed actor or provider is executed."
+        ],
+        "executionEnabled": false,
+        "realMoneyExecution": false
+      },
+      "quantbet": {
+        "agentName": "QuantBet Agent",
+        "status": "executed",
+        "singleResponsibility": "Native model and SAFE/VALUE strategy research",
+        "sourceRepository": "aykan2004/quantbet",
+        "sourceCommit": "a0c232493f9946d1795cca8af1bf8eff89180172",
+        "sourceProbe": "source_checkout_compiled",
+        "testStatus": "upstream_tests_passed",
+        "integrationStatus": "native_library_executed_on_qba_fixtures",
+        "output": {
+          "quantbet_safe": {
+            "engine": "quantbet_safe",
+            "status": "executed",
+            "train": {
+              "bets": 36,
+              "wins": 21,
+              "hitRate": 0.5833333333333334,
+              "stakedUnits": 174.886512063033,
+              "profitUnits": 2.121311071615538,
+              "roi": 0.012129643656287057,
+              "bootstrap95": {
+                "low": -0.31174695680360304,
+                "high": 0.34998237241015556
+              },
+              "maxDrawdownUnits": 35.81281051714596,
+              "endingBankroll": 102.12131107161554,
+              "library": "QuantBet",
+              "libraryVersion": "pinned-source",
+              "profile": "safe",
+              "staking": "Native fractional Kelly; profile hard cap applied to current bankroll",
+              "costsApplied": "50 bps odds haircut; 2% commission on positive winnings",
+              "probabilitySource": "FootInsights pre-kickoff probability vector",
+              "modelInputLimitation": "Uses FootInsights pre-kickoff probabilities as input; this SAFE/VALUE replay does not run QuantBet's neural model.",
+              "sourceCaveat": "QuantBet's published negative paper-trading result is preserved; this adapter is not a claim that the source model is profitable."
+            },
+            "test": {
+              "bets": 20,
+              "wins": 11,
+              "hitRate": 0.55,
+              "stakedUnits": 90.00316513723548,
+              "profitUnits": -7.539147004413627,
+              "roi": -0.08376535417302322,
+              "bootstrap95": {
+                "low": -0.4589104731622698,
+                "high": 0.3024527168040988
+              },
+              "maxDrawdownUnits": 14.841352062464395,
+              "endingBankroll": 92.46085299558638,
+              "library": "QuantBet",
+              "libraryVersion": "pinned-source",
+              "profile": "safe",
+              "staking": "Native fractional Kelly; profile hard cap applied to current bankroll",
+              "costsApplied": "50 bps odds haircut; 2% commission on positive winnings",
+              "probabilitySource": "FootInsights pre-kickoff probability vector",
+              "modelInputLimitation": "Uses FootInsights pre-kickoff probabilities as input; this SAFE/VALUE replay does not run QuantBet's neural model.",
+              "sourceCaveat": "QuantBet's published negative paper-trading result is preserved; this adapter is not a claim that the source model is profitable."
+            },
+            "sourceDataset": "FootInsights pre-kickoff 1X2 probabilities joined to TipsAudit best-soft prices/results",
+            "selection": "One bet per match maximum; train/test chronologically separated; paper only",
+            "promotionGate": {
+              "eligible": false,
+              "status": "blocked",
+              "reasons": [
+                "test sample below 500 bets",
+                "test ROI is not positive",
+                "95% bootstrap lower bound is not above zero",
+                "requires at least two independent historical datasets"
+              ],
+              "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+            }
+          },
+          "quantbet_value": {
+            "engine": "quantbet_value",
+            "status": "executed",
+            "train": {
+              "bets": 42,
+              "wins": 14,
+              "hitRate": 0.3333333333333333,
+              "stakedUnits": 96.3432336080587,
+              "profitUnits": -0.7848790074382959,
+              "roi": -0.008146695704976257,
+              "bootstrap95": {
+                "low": -0.42227847255664963,
+                "high": 0.4358388835164533
+              },
+              "maxDrawdownUnits": 13.995317364957671,
+              "endingBankroll": 99.21512099256171,
+              "library": "QuantBet",
+              "libraryVersion": "pinned-source",
+              "profile": "value",
+              "staking": "Native fractional Kelly; profile hard cap applied to current bankroll",
+              "costsApplied": "50 bps odds haircut; 2% commission on positive winnings",
+              "probabilitySource": "FootInsights pre-kickoff probability vector",
+              "modelInputLimitation": "Uses FootInsights pre-kickoff probabilities as input; this SAFE/VALUE replay does not run QuantBet's neural model.",
+              "sourceCaveat": "QuantBet's published negative paper-trading result is preserved; this adapter is not a claim that the source model is profitable."
+            },
+            "test": {
+              "bets": 24,
+              "wins": 8,
+              "hitRate": 0.3333333333333333,
+              "stakedUnits": 52.732650476625054,
+              "profitUnits": 1.3139033832386118,
+              "roi": 0.024916316008447733,
+              "bootstrap95": {
+                "low": -0.5417228349681252,
+                "high": 0.6523780451283281
+              },
+              "maxDrawdownUnits": 8.485155726830413,
+              "endingBankroll": 101.31390338323861,
+              "library": "QuantBet",
+              "libraryVersion": "pinned-source",
+              "profile": "value",
+              "staking": "Native fractional Kelly; profile hard cap applied to current bankroll",
+              "costsApplied": "50 bps odds haircut; 2% commission on positive winnings",
+              "probabilitySource": "FootInsights pre-kickoff probability vector",
+              "modelInputLimitation": "Uses FootInsights pre-kickoff probabilities as input; this SAFE/VALUE replay does not run QuantBet's neural model.",
+              "sourceCaveat": "QuantBet's published negative paper-trading result is preserved; this adapter is not a claim that the source model is profitable."
+            },
+            "sourceDataset": "FootInsights pre-kickoff 1X2 probabilities joined to TipsAudit best-soft prices/results",
+            "selection": "One bet per match maximum; train/test chronologically separated; paper only",
+            "promotionGate": {
+              "eligible": false,
+              "status": "blocked",
+              "reasons": [
+                "test sample below 500 bets",
+                "train ROI is not positive",
+                "95% bootstrap lower bound is not above zero",
+                "requires at least two independent historical datasets"
+              ],
+              "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+            }
+          },
+          "quantbet_neural": {
+            "engine": "quantbet_neural",
+            "status": "executed",
+            "library": "QuantBet SuperSoccerNet",
+            "libraryVersion": "pinned-source",
+            "modelArchitecture": "team/league embeddings + LSTM last-five sequence + continuous form/goal-difference + calibrated MLP",
+            "modelVariant": "full",
+            "trainingDataset": "/tmp/qba-upstreams/quantbet/data/soccer_data_full.csv",
+            "trainingRows": 4519,
+            "trainingDateRange": [
+              "2023-04-15T19:00:00+00:00",
+              "2026-02-24T20:00:00+00:00"
+            ],
+            "trainingModelHoldout": {
+              "temperature": 0.9945566664378523,
+              "test_raw": {
+                "n": 853,
+                "accuracy": 0.5017585158348083,
+                "log_loss": 1.0213463306427002,
+                "brier": 0.6137688755989075
+              },
+              "test_calibrated": {
+                "n": 853,
+                "accuracy": 0.5017585158348083,
+                "log_loss": 1.0213042497634888,
+                "brier": 0.6137455105781555
+              },
+              "baseline_log_loss": 1.063019260859405
+            },
+            "qbaFixtureCutoff": "2026-02-26T08:00:00+00:00",
+            "qbaScoredFixtures": {
+              "train": 76,
+              "test": 38
+            },
+            "rejectedFixtures": {
+              "train": {
+                "unsupported_competition": 3485,
+                "unsupported_team": 582,
+                "missing_pre_match_history": 7
+              },
+              "test": {
+                "unsupported_competition": 1417,
+                "unsupported_team": 323,
+                "missing_pre_match_history": 1
+              }
+            },
+            "profiles": {},
+            "evaluationMode": "native probability quality only; strategy overlays require timestamped executable odds",
+            "predictions": {
+              "train": [
+                {
+                  "fixtureKey": "everton|crystal palace|2026-08-22T14:00:00+00:00",
+                  "kickoff": "2026-08-22T14:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.43799132108688354,
+                    "draw": 0.3021652102470398,
+                    "away": 0.2598433792591095
+                  }
+                },
+                {
+                  "fixtureKey": "manchester city|bournemouth|2026-08-23T13:00:00+00:00",
+                  "kickoff": "2026-08-23T13:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.48203137516975403,
+                    "draw": 0.291266530752182,
+                    "away": 0.22670213878154755
+                  }
+                },
+                {
+                  "fixtureKey": "fulham|chelsea|2026-08-24T19:00:00+00:00",
+                  "kickoff": "2026-08-24T19:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.2769085764884949,
+                    "draw": 0.2734839618206024,
+                    "away": 0.4496074616909027
+                  }
+                },
+                {
+                  "fixtureKey": "crystal palace|manchester city|2026-08-28T19:00:00+00:00",
+                  "kickoff": "2026-08-28T19:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.2630715072154999,
+                    "draw": 0.2205742597579956,
+                    "away": 0.5163542628288269
+                  }
+                },
+                {
+                  "fixtureKey": "liverpool|nottingham forest|2026-08-29T11:30:00+00:00",
+                  "kickoff": "2026-08-29T11:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.5915883183479309,
+                    "draw": 0.1679898053407669,
+                    "away": 0.24042187631130219
+                  }
+                },
+                {
+                  "fixtureKey": "bournemouth|everton|2026-08-29T14:00:00+00:00",
+                  "kickoff": "2026-08-29T14:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.5468052625656128,
+                    "draw": 0.27380266785621643,
+                    "away": 0.17939208447933197
+                  }
+                },
+                {
+                  "fixtureKey": "aston villa|arsenal|2026-08-31T19:00:00+00:00",
+                  "kickoff": "2026-08-31T19:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.45486709475517273,
+                    "draw": 0.30355221033096313,
+                    "away": 0.24158066511154175
+                  }
+                },
+                {
+                  "fixtureKey": "fulham|crystal palace|2026-09-05T14:00:00+00:00",
+                  "kickoff": "2026-09-05T14:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.36766180396080017,
+                    "draw": 0.27874550223350525,
+                    "away": 0.3535926938056946
+                  }
+                },
+                {
+                  "fixtureKey": "everton|manchester united|2026-09-06T13:00:00+00:00",
+                  "kickoff": "2026-09-06T13:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.3025146424770355,
+                    "draw": 0.3210095465183258,
+                    "away": 0.37647587060928345
+                  }
+                },
+                {
+                  "fixtureKey": "arsenal|chelsea|2026-09-06T15:30:00+00:00",
+                  "kickoff": "2026-09-06T15:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.37847045063972473,
+                    "draw": 0.2847801446914673,
+                    "away": 0.336749404668808
+                  }
+                },
+                {
+                  "fixtureKey": "brugge kv|aston villa|2026-09-08T16:45:00+00:00",
+                  "kickoff": "2026-09-08T16:45:00+00:00",
+                  "probabilities": {
+                    "home": 0.33053162693977356,
+                    "draw": 0.23201137781143188,
+                    "away": 0.43745699524879456
+                  }
+                },
+                {
+                  "fixtureKey": "borussia dortmund|villarreal|2026-09-08T19:00:00+00:00",
+                  "kickoff": "2026-09-08T19:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.578765869140625,
+                    "draw": 0.2869587242603302,
+                    "away": 0.13427533209323883
+                  }
+                },
+                {
+                  "fixtureKey": "porto|manchester city|2026-09-08T19:00:00+00:00",
+                  "kickoff": "2026-09-08T19:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.4694375693798065,
+                    "draw": 0.2565081715583801,
+                    "away": 0.27405428886413574
+                  }
+                },
+                {
+                  "fixtureKey": "aston villa|nottingham forest|2026-09-12T14:00:00+00:00",
+                  "kickoff": "2026-09-12T14:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.4395544230937958,
+                    "draw": 0.2909053564071655,
+                    "away": 0.2695401906967163
+                  }
+                },
+                {
+                  "fixtureKey": "bournemouth|brentford|2026-09-12T14:00:00+00:00",
+                  "kickoff": "2026-09-12T14:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.5582293272018433,
+                    "draw": 0.21475158631801605,
+                    "away": 0.22701910138130188
+                  }
+                },
+                {
+                  "fixtureKey": "liverpool|fulham|2026-09-12T14:00:00+00:00",
+                  "kickoff": "2026-09-12T14:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.5477042198181152,
+                    "draw": 0.2282281070947647,
+                    "away": 0.22406764328479767
+                  }
+                },
+                {
+                  "fixtureKey": "manchester united|manchester city|2026-09-13T15:30:00+00:00",
+                  "kickoff": "2026-09-13T15:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.40742138028144836,
+                    "draw": 0.304025262594223,
+                    "away": 0.288553386926651
+                  }
+                },
+                {
+                  "fixtureKey": "brentford|chelsea|2026-09-18T19:00:00+00:00",
+                  "kickoff": "2026-09-18T19:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.3000779151916504,
+                    "draw": 0.3298962116241455,
+                    "away": 0.3700258731842041
+                  }
+                },
+                {
+                  "fixtureKey": "bournemouth|liverpool|2026-09-20T13:00:00+00:00",
+                  "kickoff": "2026-09-20T13:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.4875318706035614,
+                    "draw": 0.25022631883621216,
+                    "away": 0.26224178075790405
+                  }
+                },
+                {
+                  "fixtureKey": "fulham|manchester united|2026-09-20T15:30:00+00:00",
+                  "kickoff": "2026-09-20T15:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.26514649391174316,
+                    "draw": 0.2636639475822449,
+                    "away": 0.4711895287036896
+                  }
+                },
+                {
+                  "fixtureKey": "samsunspor|trabzonspor|2026-10-10T13:00:00+00:00",
+                  "kickoff": "2026-10-10T13:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.3382423520088196,
+                    "draw": 0.33285054564476013,
+                    "away": 0.3289071321487427
+                  }
+                },
+                {
+                  "fixtureKey": "aston villa|brentford|2026-10-10T14:00:00+00:00",
+                  "kickoff": "2026-10-10T14:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.5188236236572266,
+                    "draw": 0.29511523246765137,
+                    "away": 0.1860610693693161
+                  }
+                },
+                {
+                  "fixtureKey": "chelsea|bournemouth|2026-10-10T14:00:00+00:00",
+                  "kickoff": "2026-10-10T14:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.4962936341762543,
+                    "draw": 0.265140563249588,
+                    "away": 0.23856580257415771
+                  }
+                },
+                {
+                  "fixtureKey": "konyaspor|basaksehir|2026-10-11T10:30:00+00:00",
+                  "kickoff": "2026-10-11T10:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.30712589621543884,
+                    "draw": 0.31708914041519165,
+                    "away": 0.3757849335670471
+                  }
+                },
+                {
+                  "fixtureKey": "crystal palace|nottingham forest|2026-10-11T13:00:00+00:00",
+                  "kickoff": "2026-10-11T13:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.43809637427330017,
+                    "draw": 0.2341155856847763,
+                    "away": 0.32778802514076233
+                  }
+                },
+                {
+                  "fixtureKey": "liverpool|manchester city|2026-10-11T15:30:00+00:00",
+                  "kickoff": "2026-10-11T15:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.3835686445236206,
+                    "draw": 0.2304752767086029,
+                    "away": 0.3859560787677765
+                  }
+                },
+                {
+                  "fixtureKey": "eyupspor|goztepe|2026-10-12T17:00:00+00:00",
+                  "kickoff": "2026-10-12T17:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.4818305969238281,
+                    "draw": 0.3199639618396759,
+                    "away": 0.1982053965330124
+                  }
+                },
+                {
+                  "fixtureKey": "rb leipzig|psv eindhoven|2026-10-13T19:00:00+00:00",
+                  "kickoff": "2026-10-13T19:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.39430519938468933,
+                    "draw": 0.24964742362499237,
+                    "away": 0.3560474216938019
+                  }
+                },
+                {
+                  "fixtureKey": "manchester city|paris saint germain|2026-10-14T19:00:00+00:00",
+                  "kickoff": "2026-10-14T19:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.42346516251564026,
+                    "draw": 0.24052311480045319,
+                    "away": 0.33601170778274536
+                  }
+                },
+                {
+                  "fixtureKey": "red bull salzburg|ac milan|2026-10-15T16:45:00+00:00",
+                  "kickoff": "2026-10-15T16:45:00+00:00",
+                  "probabilities": {
+                    "home": 0.2613655924797058,
+                    "draw": 0.23552347719669342,
+                    "away": 0.503110945224762
+                  }
+                },
+                {
+                  "fixtureKey": "everton|chelsea|2026-10-17T11:30:00+00:00",
+                  "kickoff": "2026-10-17T11:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.3467238247394562,
+                    "draw": 0.3219772279262543,
+                    "away": 0.33129894733428955
+                  }
+                },
+                {
+                  "fixtureKey": "brentford|liverpool|2026-10-17T14:00:00+00:00",
+                  "kickoff": "2026-10-17T14:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.30387362837791443,
+                    "draw": 0.34136608242988586,
+                    "away": 0.3547602593898773
+                  }
+                },
+                {
+                  "fixtureKey": "kas mpasa|samsunspor|2026-10-18T10:30:00+00:00",
+                  "kickoff": "2026-10-18T10:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.43080946803092957,
+                    "draw": 0.2849362790584564,
+                    "away": 0.2842542827129364
+                  }
+                },
+                {
+                  "fixtureKey": "nottingham forest|arsenal|2026-10-18T15:30:00+00:00",
+                  "kickoff": "2026-10-18T15:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.40612030029296875,
+                    "draw": 0.2821633517742157,
+                    "away": 0.3117164373397827
+                  }
+                },
+                {
+                  "fixtureKey": "basaksehir|gaziantep fk|2026-10-18T16:00:00+00:00",
+                  "kickoff": "2026-10-18T16:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.6647353768348694,
+                    "draw": 0.18689829111099243,
+                    "away": 0.14836636185646057
+                  }
+                },
+                {
+                  "fixtureKey": "trabzonspor|besiktas|2026-10-19T17:00:00+00:00",
+                  "kickoff": "2026-10-19T17:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.3627278506755829,
+                    "draw": 0.2441483736038208,
+                    "away": 0.3931238055229187
+                  }
+                },
+                {
+                  "fixtureKey": "liverpool|villarreal|2026-10-20T19:00:00+00:00",
+                  "kickoff": "2026-10-20T19:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.6829953789710999,
+                    "draw": 0.2110605388879776,
+                    "away": 0.10594408214092255
+                  }
+                },
+                {
+                  "fixtureKey": "manchester city|aek athens|2026-10-20T19:00:00+00:00",
+                  "kickoff": "2026-10-20T19:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.49709567427635193,
+                    "draw": 0.29535865783691406,
+                    "away": 0.20754565298557281
+                  }
+                },
+                {
+                  "fixtureKey": "porto|psv eindhoven|2026-10-20T19:00:00+00:00",
+                  "kickoff": "2026-10-20T19:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.5369876623153687,
+                    "draw": 0.2769739031791687,
+                    "away": 0.18603837490081787
+                  }
+                },
+                {
+                  "fixtureKey": "paris saint germain|barcelona|2026-10-20T19:00:00+00:00",
+                  "kickoff": "2026-10-20T19:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.3788042366504669,
+                    "draw": 0.11623957753181458,
+                    "away": 0.5049562454223633
+                  }
+                },
+                {
+                  "fixtureKey": "bayern munchen|arsenal|2026-10-21T19:00:00+00:00",
+                  "kickoff": "2026-10-21T19:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.3119039833545685,
+                    "draw": 0.21313035488128662,
+                    "away": 0.4749656617641449
+                  }
+                },
+                {
+                  "fixtureKey": "real madrid|rb leipzig|2026-10-21T19:00:00+00:00",
+                  "kickoff": "2026-10-21T19:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.5623744130134583,
+                    "draw": 0.24875089526176453,
+                    "away": 0.18887469172477722
+                  }
+                },
+                {
+                  "fixtureKey": "celje|red bull salzburg|2026-10-22T19:00:00+00:00",
+                  "kickoff": "2026-10-22T19:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.4500855803489685,
+                    "draw": 0.27766430377960205,
+                    "away": 0.27225005626678467
+                  }
+                },
+                {
+                  "fixtureKey": "eyupspor|kas mpasa|2026-10-24T10:30:00+00:00",
+                  "kickoff": "2026-10-24T10:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.38726702332496643,
+                    "draw": 0.2769721448421478,
+                    "away": 0.33576086163520813
+                  }
+                },
+                {
+                  "fixtureKey": "aston villa|manchester city|2026-10-24T11:30:00+00:00",
+                  "kickoff": "2026-10-24T11:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.315213680267334,
+                    "draw": 0.2653944492340088,
+                    "away": 0.4193918704986572
+                  }
+                },
+                {
+                  "fixtureKey": "arsenal|everton|2026-10-24T14:00:00+00:00",
+                  "kickoff": "2026-10-24T14:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.4763623774051666,
+                    "draw": 0.32152363657951355,
+                    "away": 0.2021140307188034
+                  }
+                },
+                {
+                  "fixtureKey": "manchester united|bournemouth|2026-10-25T14:00:00+00:00",
+                  "kickoff": "2026-10-25T14:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.47762787342071533,
+                    "draw": 0.270262748003006,
+                    "away": 0.2521093487739563
+                  }
+                },
+                {
+                  "fixtureKey": "besiktas|basaksehir|2026-10-26T16:00:00+00:00",
+                  "kickoff": "2026-10-26T16:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.5055360794067383,
+                    "draw": 0.2574838101863861,
+                    "away": 0.2369801104068756
+                  }
+                },
+                {
+                  "fixtureKey": "chelsea|manchester united|2026-10-31T12:30:00+00:00",
+                  "kickoff": "2026-10-31T12:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.46199584007263184,
+                    "draw": 0.2702481150627136,
+                    "away": 0.2677561044692993
+                  }
+                },
+                {
+                  "fixtureKey": "brentford|nottingham forest|2026-10-31T15:00:00+00:00",
+                  "kickoff": "2026-10-31T15:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.42063969373703003,
+                    "draw": 0.23622865974903107,
+                    "away": 0.3431316614151001
+                  }
+                },
+                {
+                  "fixtureKey": "aston villa|fulham|2026-10-31T20:00:00+00:00",
+                  "kickoff": "2026-10-31T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.49093037843704224,
+                    "draw": 0.35523277521133423,
+                    "away": 0.15383681654930115
+                  }
+                },
+                {
+                  "fixtureKey": "basaksehir|samsunspor|2026-11-01T13:00:00+00:00",
+                  "kickoff": "2026-11-01T13:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.6052680015563965,
+                    "draw": 0.20863988995552063,
+                    "away": 0.1860920935869217
+                  }
+                },
+                {
+                  "fixtureKey": "trabzonspor|gaziantep fk|2026-11-01T13:00:00+00:00",
+                  "kickoff": "2026-11-01T13:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.6075263023376465,
+                    "draw": 0.18435946106910706,
+                    "away": 0.20811428129673004
+                  }
+                },
+                {
+                  "fixtureKey": "kas mpasa|besiktas|2026-11-01T16:00:00+00:00",
+                  "kickoff": "2026-11-01T16:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.2999577224254608,
+                    "draw": 0.3245666027069092,
+                    "away": 0.37547567486763
+                  }
+                },
+                {
+                  "fixtureKey": "liverpool|arsenal|2026-11-01T16:30:00+00:00",
+                  "kickoff": "2026-11-01T16:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.5671581029891968,
+                    "draw": 0.19564086198806763,
+                    "away": 0.2372010052204132
+                  }
+                },
+                {
+                  "fixtureKey": "barcelona|aston villa|2026-11-03T20:00:00+00:00",
+                  "kickoff": "2026-11-03T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.35736700892448425,
+                    "draw": 0.238837331533432,
+                    "away": 0.40379562973976135
+                  }
+                },
+                {
+                  "fixtureKey": "villarreal|paris saint germain|2026-11-03T20:00:00+00:00",
+                  "kickoff": "2026-11-03T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.29768455028533936,
+                    "draw": 0.20876681804656982,
+                    "away": 0.4935486316680908
+                  }
+                },
+                {
+                  "fixtureKey": "aek athens|real madrid|2026-11-04T17:45:00+00:00",
+                  "kickoff": "2026-11-04T17:45:00+00:00",
+                  "probabilities": {
+                    "home": 0.3105241656303406,
+                    "draw": 0.16375473141670227,
+                    "away": 0.5257211327552795
+                  }
+                },
+                {
+                  "fixtureKey": "psv eindhoven|brugge kv|2026-11-04T20:00:00+00:00",
+                  "kickoff": "2026-11-04T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.4489390254020691,
+                    "draw": 0.3012674152851105,
+                    "away": 0.24979355931282043
+                  }
+                },
+                {
+                  "fixtureKey": "rb leipzig|manchester city|2026-11-04T20:00:00+00:00",
+                  "kickoff": "2026-11-04T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.2892305254936218,
+                    "draw": 0.19620490074157715,
+                    "away": 0.514564573764801
+                  }
+                },
+                {
+                  "fixtureKey": "anderlecht|red bull salzburg|2026-11-05T17:45:00+00:00",
+                  "kickoff": "2026-11-05T17:45:00+00:00",
+                  "probabilities": {
+                    "home": 0.5360111594200134,
+                    "draw": 0.265162855386734,
+                    "away": 0.19882598519325256
+                  }
+                },
+                {
+                  "fixtureKey": "celtic|besiktas|2026-11-05T20:00:00+00:00",
+                  "kickoff": "2026-11-05T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.4478566646575928,
+                    "draw": 0.29087454080581665,
+                    "away": 0.2612687647342682
+                  }
+                },
+                {
+                  "fixtureKey": "gaziantep fk|kas mpasa|2026-11-06T17:00:00+00:00",
+                  "kickoff": "2026-11-06T17:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.3815140724182129,
+                    "draw": 0.25501975417137146,
+                    "away": 0.36346614360809326
+                  }
+                },
+                {
+                  "fixtureKey": "samsunspor|konyaspor|2026-11-07T13:00:00+00:00",
+                  "kickoff": "2026-11-07T13:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.40726783871650696,
+                    "draw": 0.29643550515174866,
+                    "away": 0.29629671573638916
+                  }
+                },
+                {
+                  "fixtureKey": "goztepe|basaksehir|2026-11-07T16:00:00+00:00",
+                  "kickoff": "2026-11-07T16:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.3136288523674011,
+                    "draw": 0.2906580865383148,
+                    "away": 0.39571309089660645
+                  }
+                },
+                {
+                  "fixtureKey": "nottingham forest|manchester city|2026-11-07T17:30:00+00:00",
+                  "kickoff": "2026-11-07T17:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.28376156091690063,
+                    "draw": 0.22915266454219818,
+                    "away": 0.4870857894420624
+                  }
+                },
+                {
+                  "fixtureKey": "crystal palace|liverpool|2026-11-08T14:00:00+00:00",
+                  "kickoff": "2026-11-08T14:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.32826733589172363,
+                    "draw": 0.2798067331314087,
+                    "away": 0.3919259309768677
+                  }
+                },
+                {
+                  "fixtureKey": "alanyaspor|trabzonspor|2026-11-08T15:30:00+00:00",
+                  "kickoff": "2026-11-08T15:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.3970044255256653,
+                    "draw": 0.2681936025619507,
+                    "away": 0.33480197191238403
+                  }
+                },
+                {
+                  "fixtureKey": "manchester united|aston villa|2026-11-08T16:30:00+00:00",
+                  "kickoff": "2026-11-08T16:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.5808217525482178,
+                    "draw": 0.2614620625972748,
+                    "away": 0.15771614015102386
+                  }
+                },
+                {
+                  "fixtureKey": "manchester city|fulham|2026-11-21T12:30:00+00:00",
+                  "kickoff": "2026-11-21T12:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.5601638555526733,
+                    "draw": 0.2848866581916809,
+                    "away": 0.15494948625564575
+                  }
+                },
+                {
+                  "fixtureKey": "bournemouth|nottingham forest|2026-11-21T15:00:00+00:00",
+                  "kickoff": "2026-11-21T15:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.57108074426651,
+                    "draw": 0.19766336679458618,
+                    "away": 0.23125587403774261
+                  }
+                },
+                {
+                  "fixtureKey": "kas mpasa|alanyaspor|2026-11-22T13:00:00+00:00",
+                  "kickoff": "2026-11-22T13:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.38447049260139465,
+                    "draw": 0.36361947655677795,
+                    "away": 0.2519100308418274
+                  }
+                },
+                {
+                  "fixtureKey": "konyaspor|besiktas|2026-11-22T13:00:00+00:00",
+                  "kickoff": "2026-11-22T13:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.2719346880912781,
+                    "draw": 0.2879686951637268,
+                    "away": 0.4400966465473175
+                  }
+                },
+                {
+                  "fixtureKey": "trabzonspor|eyupspor|2026-11-22T16:00:00+00:00",
+                  "kickoff": "2026-11-22T16:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.6681893467903137,
+                    "draw": 0.19470319151878357,
+                    "away": 0.1371074616909027
+                  }
+                },
+                {
+                  "fixtureKey": "liverpool|manchester united|2026-11-22T16:30:00+00:00",
+                  "kickoff": "2026-11-22T16:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.39428800344467163,
+                    "draw": 0.2710396647453308,
+                    "away": 0.33467230200767517
+                  }
+                },
+                {
+                  "fixtureKey": "brentford|everton|2026-11-23T20:00:00+00:00",
+                  "kickoff": "2026-11-23T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.43504756689071655,
+                    "draw": 0.30424854159355164,
+                    "away": 0.2607038915157318
+                  }
+                }
+              ],
+              "test": [
+                {
+                  "fixtureKey": "arsenal|borussia dortmund|2026-11-24T20:00:00+00:00",
+                  "kickoff": "2026-11-24T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.6005992293357849,
+                    "draw": 0.22988849878311157,
+                    "away": 0.16951222717761993
+                  }
+                },
+                {
+                  "fixtureKey": "real madrid|psv eindhoven|2026-11-24T20:00:00+00:00",
+                  "kickoff": "2026-11-24T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.5633838772773743,
+                    "draw": 0.2307661473751068,
+                    "away": 0.20584993064403534
+                  }
+                },
+                {
+                  "fixtureKey": "brugge kv|liverpool|2026-11-25T20:00:00+00:00",
+                  "kickoff": "2026-11-25T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.28104516863822937,
+                    "draw": 0.2388395518064499,
+                    "away": 0.4801153540611267
+                  }
+                },
+                {
+                  "fixtureKey": "alanyaspor|konyaspor|2026-11-27T17:00:00+00:00",
+                  "kickoff": "2026-11-27T17:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.4791409373283386,
+                    "draw": 0.264055997133255,
+                    "away": 0.25680306553840637
+                  }
+                },
+                {
+                  "fixtureKey": "nottingham forest|chelsea|2026-11-27T20:00:00+00:00",
+                  "kickoff": "2026-11-27T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.3082841634750366,
+                    "draw": 0.32296285033226013,
+                    "away": 0.36875292658805847
+                  }
+                },
+                {
+                  "fixtureKey": "manchester united|brentford|2026-11-28T15:00:00+00:00",
+                  "kickoff": "2026-11-28T15:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.661926805973053,
+                    "draw": 0.20896011590957642,
+                    "away": 0.12911316752433777
+                  }
+                },
+                {
+                  "fixtureKey": "everton|liverpool|2026-11-29T12:00:00+00:00",
+                  "kickoff": "2026-11-29T12:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.3472343385219574,
+                    "draw": 0.3023781478404999,
+                    "away": 0.35038745403289795
+                  }
+                },
+                {
+                  "fixtureKey": "eyupspor|basaksehir|2026-11-29T13:00:00+00:00",
+                  "kickoff": "2026-11-29T13:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.2960270345211029,
+                    "draw": 0.3589199483394623,
+                    "away": 0.3450530171394348
+                  }
+                },
+                {
+                  "fixtureKey": "fulham|bournemouth|2026-11-29T14:05:00+00:00",
+                  "kickoff": "2026-11-29T14:05:00+00:00",
+                  "probabilities": {
+                    "home": 0.2784232199192047,
+                    "draw": 0.2538501024246216,
+                    "away": 0.4677267372608185
+                  }
+                },
+                {
+                  "fixtureKey": "arsenal|manchester city|2026-11-29T16:30:00+00:00",
+                  "kickoff": "2026-11-29T16:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.37068724632263184,
+                    "draw": 0.2500168979167938,
+                    "away": 0.37929585576057434
+                  }
+                },
+                {
+                  "fixtureKey": "goztepe|trabzonspor|2026-11-30T16:00:00+00:00",
+                  "kickoff": "2026-11-30T16:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.34840691089630127,
+                    "draw": 0.289231538772583,
+                    "away": 0.3623615801334381
+                  }
+                },
+                {
+                  "fixtureKey": "chelsea|crystal palace|2026-12-02T19:30:00+00:00",
+                  "kickoff": "2026-12-02T19:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.6042060852050781,
+                    "draw": 0.22316960990428925,
+                    "away": 0.17262430489063263
+                  }
+                },
+                {
+                  "fixtureKey": "aston villa|everton|2026-12-02T20:15:00+00:00",
+                  "kickoff": "2026-12-02T20:15:00+00:00",
+                  "probabilities": {
+                    "home": 0.5070167779922485,
+                    "draw": 0.3276684582233429,
+                    "away": 0.16531479358673096
+                  }
+                },
+                {
+                  "fixtureKey": "brentford|arsenal|2026-12-02T20:15:00+00:00",
+                  "kickoff": "2026-12-02T20:15:00+00:00",
+                  "probabilities": {
+                    "home": 0.3923650085926056,
+                    "draw": 0.2749232351779938,
+                    "away": 0.33271172642707825
+                  }
+                },
+                {
+                  "fixtureKey": "konyaspor|gaziantep fk|2026-12-05T10:30:00+00:00",
+                  "kickoff": "2026-12-05T10:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.47184550762176514,
+                    "draw": 0.25501346588134766,
+                    "away": 0.273141086101532
+                  }
+                },
+                {
+                  "fixtureKey": "chelsea|liverpool|2026-12-05T12:30:00+00:00",
+                  "kickoff": "2026-12-05T12:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.5619887709617615,
+                    "draw": 0.22493305802345276,
+                    "away": 0.21307820081710815
+                  }
+                },
+                {
+                  "fixtureKey": "aston villa|crystal palace|2026-12-05T15:00:00+00:00",
+                  "kickoff": "2026-12-05T15:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.4849242866039276,
+                    "draw": 0.3449871242046356,
+                    "away": 0.17008861899375916
+                  }
+                },
+                {
+                  "fixtureKey": "brentford|manchester city|2026-12-05T20:00:00+00:00",
+                  "kickoff": "2026-12-05T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.2950232923030853,
+                    "draw": 0.2670965790748596,
+                    "away": 0.43788012862205505
+                  }
+                },
+                {
+                  "fixtureKey": "besiktas|samsunspor|2026-12-06T13:00:00+00:00",
+                  "kickoff": "2026-12-06T13:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.6221646070480347,
+                    "draw": 0.19160762429237366,
+                    "away": 0.18622776865959167
+                  }
+                },
+                {
+                  "fixtureKey": "everton|fulham|2026-12-06T14:00:00+00:00",
+                  "kickoff": "2026-12-06T14:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.4303114712238312,
+                    "draw": 0.3064091205596924,
+                    "away": 0.26327937841415405
+                  }
+                },
+                {
+                  "fixtureKey": "kas mpasa|goztepe|2026-12-07T17:00:00+00:00",
+                  "kickoff": "2026-12-07T17:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.46670541167259216,
+                    "draw": 0.3224419057369232,
+                    "away": 0.210852712392807
+                  }
+                },
+                {
+                  "fixtureKey": "aston villa|paris saint germain|2026-12-08T20:00:00+00:00",
+                  "kickoff": "2026-12-08T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.5136731863021851,
+                    "draw": 0.27400222420692444,
+                    "away": 0.21232451498508453
+                  }
+                },
+                {
+                  "fixtureKey": "barcelona|manchester city|2026-12-08T20:00:00+00:00",
+                  "kickoff": "2026-12-08T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.36305755376815796,
+                    "draw": 0.2173423171043396,
+                    "away": 0.41960012912750244
+                  }
+                },
+                {
+                  "fixtureKey": "manchester united|rb leipzig|2026-12-08T20:00:00+00:00",
+                  "kickoff": "2026-12-08T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.45428407192230225,
+                    "draw": 0.3075467050075531,
+                    "away": 0.23816916346549988
+                  }
+                },
+                {
+                  "fixtureKey": "arsenal|real madrid|2026-12-09T20:00:00+00:00",
+                  "kickoff": "2026-12-09T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.6257873177528381,
+                    "draw": 0.2217763215303421,
+                    "away": 0.15243639051914215
+                  }
+                },
+                {
+                  "fixtureKey": "liverpool|porto|2026-12-09T20:00:00+00:00",
+                  "kickoff": "2026-12-09T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.5383397340774536,
+                    "draw": 0.2269793599843979,
+                    "away": 0.2346809208393097
+                  }
+                },
+                {
+                  "fixtureKey": "alanyaspor|samsunspor|2026-12-12T13:00:00+00:00",
+                  "kickoff": "2026-12-12T13:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.5167193412780762,
+                    "draw": 0.21324533224105835,
+                    "away": 0.2700352966785431
+                  }
+                },
+                {
+                  "fixtureKey": "fulham|brentford|2026-12-12T15:00:00+00:00",
+                  "kickoff": "2026-12-12T15:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.42390942573547363,
+                    "draw": 0.18878960609436035,
+                    "away": 0.38730090856552124
+                  }
+                },
+                {
+                  "fixtureKey": "manchester city|chelsea|2026-12-12T17:30:00+00:00",
+                  "kickoff": "2026-12-12T17:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.4586518406867981,
+                    "draw": 0.2728389799594879,
+                    "away": 0.26850923895835876
+                  }
+                },
+                {
+                  "fixtureKey": "goztepe|konyaspor|2026-12-13T13:00:00+00:00",
+                  "kickoff": "2026-12-13T13:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.42503821849823,
+                    "draw": 0.271498441696167,
+                    "away": 0.30346331000328064
+                  }
+                },
+                {
+                  "fixtureKey": "arsenal|bournemouth|2026-12-13T14:00:00+00:00",
+                  "kickoff": "2026-12-13T14:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.38845348358154297,
+                    "draw": 0.2840913236141205,
+                    "away": 0.3274551331996918
+                  }
+                },
+                {
+                  "fixtureKey": "crystal palace|manchester united|2026-12-13T19:00:00+00:00",
+                  "kickoff": "2026-12-13T19:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.2878643274307251,
+                    "draw": 0.2584953010082245,
+                    "away": 0.45364031195640564
+                  }
+                },
+                {
+                  "fixtureKey": "gaziantep fk|besiktas|2026-12-14T17:00:00+00:00",
+                  "kickoff": "2026-12-14T17:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.28133535385131836,
+                    "draw": 0.28515729308128357,
+                    "away": 0.4335073232650757
+                  }
+                },
+                {
+                  "fixtureKey": "konyaspor|eyupspor|2026-12-19T10:30:00+00:00",
+                  "kickoff": "2026-12-19T10:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.5221056342124939,
+                    "draw": 0.2829288840293884,
+                    "away": 0.19496546685695648
+                  }
+                },
+                {
+                  "fixtureKey": "samsunspor|gaziantep fk|2026-12-20T13:00:00+00:00",
+                  "kickoff": "2026-12-20T13:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.4818296432495117,
+                    "draw": 0.254194438457489,
+                    "away": 0.2639758586883545
+                  }
+                },
+                {
+                  "fixtureKey": "nottingham forest|everton|2026-12-20T14:00:00+00:00",
+                  "kickoff": "2026-12-20T14:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.4569331407546997,
+                    "draw": 0.2740466296672821,
+                    "away": 0.2690202295780182
+                  }
+                },
+                {
+                  "fixtureKey": "arsenal|manchester united|2026-12-20T16:30:00+00:00",
+                  "kickoff": "2026-12-20T16:30:00+00:00",
+                  "probabilities": {
+                    "home": 0.3565638065338135,
+                    "draw": 0.28289520740509033,
+                    "away": 0.36054104566574097
+                  }
+                },
+                {
+                  "fixtureKey": "chelsea|aston villa|2026-12-21T20:00:00+00:00",
+                  "kickoff": "2026-12-21T20:00:00+00:00",
+                  "probabilities": {
+                    "home": 0.5978114604949951,
+                    "draw": 0.20897477865219116,
+                    "away": 0.19321377575397491
+                  }
+                }
+              ]
+            },
+            "train": {
+              "n": 76,
+              "hit_rate": 0.5,
+              "brier": 0.6021022932218889,
+              "log_loss": 1.0018159770990935,
+              "roi": null
+            },
+            "test": {
+              "n": 38,
+              "hit_rate": 0.3684210526315789,
+              "brier": 0.663583013093856,
+              "log_loss": 1.0918924297615487,
+              "roi": null
+            },
+            "sourceDataset": "QuantBet's pinned historical match CSV for model training; QBA post-training fixtures for chronological paper evaluation",
+            "selection": "Native SuperSoccerNet probabilities; native SAFE/VALUE filters and fractional-Kelly staking; one selection per event; 50 bps odds haircut and 2% commission",
+            "leakageControls": "Only fixtures after the final training-data timestamp plus 36 hours are scored; team form uses only same-competition results available 36 hours before kickoff; unsupported teams/leagues abstain.",
+            "limitations": "Model training uses the source repository's historical dataset. Only QBA fixtures in competitions and teams represented in the model vocabulary can be scored; this is not evidence of profitability.",
+            "promotionGate": {
+              "eligible": false,
+              "status": "blocked",
+              "reasons": [
+                "test sample below 500 bets",
+                "train ROI is not positive",
+                "test ROI is not positive",
+                "95% bootstrap lower bound is not above zero",
+                "requires at least two independent historical datasets"
+              ],
+              "policy": "QBA internal research gate; not a School Stavok rule; no automatic Shield unlock"
+            }
+          }
+        },
+        "limitations": [
+          "Runs available native SAFE/VALUE/neural adapters; unavailable submodels remain explicit."
+        ],
+        "executionEnabled": false,
+        "realMoneyExecution": false
+      }
+    },
+    "coordinator": {
+      "name": "Quantum Master Coordinator",
+      "status": "collecting_engine_outputs",
+      "agentsTotal": 8,
+      "agentsExecuted": 4,
+      "statusCounts": {
+        "executed": 4,
+        "contract_tested_not_executed": 2,
+        "execution_failed": 1,
+        "reference_only": 1
+      },
+      "dataStatus": "loaded",
+      "aggregationStatus": "evaluated_forecast_only",
+      "model": "Quantum Master Model",
+      "reason": "Forecast skill and strategy ROI are separate experiments.",
+      "nextGate": "expand_independent_forecast_overlap_and_pass_out_of_sample_promotion_gate",
+      "executionEnabled": false,
+      "realMoneyExecution": false
+    },
+    "paperOnly": true,
+    "realMoneyExecution": false
+  },
+  "multiSportMarketCalibration": {
+    "status": "evaluated",
+    "publisher": "TVEvents.org / Live2Sport.com",
+    "license": "CC BY 4.0",
+    "attribution": "TVEvents.org / Live2Sport.com — https://tvevents.org/sports-api.php",
+    "datasetUrl": "https://huggingface.co/datasets/live2sport/global_sports_matches_2026",
+    "dataFileUrl": "https://huggingface.co/datasets/live2sport/global_sports_matches_2026/resolve/ee2dd5c/tvevents_global_sports_matches_2026.csv.gz",
+    "datasetRevision": "ee2dd5c",
+    "expectedFileSha256": "321e44ea3a987077faec981469f5aac6982330d237449a78272bb1b95c6b50db",
+    "sourceChecksumVerified": true,
+    "publisherDeclaredMatches": 331831,
+    "publisherDeclaredSports": 26,
+    "publisherDeclaredCompetitions": 2559,
+    "publishedRowCountMatches": true,
+    "dateRange": [
+      "2026-01-01",
+      "2026-12-08"
+    ],
+    "retrievedAt": "2026-12-22T02:18:38.241149+00:00",
+    "fileBytes": 26945317,
+    "fileSha256": "321e44ea3a987077faec981469f5aac6982330d237449a78272bb1b95c6b50db",
+    "httpMetadata": {
+      "etag": "\"ef44178439aa1e6b53637d88c46e3230f9c239d507e1bd0643df807ef0f9784b\"",
+      "lastModified": null,
+      "contentLength": "26945317"
+    },
+    "audit": {
+      "sourceRows": 331831,
+      "eligibleRows": 300687,
+      "uniqueMatchIds": 331831,
+      "rejectedRows": {
+        "missing_or_invalid_outcome": 16637,
+        "missing_or_invalid_probability": 14267,
+        "outcome_not_in_market_structure": 240
+      },
+      "sports": 26,
+      "competitions": 2559,
+      "sourceSports": 26,
+      "sourceCompetitions": 2559,
+      "eligibleSports": 24,
+      "eligibleCompetitions": 2467,
+      "sportCounts": {
+        "american football": 1301,
+        "australian football": 605,
+        "badminton": 2769,
+        "bandy": 893,
+        "baseball": 10385,
+        "basketball": 41458,
+        "beach soccer": 111,
+        "boxing": 801,
+        "canadian football": 95,
+        "cricket": 2388,
+        "darts": 6090,
+        "esports": 4092,
+        "floorball": 2863,
+        "futsal": 2785,
+        "handball": 13464,
+        "hockey": 24806,
+        "mma": 1566,
+        "pesapallo": 527,
+        "rugby league": 822,
+        "rugby union": 2432,
+        "snooker": 2236,
+        "soccer": 128238,
+        "table tennis": 3240,
+        "tennis": 60071,
+        "volleyball": 15890,
+        "water polo": 1903
+      },
+      "eligibleSportCounts": {
+        "american football": 1202,
+        "australian football": 597,
+        "badminton": 2555,
+        "bandy": 801,
+        "baseball": 9178,
+        "basketball": 35224,
+        "beach soccer": 93,
+        "canadian football": 89,
+        "cricket": 2296,
+        "darts": 5927,
+        "esports": 3923,
+        "floorball": 2273,
+        "futsal": 2578,
+        "handball": 10284,
+        "hockey": 18072,
+        "pesapallo": 356,
+        "rugby league": 767,
+        "rugby union": 2340,
+        "snooker": 2076,
+        "soccer": 125532,
+        "table tennis": 3186,
+        "tennis": 55457,
+        "volleyball": 14467,
+        "water polo": 1414
+      },
+      "sportsWithoutEligibleMarkets": [
+        "boxing",
+        "mma"
+      ]
+    },
+    "sports": {
+      "american football": {
+        "status": "evaluated",
+        "matches": 1202,
+        "train": {
+          "matches": 839,
+          "marketFavoriteCorrect": 629,
+          "favoriteAccuracy": 0.7497020262216925,
+          "logLoss": 0.48780631341788067,
+          "brierScore": 0.3270357953102513
+        },
+        "test": {
+          "matches": 363,
+          "marketFavoriteCorrect": 263,
+          "favoriteAccuracy": 0.7245179063360881,
+          "logLoss": 0.5467491181912495,
+          "brierScore": 0.3672079970420733
+        },
+        "testCutoff": "2026-10-31T20:15:00+00:00",
+        "competitions": 7
+      },
+      "australian football": {
+        "status": "evaluated",
+        "matches": 597,
+        "train": {
+          "matches": 417,
+          "marketFavoriteCorrect": 286,
+          "favoriteAccuracy": 0.6858513189448441,
+          "logLoss": 0.5867011887360603,
+          "brierScore": 0.39846941579261214
+        },
+        "test": {
+          "matches": 180,
+          "marketFavoriteCorrect": 135,
+          "favoriteAccuracy": 0.75,
+          "logLoss": 0.5402265808309413,
+          "brierScore": 0.3494635948768954
+        },
+        "testCutoff": "2026-08-15T01:05:00+00:00",
+        "competitions": 5
+      },
+      "badminton": {
+        "status": "evaluated",
+        "matches": 2555,
+        "train": {
+          "matches": 1788,
+          "marketFavoriteCorrect": 1324,
+          "favoriteAccuracy": 0.7404921700223713,
+          "logLoss": 0.5220650337632592,
+          "brierScore": 0.34855150381514793
+        },
+        "test": {
+          "matches": 767,
+          "marketFavoriteCorrect": 546,
+          "favoriteAccuracy": 0.711864406779661,
+          "logLoss": 0.5379547260830211,
+          "brierScore": 0.36049205736636225
+        },
+        "testCutoff": "2026-09-25T03:50:00+00:00",
+        "competitions": 1
+      },
+      "bandy": {
+        "status": "evaluated",
+        "matches": 801,
+        "train": {
+          "matches": 557,
+          "marketFavoriteCorrect": 422,
+          "favoriteAccuracy": 0.7576301615798923,
+          "logLoss": 0.644361050098556,
+          "brierScore": 0.3561074507637312
+        },
+        "test": {
+          "matches": 244,
+          "marketFavoriteCorrect": 170,
+          "favoriteAccuracy": 0.6967213114754098,
+          "logLoss": 0.7627814642897061,
+          "brierScore": 0.43380231861561225
+        },
+        "testCutoff": "2026-11-03T18:00:00+00:00",
+        "competitions": 14
+      },
+      "baseball": {
+        "status": "evaluated",
+        "matches": 9178,
+        "train": {
+          "matches": 6422,
+          "marketFavoriteCorrect": 3527,
+          "favoriteAccuracy": 0.5492058548738711,
+          "logLoss": 0.6839709927348798,
+          "brierScore": 0.491145516795857
+        },
+        "test": {
+          "matches": 2756,
+          "marketFavoriteCorrect": 1554,
+          "favoriteAccuracy": 0.5638606676342526,
+          "logLoss": 0.6760743083531545,
+          "brierScore": 0.4834958675650195
+        },
+        "testCutoff": "2026-08-07T01:30:00+00:00",
+        "competitions": 35
+      },
+      "basketball": {
+        "status": "evaluated",
+        "matches": 35224,
+        "train": {
+          "matches": 24654,
+          "marketFavoriteCorrect": 17623,
+          "favoriteAccuracy": 0.7148130120872881,
+          "logLoss": 0.5483534581305023,
+          "brierScore": 0.3710299805594438
+        },
+        "test": {
+          "matches": 10570,
+          "marketFavoriteCorrect": 7729,
+          "favoriteAccuracy": 0.7312204351939451,
+          "logLoss": 0.5156992509864247,
+          "brierScore": 0.34623806767325627
+        },
+        "testCutoff": "2026-09-28T16:00:00+00:00",
+        "competitions": 351
+      },
+      "beach soccer": {
+        "status": "evaluated",
+        "matches": 93,
+        "train": {
+          "matches": 65,
+          "marketFavoriteCorrect": 49,
+          "favoriteAccuracy": 0.7538461538461538,
+          "logLoss": 0.6890369481844405,
+          "brierScore": 0.39501934648800124
+        },
+        "test": {
+          "matches": 28,
+          "marketFavoriteCorrect": 19,
+          "favoriteAccuracy": 0.6785714285714286,
+          "logLoss": 0.7156596533829592,
+          "brierScore": 0.4200663558998507
+        },
+        "testCutoff": "2026-08-14T12:30:00+00:00",
+        "competitions": 1
+      },
+      "canadian football": {
+        "status": "evaluated",
+        "matches": 89,
+        "train": {
+          "matches": 62,
+          "marketFavoriteCorrect": 40,
+          "favoriteAccuracy": 0.6451612903225806,
+          "logLoss": 0.6273939775686828,
+          "brierScore": 0.43792943106550225
+        },
+        "test": {
+          "matches": 27,
+          "marketFavoriteCorrect": 19,
+          "favoriteAccuracy": 0.7037037037037037,
+          "logLoss": 0.5773090931282968,
+          "brierScore": 0.3892323703703704
+        },
+        "testCutoff": "2026-09-18T23:30:00+00:00",
+        "competitions": 1
+      },
+      "cricket": {
+        "status": "evaluated",
+        "matches": 2296,
+        "train": {
+          "matches": 1607,
+          "marketFavoriteCorrect": 1008,
+          "favoriteAccuracy": 0.627255756067206,
+          "logLoss": 0.6288232438983448,
+          "brierScore": 0.4422313760675766
+        },
+        "test": {
+          "matches": 689,
+          "marketFavoriteCorrect": 429,
+          "favoriteAccuracy": 0.6226415094339622,
+          "logLoss": 0.6100781059652405,
+          "brierScore": 0.42750512217936965
+        },
+        "testCutoff": "2026-09-04T12:00:00+00:00",
+        "competitions": 73
+      },
+      "darts": {
+        "status": "evaluated",
+        "matches": 5927,
+        "train": {
+          "matches": 4148,
+          "marketFavoriteCorrect": 2659,
+          "favoriteAccuracy": 0.6410318225650916,
+          "logLoss": 0.6229721004944094,
+          "brierScore": 0.4347750223262055
+        },
+        "test": {
+          "matches": 1779,
+          "marketFavoriteCorrect": 1202,
+          "favoriteAccuracy": 0.6756604834176504,
+          "logLoss": 0.6072688954226229,
+          "brierScore": 0.4187980856148463
+        },
+        "testCutoff": "2026-08-27T16:20:00+00:00",
+        "competitions": 1
+      },
+      "esports": {
+        "status": "evaluated",
+        "matches": 3923,
+        "train": {
+          "matches": 2746,
+          "marketFavoriteCorrect": 1889,
+          "favoriteAccuracy": 0.6879096868171887,
+          "logLoss": 0.582604054366367,
+          "brierScore": 0.39941620244623255
+        },
+        "test": {
+          "matches": 1177,
+          "marketFavoriteCorrect": 783,
+          "favoriteAccuracy": 0.6652506372132541,
+          "logLoss": 0.6012945551337697,
+          "brierScore": 0.4153545469878969
+        },
+        "testCutoff": "2026-08-13T15:00:00+00:00",
+        "competitions": 1
+      },
+      "floorball": {
+        "status": "evaluated",
+        "matches": 2273,
+        "train": {
+          "matches": 1590,
+          "marketFavoriteCorrect": 1184,
+          "favoriteAccuracy": 0.7446540880503144,
+          "logLoss": 0.6665977788795653,
+          "brierScore": 0.376324024035749
+        },
+        "test": {
+          "matches": 683,
+          "marketFavoriteCorrect": 489,
+          "favoriteAccuracy": 0.7159590043923866,
+          "logLoss": 0.7199481626051626,
+          "brierScore": 0.409197207996091
+        },
+        "testCutoff": "2026-10-04T15:00:00+00:00",
+        "competitions": 40
+      },
+      "futsal": {
+        "status": "evaluated",
+        "matches": 2578,
+        "train": {
+          "matches": 1804,
+          "marketFavoriteCorrect": 1181,
+          "favoriteAccuracy": 0.6546563192904656,
+          "logLoss": 0.8293364184290927,
+          "brierScore": 0.48000650571636516
+        },
+        "test": {
+          "matches": 774,
+          "marketFavoriteCorrect": 503,
+          "favoriteAccuracy": 0.6498708010335917,
+          "logLoss": 0.8293510284997812,
+          "brierScore": 0.4790019494492567
+        },
+        "testCutoff": "2026-09-26T16:30:00+00:00",
+        "competitions": 53
+      },
+      "handball": {
+        "status": "evaluated",
+        "matches": 10284,
+        "train": {
+          "matches": 7191,
+          "marketFavoriteCorrect": 5153,
+          "favoriteAccuracy": 0.7165901821721596,
+          "logLoss": 0.6873720779642104,
+          "brierScore": 0.39571588533874
+        },
+        "test": {
+          "matches": 3093,
+          "marketFavoriteCorrect": 2224,
+          "favoriteAccuracy": 0.7190430003233107,
+          "logLoss": 0.6865740508469435,
+          "brierScore": 0.3925351738092261
+        },
+        "testCutoff": "2026-09-27T16:00:00+00:00",
+        "competitions": 150
+      },
+      "hockey": {
+        "status": "evaluated",
+        "matches": 18072,
+        "train": {
+          "matches": 12641,
+          "marketFavoriteCorrect": 8571,
+          "favoriteAccuracy": 0.6780318012815442,
+          "logLoss": 0.8145543568233999,
+          "brierScore": 0.47206400063244636
+        },
+        "test": {
+          "matches": 5431,
+          "marketFavoriteCorrect": 3647,
+          "favoriteAccuracy": 0.6715153747007917,
+          "logLoss": 0.8202069530912848,
+          "brierScore": 0.4781072673459641
+        },
+        "testCutoff": "2026-10-11T15:00:00+00:00",
+        "competitions": 120
+      },
+      "pesapallo": {
+        "status": "evaluated",
+        "matches": 356,
+        "train": {
+          "matches": 247,
+          "marketFavoriteCorrect": 192,
+          "favoriteAccuracy": 0.7773279352226721,
+          "logLoss": 0.7746614694171879,
+          "brierScore": 0.42423768035609305
+        },
+        "test": {
+          "matches": 109,
+          "marketFavoriteCorrect": 76,
+          "favoriteAccuracy": 0.6972477064220184,
+          "logLoss": 0.9128272801564506,
+          "brierScore": 0.5224010830085564
+        },
+        "testCutoff": "2026-07-25T14:00:00+00:00",
+        "competitions": 5
+      },
+      "rugby league": {
+        "status": "evaluated",
+        "matches": 767,
+        "train": {
+          "matches": 536,
+          "marketFavoriteCorrect": 388,
+          "favoriteAccuracy": 0.7238805970149254,
+          "logLoss": 0.604048080065192,
+          "brierScore": 0.3775996288492927
+        },
+        "test": {
+          "matches": 231,
+          "marketFavoriteCorrect": 159,
+          "favoriteAccuracy": 0.6883116883116883,
+          "logLoss": 0.618984551396206,
+          "brierScore": 0.39883710431219427
+        },
+        "testCutoff": "2026-07-31T19:00:00+00:00",
+        "competitions": 15
+      },
+      "rugby union": {
+        "status": "evaluated",
+        "matches": 2340,
+        "train": {
+          "matches": 1638,
+          "marketFavoriteCorrect": 1209,
+          "favoriteAccuracy": 0.7380952380952381,
+          "logLoss": 0.5863982747264707,
+          "brierScore": 0.3617946119674903
+        },
+        "test": {
+          "matches": 702,
+          "marketFavoriteCorrect": 513,
+          "favoriteAccuracy": 0.7307692307692307,
+          "logLoss": 0.6045448808647946,
+          "brierScore": 0.36914265447637334
+        },
+        "testCutoff": "2026-08-28T17:36:00+00:00",
+        "competitions": 72
+      },
+      "snooker": {
+        "status": "evaluated",
+        "matches": 2076,
+        "train": {
+          "matches": 1453,
+          "marketFavoriteCorrect": 977,
+          "favoriteAccuracy": 0.6724019270474879,
+          "logLoss": 0.5924090797680608,
+          "brierScore": 0.4096498579643097
+        },
+        "test": {
+          "matches": 623,
+          "marketFavoriteCorrect": 413,
+          "favoriteAccuracy": 0.6629213483146067,
+          "logLoss": 0.6086013663898527,
+          "brierScore": 0.42198864957867177
+        },
+        "testCutoff": "2026-09-08T12:00:00+00:00",
+        "competitions": 1
+      },
+      "soccer": {
+        "status": "evaluated",
+        "matches": 125532,
+        "train": {
+          "matches": 87757,
+          "marketFavoriteCorrect": 47617,
+          "favoriteAccuracy": 0.5426005902663036,
+          "logLoss": 0.9608070431316839,
+          "brierScore": 0.5702844168774894
+        },
+        "test": {
+          "matches": 37775,
+          "marketFavoriteCorrect": 20756,
+          "favoriteAccuracy": 0.5494639311714097,
+          "logLoss": 0.9546443553247316,
+          "brierScore": 0.5659319029561066
+        },
+        "testCutoff": "2026-09-12T14:00:00+00:00",
+        "competitions": 1103
+      },
+      "table tennis": {
+        "status": "evaluated",
+        "matches": 3186,
+        "train": {
+          "matches": 2230,
+          "marketFavoriteCorrect": 1667,
+          "favoriteAccuracy": 0.7475336322869955,
+          "logLoss": 0.5123849935878412,
+          "brierScore": 0.3401576056951402
+        },
+        "test": {
+          "matches": 956,
+          "marketFavoriteCorrect": 701,
+          "favoriteAccuracy": 0.7332635983263598,
+          "logLoss": 0.5276030214112174,
+          "brierScore": 0.35369214157185536
+        },
+        "testCutoff": "2026-09-10T12:50:00+00:00",
+        "competitions": 1
+      },
+      "tennis": {
+        "status": "evaluated",
+        "matches": 55457,
+        "train": {
+          "matches": 38799,
+          "marketFavoriteCorrect": 27928,
+          "favoriteAccuracy": 0.7198123662981004,
+          "logLoss": 0.5426701056454072,
+          "brierScore": 0.3662059980115961
+        },
+        "test": {
+          "matches": 16658,
+          "marketFavoriteCorrect": 12116,
+          "favoriteAccuracy": 0.7273382158722536,
+          "logLoss": 0.5334924321753041,
+          "brierScore": 0.35855451675936983
+        },
+        "testCutoff": "2026-09-02T08:00:00+00:00",
+        "competitions": 136
+      },
+      "volleyball": {
+        "status": "evaluated",
+        "matches": 14467,
+        "train": {
+          "matches": 10119,
+          "marketFavoriteCorrect": 7646,
+          "favoriteAccuracy": 0.7556082616859373,
+          "logLoss": 0.5029009945762408,
+          "brierScore": 0.3325700680199727
+        },
+        "test": {
+          "matches": 4348,
+          "marketFavoriteCorrect": 3348,
+          "favoriteAccuracy": 0.7700091996320148,
+          "logLoss": 0.482091065878569,
+          "brierScore": 0.31520195594945194
+        },
+        "testCutoff": "2026-10-11T15:00:00+00:00",
+        "competitions": 244
+      },
+      "water polo": {
+        "status": "evaluated",
+        "matches": 1414,
+        "train": {
+          "matches": 988,
+          "marketFavoriteCorrect": 779,
+          "favoriteAccuracy": 0.7884615384615384,
+          "logLoss": 0.5890652762429387,
+          "brierScore": 0.3301285969302837
+        },
+        "test": {
+          "matches": 426,
+          "marketFavoriteCorrect": 327,
+          "favoriteAccuracy": 0.7676056338028169,
+          "logLoss": 0.5798387199849696,
+          "brierScore": 0.3270932431907183
+        },
+        "testCutoff": "2026-10-09T16:00:00+00:00",
+        "competitions": 37
+      }
+    },
+    "overall": {
+      "train": {
+        "matches": 210298,
+        "marketFavoriteCorrect": 133948,
+        "favoriteAccuracy": 0.6369437655136996,
+        "logLoss": 0.7487191403076706,
+        "brierScore": 0.464600170714408
+      },
+      "test": {
+        "matches": 90389,
+        "marketFavoriteCorrect": 58121,
+        "favoriteAccuracy": 0.6430096582548761,
+        "logLoss": 0.7413136441482374,
+        "brierScore": 0.4586004035870834
+      }
+    },
+    "method": "Per-sport chronological 70/30 split by kickoff; market favorite is the highest vig-normalized published implied probability. Log Loss and multiclass Brier score evaluate the published market probabilities.",
+    "limitations": [
+      "The source describes closing consensus odds but provides no per-quote timestamp.",
+      "No bookmaker-level executable prices, limits, or complete market settlement conventions are supplied.",
+      "This report measures market-probability calibration only; it does not calculate betting ROI, CLV, or claim a strategy edge.",
+      "Two-way and three-way market structures are kept separate; unsupported or inconsistent rows are rejected.",
+      "The dataset is one calendar year and is not an independent multi-season validation set."
+    ],
+    "executionEnabled": false,
+    "realMoneyExecution": false
+  }
+}
