@@ -97,7 +97,28 @@ async function loadRunnerTelemetry(){
   if(!response.ok)return null;
   const report=await response.json();
   if(report.schemaVersion!=="1.0"||!runnerVersionSupported(report.runnerVersion)||report.mode!=="paper_research_only"||report.executionEnabled!==false||report.realMoneyExecution!==false)return null;
-  return {runAt:report.runAt,engineAgentTeam:report.engineAgentTeam||null,quantumMasterModel:report.quantumMasterModel||null,agentBus:report.agentBus||null,researchRegistry:report.researchRegistry||null};
+  const bus=report.agentBus||null;
+  const registry=report.researchRegistry||null;
+  return {
+   runAt:report.runAt,
+   engineAgentTeam:report.engineAgentTeam||null,
+   quantumMasterModel:report.quantumMasterModel||null,
+   agentBus:bus?{
+    status:bus.status,
+    runtimeComponentsDiscovered:bus.runtimeComponentsDiscovered,
+    messagesPublished:bus.messagesPublished,
+    messagesReceived:bus.messagesReceived,
+    messagesAcknowledged:bus.messagesAcknowledged,
+    messagesRejected:bus.messagesRejected,
+    coordinator:{
+     status:bus.coordinator?.status,
+     unresolvedDependencies:bus.coordinator?.unresolvedDependencies||[],
+     componentsWithResults:bus.coordinator?.componentsWithResults??0,
+     componentsWithoutResults:bus.coordinator?.componentsWithoutResults??0
+    }
+   }:null,
+   researchRegistry:registry?{version:registry.version,studyCount:registry.studyCount,dataSourceCount:(registry.dataSources||[]).length}:null
+  };
  }catch(_e){return null}
 }
 function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,forecastJournal:s.forecastJournalSummary||null,daily:s.daily,scrapers:s.scrapers||{},catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalRejected:s.rejected?.length||0,lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentRejected:(s.rejected||[]).slice(0,30)}}
