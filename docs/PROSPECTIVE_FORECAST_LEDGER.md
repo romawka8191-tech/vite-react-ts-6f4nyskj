@@ -25,3 +25,7 @@ The evaluator reports percentile bootstrap intervals clustered by competition an
 The legacy mutable market-scanner state and its 13 pending rows are not imported, rewritten, or mixed with this ledger. The new ledger starts empty and only records future forecasts after the feature is deployed.
 
 Release is not complete until the branch CI passes, a preview from the exact commit is READY, the production deployment contains the export route and coordinator integration, and a production cron run records at least one valid pre-kickoff forecast. The first publication must be inspected for model hashes, timestamps, feature hash, competition, and probabilities. Paper-only mode is mandatory; real-money execution remains disabled.
+
+## Access control
+
+The export API reads private Blob data and requires `Authorization: Bearer CRON_SECRET`. The scheduled GitHub Actions exporter reads the same value from the repository secret `QBA_FORECAST_EXPORT_TOKEN`. Before scheduled evaluation can run, configure that GitHub Actions secret to exactly match the protected Vercel production `CRON_SECRET`. The token is never written into artifacts or printed in logs.
