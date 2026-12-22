@@ -450,38 +450,8 @@ def main():
         rmetrics["price_eligible_fixtures"]=sum(bool(x["roi_eligible"]) for x in rows)
         rmetrics["cluster_bootstrap_95"]=bootstrap_ci(bets)
         summary["engines"][engine]=rmetrics
-    # De-duplicated diagnostic blend: exactly one pre-registered native candidate per independent family.
-    family_map={"OddsQuant":"OddsQuant::DixonColes","BettingBacktester":"BettingBacktester::XgPoisson",
-                "SportsForecasting":"SportsForecasting::BivariatePoisson","QuantBet":"QuantBet::refreshed_history"}
-    by_fixture=defaultdict(dict)
-    for x in ledger:
-        if x.get("status")=="predicted" and x["engine"]!="FootInsights::published":
-            by_fixture[x["fixture_id"]][x["engine"]]=x
-    blend=[]; blend_ledger=[]
-    for r in holdout:
-        members=[]
-        for family,engine in family_map.items():
-            if family=="QuantBet":
-                name="QuantBet::refreshed_history"
-            else:name=engine
-            found=by_fixture.get(r["tips_id"],{}).get(name)
-            if found: members.append((family,{"home":float(found["p_home"]),"draw":float(found["p_draw"]),"away":float(found["p_away"])}))
-        if len(members)<2: continue
-        p={k:sum(x[1][k] for x in members)/len(members) for k in ("home","draw","away")}
-        add_ledger(r,"Master::deduplicated_family_blend",p,
-                   "equal-weight blend of unique families: "+",".join(x[0] for x in members),
-                   HOLDOUT_CUTOFF,blend_ledger)
-    blend_metrics=eval_rows([x for x in blend_ledger if x.get("status")=="predicted"])
-    bets=[x for x in blend_ledger if x.get("status")=="predicted" and x["bet_placed"]]
-    blend_metrics.update({"roi_bets":len(bets),"staked_units":sum(x["stake"] for x in bets),
-        "profit_units":sum(x["pnl"] for x in bets),
-        "roi":sum(x["pnl"] for x in bets)/sum(x["stake"] for x in bets) if bets else None,
-        "cluster_bootstrap_95":bootstrap_ci(bets)})
-    summary["deduplicated_master_model"]={"family_map":family_map,"blend":blend_metrics,
-        "interpretation":"Diagnostic only. One source family contributes at most one forecast vector. FootInsights remains an external benchmark, not a repeated vote."}
-    summary["sports_forecasting_limitation"]="The full XGBoost/CatBoost/LightGBM league stacker was not run: the common event corpus does not contain the source platform's point-in-time stats, lineup, standings and feature Parquet stores. The original IndependentPoisson/BivariatePoisson model heads were exercised using documented score-only rolling goal rates; they are not the full platform forecast pipeline."
     # QuantBet uses same original trained weights for stale vs refreshed feature history.
-    try: run_quantbet(args.vendor,train,holdout,args.foot,ledger,summary)
+    try: run_quantbet(args.vendor,fi,holdout,args.foot,ledger,summary)
     except Exception as e: summary["quantbet"]={"status":"failed","error":str(e)[:1200]}
     # Rebuild metrics for quantbet and add them after the row-level run.
     for engine in ("QuantBet::old_static_history","QuantBet::refreshed_history"):
@@ -507,6 +477,41 @@ def main():
         p={k:sum(float(x["p_"+k]) for x in members)/len(members) for k in ("home","draw","away")}
         add_ledger(r,"Master::deduplicated_family_blend",p,"one candidate per independent model family",HOLDOUT_CUTOFF,[])
     # The second pass above verifies the exact same source-family roster after the QuantBet refresh is known.
+    # De-duplicated diagnostic master: one candidate from each independent family.
+    # FootInsights is kept as the external baseline and is never counted as an ensemble vote.
+    source_families={
+        "OddsQuant":"OddsQuant::DixonColes",
+        "BettingBacktester":"BettingBacktester::XgPoisson",
+        "SportsForecasting":"SportsForecasting::BivariatePoisson",
+        "QuantBet":"QuantBet::refreshed_history"}
+    pred_index=defaultdict(dict)
+    for x in ledger:
+        if x.get("status")=="predicted" and x["engine"] in set(source_families.values()):
+            pred_index[x["fixture_id"]][x["engine"]]=x
+    master_rows=[]
+    for r in holdout:
+        found=pred_index.get(r["tips_id"],{})
+        selected=[found[name] for name in source_families.values() if name in found]
+        if len(selected)<2: continue
+        p={k:sum(float(x["p_"+k]) for x in selected)/len(selected) for k in ("home","draw","away")}
+        add_ledger(r,"Master::deduplicated_family_blend",p,
+                   "equal-weight; one probability vector per unique source family; FootInsights excluded",
+                   HOLDOUT_CUTOFF,master_rows)
+    ledger.extend(master_rows)
+    master_bets=[x for x in master_rows if x["bet_placed"]]
+    summary["deduplicated_master_model"]={
+        "family_map":source_families,
+        "members_included":sorted(source_families),
+        "footinsights_treatment":"External baseline only; never added as a second/third voice",
+        "overlapping_footinsights_inputs":"None of the four member forecasts consumes FootInsights probabilities; all use historical outcomes/features only",
+        "blend":{**eval_rows(master_rows),"roi_bets":len(master_bets),
+                 "staked_units":sum(x["stake"] for x in master_bets),
+                 "profit_units":sum(x["pnl"] for x in master_bets),
+                 "roi":sum(x["pnl"] for x in master_bets)/sum(x["stake"] for x in master_bets) if master_bets else None,
+                 "price_eligible_fixtures":sum(bool(x["roi_eligible"]) for x in master_rows),
+                 "cluster_bootstrap_95":bootstrap_ci(master_bets)},
+        "status":"diagnostic_only_not_promoted"
+    }
     # Persist tables.
     fields=sorted({k for row in ledger for k in row})
     with (out/"event_ledger.csv").open("w",encoding="utf-8",newline="") as f:
