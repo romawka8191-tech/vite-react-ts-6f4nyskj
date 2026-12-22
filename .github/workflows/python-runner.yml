@@ -141,7 +141,7 @@ jobs:
           QBA_FORECAST_EXPORT_TOKEN: ${{ secrets.QBA_FORECAST_EXPORT_TOKEN }}
         run: |
           set -euo pipefail
-          BASE_URL="${QBA_FORECAST_EXPORT_URL:-https://quantum-betting-analytics.vercel.app/api/forecast-export}"
+          BASE_URL="${QBA_FORECAST_EXPORT_URL:-https://quantum-betting-analytics.vercel.app/api/agents}"
           python runner/export_prospective_forecasts.py --base-url "$BASE_URL" --out runner/prospective_forecast_evaluation.json
       - name: Upload prospective ledger evaluation separately
         uses: actions/upload-artifact@v4
