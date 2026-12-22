@@ -901,6 +901,15 @@ def main():
             "fixtureCount": report.get("data",{}).get("matchedFixtures",0),
             "forecastFixtureCount": len(foot),
         },
+        engine_results=report.get("upstreamEngineResults",{}),
+        specialist_results=report.get("specialistResults",{}),
+        sources=report.get("sources",[]),
+        master_model=report.get("quantumMasterModel"),
+        strategies=report.get("strategies",{}),
+        research_components={
+            "multi_sport_market_calibration": report.get("multiSportMarketCalibration"),
+            "prospective_forecast_ledger": report.get("prospectiveForecastEvaluation"),
+        },
     )
     OUT.parent.mkdir(parents=True,exist_ok=True)
     OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
