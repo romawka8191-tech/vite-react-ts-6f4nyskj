@@ -121,7 +121,7 @@ a{color:#b4a4ff}
 <div><small class="muted">Проскальзывание (б.п.)</small><input id="labSlippage" type="number" min="0" max="500" step="5" value="50"></div>
 <div><small class="muted">Стартовый банк (€)</small><input id="labBank" type="number" min="1" max="1000000" step="1" value="100"></div>
 </div>
-<div class="controls" style="margin-top:14px"><button class="primary" id="runStrategyLab">Запустить математический тест</button><span id="strategyStatus" class="note">Ожидает запуска. Первый запуск импортирует лицензированный исторический набор в отдельное хранилище.</span></div>
+<div class="controls" style="margin-top:14px"><button class="primary" id="runStrategyLab">Обновить отчёт 8 движков</button><span id="strategyStatus" class="note">Сначала отображается последний отчёт восьми движков и исследований; затем подгружается дополнительная историческая панель.</span></div>
 <div id="strategySummary" class="grid section"></div><div id="strategyResults" class="section"></div>
 <div class="section note">Математика: прибыль по фактическому исходу; эффективный коэффициент = исходный коэффициент × (1 − проскальзывание); комиссия удерживается с чистого выигрыша. ROI = чистая прибыль / сумма виртуальных ставок. Разделение 70% train / 30% test строго по времени. Доверительный интервал — bootstrap по матчам, 2 000 повторов. Минимум 30 тестовых матчей для исследовательского статуса; это не автоматический допуск.</div>
 </div></section>
