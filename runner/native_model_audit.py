@@ -345,7 +345,7 @@ def strategy_ledger(test_events: list[dict[str, Any]], quote_map: dict[str, dict
             "fixture_id": event["fixture_id"],
             "competition_id": event["competition_id"],
             "kickoff": as_iso(event["kickoff"]),
-            "cluster": f'{event["competition_id"]}|{event["kickoff"].date().isoformat()}',
+            "cluster": f'{event["competition_id"]}|{parse_dt(event["kickoff"]).date().isoformat() if parse_dt(event["kickoff"]) else "unknown"}',
             "selected_outcome": chosen,
             "model_ev": evs[chosen],
             "stake_units": 1.0,
@@ -452,6 +452,10 @@ def worker_oddsquant(data: dict[str, Any]) -> dict[str, Any]:
     for comp, rows in grouped.items():
         if len(rows) < 20:
             continue
+        training_data_hash = stable_hash([{
+            "kickoff": x["kickoff"], "home": x["home"], "away": x["away"],
+            "home_goals": x["home_goals"], "away_goals": x["away_goals"]
+        } for x in sorted(rows, key=lambda z: (z["kickoff"], z["fixture_id"]))])
         teams = sorted({normalize_team(x["home"]) for x in rows} | {normalize_team(x["away"]) for x in rows})
         ids = {name: i + 1 for i, name in enumerate(teams)}
         scores = [HistoricalScore(ids[normalize_team(x["home"])], ids[normalize_team(x["away"])],
@@ -459,7 +463,7 @@ def worker_oddsquant(data: dict[str, Any]) -> dict[str, Any]:
         try:
             model = fit_poisson_team_strength(scores, shrinkage_matches=5.0)
             fitted[comp] = (model, ids)
-            meta[comp] = {"training_matches": len(rows), "teams": len(teams), "method": "OddsQuant Poisson team-strength native baseline"}
+            meta[comp] = {"training_matches": len(rows), "teams": len(teams), "training_data_hash": training_data_hash, "method": "OddsQuant Poisson team-strength native baseline"}
         except Exception as exc:
             meta[comp] = {"training_matches": len(rows), "status": "fit_failed", "error": str(exc)[:300]}
     out = {}
@@ -504,6 +508,11 @@ def worker_betting_backtester(data: dict[str, Any]) -> dict[str, Any]:
     for comp, rows in grouped.items():
         if len(rows) < 20:
             continue
+        training_data_hash = stable_hash([{
+            "kickoff": x["kickoff"], "settled_at": x.get("settled_at"),
+            "home": x["home"], "away": x["away"],
+            "home_goals": x["home_goals"], "away_goals": x["away_goals"]
+        } for x in sorted(rows, key=lambda z: (z["kickoff"], z["fixture_id"]))])
         training = [
             TrainingMatch(home_team=str(x["home"]), away_team=str(x["away"]),
                           home_goals=int(x["home_goals"]), away_goals=int(x["away_goals"]),
@@ -517,6 +526,7 @@ def worker_betting_backtester(data: dict[str, Any]) -> dict[str, Any]:
             model.fit(training, anchor_time=cutoff)
             fitted[comp] = model
             meta[comp] = {"training_matches": len(training), "teams": len(model.known_teams()),
+                          "training_data_hash": training_data_hash,
                           "method": "native BettingBacktester DixonColesModel"}
         except Exception as exc:
             meta[comp] = {"status": "fit_failed", "training_matches": len(training), "error": str(exc)[:300]}
@@ -531,6 +541,7 @@ def worker_betting_backtester(data: dict[str, Any]) -> dict[str, Any]:
             p = {"home": float(p_obj.home), "draw": float(p_obj.draw), "away": float(p_obj.away)}
             feature_hash = stable_hash({"home": event["home"], "away": event["away"],
                                         "known_teams": sorted(model.known_teams()),
+                                        "training_data_hash": meta[event["competition_id"]]["training_data_hash"],
                                         "anchor_time": data["cutoff"]})
             out[event["fixture_id"]] = prediction_record(
                 "betting_backtester_dixon_coles", event, p, feature_hash,
@@ -668,6 +679,7 @@ def worker_forecasting_platform(data: dict[str, Any]) -> dict[str, Any]:
                            "feature_count": len(feature_cols), "calibration": cal_method})
             meta[comp] = {"status": "fitted", "training_matches": len(fit_rows),
                           "calibration_matches": len(cal_rows), "test_matches": len(test_rows),
+                          "training_data_hash": stable_hash([x["fixture_id"] for x in train_rows]),
                           "feature_count": len(feature_cols), "base_models": ["XGBoost", "CatBoost", "LightGBM"],
                           "calibration": cal_method}
         except Exception as exc:
@@ -743,6 +755,9 @@ def worker_quantbet(data: dict[str, Any], repo: Path) -> dict[str, Any]:
         source_history[lid].sort(key=lambda x: x[0])
 
     test_events = data["test"]
+    events_by_comp: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for history_event in data["all"]:
+        events_by_comp[history_event["competition_id"]].append(history_event)
     old_predictions, new_predictions = {}, {}
     updated_rows_used = 0
     feature_differences = []
@@ -760,8 +775,8 @@ def worker_quantbet(data: dict[str, Any], repo: Path) -> dict[str, Any]:
         fresh_hist = list(old_hist)
         source_keys = {(x[0], x[1], x[2]) for x in fresh_hist}
         added = 0
-        for past in data["all"]:
-            if past["fixture_id"] == event["fixture_id"] or past["competition_id"] != event["competition_id"]:
+        for past in events_by_comp.get(event["competition_id"], []):
+            if past["fixture_id"] == event["fixture_id"]:
                 continue
             pko = parse_dt(past["kickoff"])
             settled = parse_dt(past.get("settled_at"))
@@ -960,7 +975,8 @@ def main() -> None:
 
     # Fair paired comparisons use exactly the fixtures with a verified quote and every source forecast.
     core_sources = ["footinsights_baseline", "oddsquant_poisson", "betting_backtester_dixon_coles",
-                    "sports_forecasting_native_stacker", "quantbet_neural_refreshed_features"]
+                    "sports_forecasting_native_stacker", "quantbet_neural_stale_features",
+                    "quantbet_neural_refreshed_features"]
     paired_ids = []
     for event in test:
         fid = event["fixture_id"]
