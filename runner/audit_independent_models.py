@@ -327,17 +327,16 @@ def run_quantbet(vendor,train_rows,test_rows,source_csv,ledger_rows,summary):
             lid=int(row.league_id); h=resolve(row.home_team); a=resolve(row.away_team)
             if h and a:
                 oldhist[lid].append((row.date.to_pydatetime(),h,a,int(row.home_goals),int(row.away_goals)))
-        updated=defaultdict(list)
-        for lid,items in oldhist.items(): updated[lid].extend(items)
+        foot_history=defaultdict(list)
         for row in train_rows:
             lid=lgmap.get(row["league"].lower())
             if lid is None: continue
             h=resolve(row["home_raw"]); a=resolve(row["away_raw"])
-            if not h or not a: continue
-            if not mappings.supported(h) or not mappings.supported(a): continue
-            updated[lid].append((row["kickoff"],h,a,row["goals_home"],row["goals_away"]))
-        for lid in updated: updated[lid].sort(key=lambda x:x[0])
-        supported=0; old_feature_hashes=[]; new_feature_hashes=[]
+            if not h or not a or not mappings.supported(h) or not mappings.supported(a): continue
+            foot_history[lid].append({"kickoff":row["kickoff"],"settled_at":row["settled_at"],
+                "home":h,"away":a,"hg":row["goals_home"],"ag":row["goals_away"]})
+        for lid in foot_history: foot_history[lid].sort(key=lambda x:x["kickoff"])
+        supported=0; old_feature_hashes=[]; new_feature_hashes=[]; feature_drift_rows=[]
         for r in test_rows:
             lid=lgmap.get(r["league"].lower())
             h=resolve(r["home_raw"]); a=resolve(r["away_raw"])
@@ -351,7 +350,13 @@ def run_quantbet(vendor,train_rows,test_rows,source_csv,ledger_rows,summary):
             at=r["kickoff"]-timedelta(hours=36)
             try:
                 f_old=features(oldhist.get(lid,[]),h,a,at)
-                f_new=features(updated.get(lid,[]),h,a,at)
+                # Strict availability: an external result is added only if its
+                # settlement timestamp was already known by this fixture's decision time.
+                eligible=[x for x in foot_history.get(lid,[])
+                          if x["settled_at"]<=at and x["kickoff"]+timedelta(hours=24)<=at]
+                newhist=list(oldhist.get(lid,[]))+[(x["kickoff"],x["home"],x["away"],x["hg"],x["ag"]) for x in eligible]
+                newhist.sort(key=lambda x:x[0])
+                f_new=features(newhist,h,a,at)
                 if not f_old["home_history"] or not f_old["away_history"] or not f_new["home_history"] or not f_new["away_history"]:
                     raise ValueError("missing past match history")
                 cont_old=make_continuous(*f_old["raw"],mappings.scaler_mean,mappings.scaler_scale)
@@ -359,24 +364,42 @@ def run_quantbet(vendor,train_rows,test_rows,source_csv,ledger_rows,summary):
                 idxh,idxa,lidx=mappings.teams[h],mappings.teams[a],mappings.leagues[lid]
                 p_old=predict_proba(net,mappings,idxh,idxa,lidx,f_old["seq"],cont_old)
                 p_new=predict_proba(net,mappings,idxh,idxa,lidx,f_new["seq"],cont_new)
-                for tag,p,feat in (("old_static_history",p_old,f_old),("refreshed_history",p_new,f_new)):
+                old_hash=sha({"seq":f_old["seq"],"raw":f_old["raw"]})
+                new_hash=sha({"seq":f_new["seq"],"raw":f_new["raw"]})
+                new_matches_after_training=[x for x in eligible if x["kickoff"]>training_end]
+                feature_drift_rows.append({
+                    "fixture_id":r["tips_id"],"fixture_key":r["fixture_key"],"kickoff_utc":r["kickoff"].isoformat(),
+                    "home":r["home_raw"],"away":r["away_raw"],"league":r["league"],
+                    "decision_time_utc":at.isoformat(),"old_feature_hash":old_hash,"refreshed_feature_hash":new_hash,
+                    "old_home_history_n":len(f_old["home_history"]),"new_home_history_n":len(f_new["home_history"]),
+                    "old_away_history_n":len(f_old["away_history"]),"new_away_history_n":len(f_new["away_history"]),
+                    "new_post_training_results_available":len(new_matches_after_training),
+                    "old_raw_features":json.dumps(f_old["raw"]),"refreshed_raw_features":json.dumps(f_new["raw"]),
+                    "feature_vector_changed":old_hash!=new_hash})
+                for tag,p,feat,feature_hash in (("old_static_history",p_old,f_old,old_hash),
+                                                 ("refreshed_history",p_new,f_new,new_hash)):
                     pdict=dict(zip(("home","draw","away"),[float(x) for x in p]))
                     name="QuantBet::"+tag
-                    add_ledger(r,name,pdict,"QuantBet SuperSoccerNet; "+tag,HOLDOUT_CUTOFF,
-                               ledger_rows)
-                    hval=sha({"seq":feat["seq"],"raw":feat["raw"]})
-                    if tag=="old_static_history": old_feature_hashes.append(hval)
-                    else: new_feature_hashes.append(hval)
+                    add_ledger(r,name,pdict,"QuantBet SuperSoccerNet; "+tag,HOLDOUT_CUTOFF,ledger_rows)
+                    ledger_rows[-1].update({"feature_hash":feature_hash,
+                        "home_history_matches":len(feat["home_history"]),
+                        "away_history_matches":len(feat["away_history"]),
+                        "raw_features":json.dumps(feat["raw"])})
+                    if tag=="old_static_history": old_feature_hashes.append(feature_hash)
+                    else: new_feature_hashes.append(feature_hash)
                 supported+=1
             except Exception as e:
                 ledger_rows.append({**base,"status":"abstain","abstain_reason":str(e)[:160],
                                     "prediction_hash":"","p_home":"","p_draw":"","p_away":""})
         summary["quantbet"]={"status":"trained_and_scored","native_training_report":train_report,
-            "training_rows":len(df),"training_end":training_end.isoformat(),"source_team_history_rows":sum(map(len,oldhist.values())),
-            "refreshed_history_rows_at_holdout_start":sum(map(len,updated.values())),
+            "training_rows":len(df),"training_end":training_end.isoformat(),
+            "source_team_history_rows":sum(map(len,oldhist.values())),
+            "refreshed_history_corpus_rows":sum(map(len,foot_history.values())),
             "supported_test_fixtures":supported,"old_feature_hashes":old_feature_hashes,
             "updated_feature_hashes":new_feature_hashes,
             "feature_vectors_changed":sum(a!=b for a,b in zip(old_feature_hashes,new_feature_hashes)),
+            "feature_drift_rows":feature_drift_rows,
+            "feature_availability_rule":"Only FootInsights results with settled_at <= kickoff-36h and kickoff+24h <= kickoff-36h enter the refreshed history. Each prediction uses its own as-of cutoff.",
             "important_caveat":"The weights are identical in old-vs-refreshed comparison; only the rolling feature history is updated. Source neural training does not incorporate new matches."}
 
 def add_ledger(r,engine,p,prob_source,forecast_at,ledger_rows):
@@ -408,12 +431,14 @@ def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--foot",required=True);ap.add_argument("--tips",required=True)
     ap.add_argument("--provenance",required=True);ap.add_argument("--vendor",required=True)
-    ap.add_argument("--out",required=True);args=ap.parse_args()
+    ap.add_argument("--previous-report",required=True);ap.add_argument("--out",required=True);args=ap.parse_args()
     out=Path(args.out);out.mkdir(parents=True,exist_ok=True)
     fi,nfoot=load_foot(args.foot);tips,ntips,nverified=load_verified_tips(args.tips,args.provenance)
     joined,ambiguous=join(fi,tips)
-    report_cut=HOLDOUT_CUTOFF
-    holdout=[r for r in joined if r["kickoff"]>=report_cut]
+    split_index=int(len(joined)*0.70)
+    holdout=joined[split_index:]
+    report_cut=holdout[0]["kickoff"] if holdout else HOLDOUT_CUTOFF
+    globals()["HOLDOUT_CUTOFF"]=report_cut
     train=[r for r in fi if r["kickoff"]<report_cut and r["settled_at"]<=report_cut]
     models,fit_notes,src=fit_predictors(args.vendor,train)
     predictions=get_predictions(holdout,models,src)
@@ -432,6 +457,9 @@ def main():
     summary={"dataset":{"foot_rows":nfoot,"tips_rows":ntips,"verified_provenance_ids":nverified,
                "eligible_foot_1x2":len(fi),"verified_tips_quotes":len(tips),"joined_fixtures":len(joined),
                "ambiguous_joins":ambiguous,"train_foot_history":len(train),"holdout_joined":len(holdout),
+               "foot_sha256":hashlib.sha256(Path(args.foot).read_bytes()).hexdigest(),
+               "tips_sha256":hashlib.sha256(Path(args.tips).read_bytes()).hexdigest(),
+               "provenance_ledger_sha256":hashlib.sha256(Path(args.provenance).read_bytes()).hexdigest(),
                "holdout_cutoff_utc":report_cut.isoformat(),"join_rule":"same normalized home/away orientation, kickoff within 6h, same settled outcome",
                "source_urls":{"foot":"https://github.com/FootInsights/footinsights-data/tree/4ab110e4103a85a9c1d5e56fc75ad2bd8366fbfd",
                               "tips":"https://github.com/tipsaudit/track-record-public/tree/c6639c8b382e6f6e36b747d403a0e29aa6515c0c"}},
@@ -441,6 +469,16 @@ def main():
                "bootstrap":"2,000 resamples of league x UTC game-day clusters",
                "independence_rule":"one vote per source family; FootInsights is baseline only, never replicated as multiple votes"},
              "engines":{},"fit_notes":fit_notes}
+    prior=json.loads(Path(args.previous_report).read_text(encoding="utf-8"))
+    prior_data=prior.get("data",{})
+    summary["runner174_reproduction"]={
+        "previous_runner_version":prior.get("runnerVersion"),
+        "previous_matched_fixtures":prior_data.get("matchedSameFixturesWithVerifiedPrices"),
+        "previous_train":prior_data.get("strategyTrain"),"previous_test":prior_data.get("strategyTest"),
+        "current_matched_fixtures":len(joined),"current_train_index_split":split_index,
+        "current_test":len(holdout),"current_cutoff_utc":report_cut.isoformat(),
+        "matched_count_difference":len(joined)-int(prior_data.get("matchedSameFixturesWithVerifiedPrices") or 0),
+        "test_count_difference":len(holdout)-int(prior_data.get("strategyTest") or 0)}
     # Build summaries from ledger rows with probabilities.
     by_engine=defaultdict(list)
     for x in ledger:
@@ -503,12 +541,28 @@ def main():
                  "cluster_bootstrap_95":bootstrap_ci(master_bets)},
         "status":"diagnostic_only_not_promoted"
     }
+    # Paired benchmark: compare each model against FootInsights on exactly the model's covered fixtures.
+    foot_index={x["fixture_id"]:x for x in ledger if x.get("engine")=="FootInsights::published" and x.get("status")=="predicted"}
+    for engine,rows in summary["engines"].items():
+        if engine=="FootInsights::published": continue
+        paired=[foot_index[x["fixture_id"]] for x in ledger
+                if x.get("engine")==engine and x.get("status")=="predicted" and x["fixture_id"] in foot_index]
+        if paired: rows["footinsights_baseline_same_fixtures"]=eval_rows(paired)
+    master_paired=[foot_index[x["fixture_id"]] for x in master_rows if x["fixture_id"] in foot_index]
+    if master_paired: summary["deduplicated_master_model"]["footinsights_baseline_same_fixtures"]=eval_rows(master_paired)
+    # Attach actual family contributors to every master row for auditability.
+    for mr in master_rows:
+        mr["contributor_families"]=mr["probability_source"]
     # Persist tables.
     fields=sorted({k for row in ledger for k in row})
     with (out/"event_ledger.csv").open("w",encoding="utf-8",newline="") as f:
         w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(ledger)
     with (out/"summary.json").open("w",encoding="utf-8") as f:json.dump(summary,f,ensure_ascii=False,indent=2,default=str)
     with (out/"model_fit_notes.json").open("w",encoding="utf-8") as f:json.dump(fit_notes,f,ensure_ascii=False,indent=2)
+    qdrift=summary.get("quantbet",{}).get("feature_drift_rows",[])
+    if qdrift:
+        with (out/"quantbet_feature_drift.csv").open("w",encoding="utf-8",newline="") as f:
+            w=csv.DictWriter(f,fieldnames=sorted({k for x in qdrift for k in x}));w.writeheader();w.writerows(qdrift)
     with (out/"README.txt").open("w",encoding="utf-8") as f:
         f.write("Read-only QBA independent model audit\n")
         f.write("No main-branch code was changed. All source model snapshots come from QBA Runner #174 pinned upstream archive.\n")
