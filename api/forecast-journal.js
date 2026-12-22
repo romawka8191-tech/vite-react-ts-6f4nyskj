@@ -148,3 +148,53 @@ function linear(input, weights, biases) {
 const sigmoid = (value) => 1 / (1 + Math.exp(-Math.max(-500, Math.min(500, value))));
 
 export function buildQuantBetFeatures(history, home, away, leagueId, asOfMs) {
+  const teamRows = new Map([[home, []], [away, []]]);
+  const sorted = [...history].filter((row) => String(row.leagueId) === String(leagueId))
+    .sort((a, b) => a.kickoffMs - b.kickoffMs);
+  for (const row of sorted) {
+    if (row.kickoffMs + DAY_MS > asOfMs) continue;
+    if (row.home === home || row.home === away) teamRows.get(row.home).push({
+      gf: row.homeGoals, ga: row.awayGoals, row,
+    });
+    if (row.away === home || row.away === away) teamRows.get(row.away).push({
+      gf: row.awayGoals, ga: row.homeGoals, row,
+    });
+  }
+  const homeRows = teamRows.get(home).slice(-5);
+  const awayRows = teamRows.get(away).slice(-5);
+  const summary = (rows) => ({
+    points: rows.reduce((sum, item) => sum + (item.gf > item.ga ? 3 : item.gf === item.ga ? 1 : 0), 0),
+    goalDifference: rows.reduce((sum, item) => sum + item.gf - item.ga, 0) / Math.max(1, rows.length),
+  });
+  const hs = summary(homeRows);
+  const as = summary(awayRows);
+  const paddedHome = [...Array(Math.max(0, 5 - homeRows.length)).fill([0, 0]), ...homeRows.map((item) => [item.gf, item.ga])];
+  const paddedAway = [...Array(Math.max(0, 5 - awayRows.length)).fill([0, 0]), ...awayRows.map((item) => [item.gf, item.ga])];
+  const sequence = paddedHome.map((row, index) => [...row, ...paddedAway[index]]);
+  const usedRows = [...new Map([...homeRows, ...awayRows].map((item) => [
+    `${item.row.leagueId}|${item.row.kickoffMs}|${item.row.home}|${item.row.away}`, item.row,
+  ])).values()].sort((a, b) => a.kickoffMs - b.kickoffMs);
+  return {
+    raw: [hs.points, as.points, hs.goalDifference, as.goalDifference],
+    sequence,
+    homeHistoryCount: teamRows.get(home).length,
+    awayHistoryCount: teamRows.get(away).length,
+    homeHistory: homeRows.map((item) => [item.gf, item.ga]),
+    awayHistory: awayRows.map((item) => [item.gf, item.ga]),
+    usedHistory: usedRows.map((row) => ({
+      eventId: row.eventId || null,
+      leagueId: String(row.leagueId),
+      kickoffUtc: isoUtc(row.kickoffMs),
+      home: row.home,
+      away: row.away,
+      homeGoals: row.homeGoals,
+      awayGoals: row.awayGoals,
+      checkedAt: row.checkedAt || "pinned_training_dataset",
+      source: row.source || "QuantBet pinned training dataset",
+    })),
+  };
+}
+
+export function inferQuantBetProbabilities(model, homeName, awayName, leagueId, features) {
+  const { runtime, support } = model;
+  const maps = runtime.maps;
