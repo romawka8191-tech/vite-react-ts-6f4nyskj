@@ -40,8 +40,10 @@ def parse_dt(value: Any) -> dt.datetime | None:
         return None
 
 
-def as_iso(x: dt.datetime | None) -> str:
-    return x.isoformat() if x else ""
+def as_iso(x: Any) -> str:
+    if not x:
+        return ""
+    return x.isoformat() if hasattr(x, "isoformat") else str(x)
 
 
 def stable_hash(value: Any) -> str:
@@ -103,7 +105,8 @@ def build_foot_events(raw_rows: list[dict[str, Any]]) -> tuple[list[dict[str, An
             continue
         correct = str(raw.get("correct", "")).strip().lower()
         predicted = str(raw.get("predicted", "")).strip().lower()
-        if correct in {"true", "1", "yes"} and predicted != actual:
+        if ((correct in {"true", "1", "yes"} and predicted != actual) or
+            (correct in {"false", "0", "no"} and predicted == actual)):
             audit["correct_flag_mismatch"] += 1
             continue
         item = {
@@ -718,6 +721,7 @@ def worker_quantbet(data: dict[str, Any], repo: Path) -> dict[str, Any]:
 
     source_history: dict[int, list[tuple[dt.datetime, str, str, int, int]]] = defaultdict(list)
     source_csv = repo / "data" / "soccer_data_full.csv"
+    source_dataset_sha = hashlib.sha256(source_csv.read_bytes()).hexdigest()
     with source_csv.open("r", encoding="utf-8", newline="") as f:
         for row in csv_module.DictReader(f):
             try:
@@ -773,20 +777,20 @@ def worker_quantbet(data: dict[str, Any], repo: Path) -> dict[str, Any]:
             new_predictions[event["fixture_id"]] = {"status": "abstain", "reason": "missing_pre_match_team_history"}
             continue
         h_idx, a_idx, l_idx = mappings.teams[home], mappings.teams[away], mappings.leagues[lid]
-        def to_prediction(feat, src_id):
+        def to_prediction(feat, src_id, history_updates_added):
             cont = make_continuous(*feat["raw"], mappings.scaler_mean, mappings.scaler_scale)
             vector = predict_proba(net, mappings, h_idx, a_idx, l_idx, feat["seq"], cont)
             p = {"home": float(vector[0]), "draw": float(vector[1]), "away": float(vector[2])}
             fh = stable_hash({"seq": feat["seq"], "raw": feat["raw"], "continuous": cont.tolist(),
-                              "source_history_sha": hashlib.sha256(source_csv.read_bytes()).hexdigest()})
+                              "source_history_sha": source_dataset_sha})
             return prediction_record(
                 src_id, event, p, fh, "quantbet-supersoccernet-pinned-checkpoint",
                 data["cutoff"],
                 "native QuantBet SuperSoccerNet; model weights fixed; same-source history vs source history plus settled FootInsights results",
-                extra={"old_history_matches": len(feat["home_history"]) + len(feat["away_history"]),
-                       "history_updates_added": added})
-        old_predictions[event["fixture_id"]] = to_prediction(old_feature, "quantbet_neural_stale_features")
-        new_predictions[event["fixture_id"]] = to_prediction(new_feature, "quantbet_neural_refreshed_features")
+                extra={"history_matches_used": len(feat["home_history"]) + len(feat["away_history"]),
+                       "history_updates_added": history_updates_added})
+        old_predictions[event["fixture_id"]] = to_prediction(old_feature, "quantbet_neural_stale_features", 0)
+        new_predictions[event["fixture_id"]] = to_prediction(new_feature, "quantbet_neural_refreshed_features", added)
         if old_feature["seq"] != new_feature["seq"] or old_feature["raw"] != new_feature["raw"]:
             feature_differences.append({
                 "fixture_id": event["fixture_id"], "added_history_rows": added,
@@ -812,7 +816,7 @@ def worker_quantbet(data: dict[str, Any], repo: Path) -> dict[str, Any]:
             "comparison": "same pinned SuperSoccerNet weights; stale source-only form history vs source history plus point-in-time settled FootInsights match results",
         },
         "training_dataset": str(source_csv),
-        "training_dataset_sha256": hashlib.sha256(source_csv.read_bytes()).hexdigest(),
+        "training_dataset_sha256": source_dataset_sha,
         "checkpoint_sha256": hashlib.sha256(model_path.read_bytes()).hexdigest(),
         "mapping_sha256": hashlib.sha256(mappings_path.read_bytes()).hexdigest(),
     }
