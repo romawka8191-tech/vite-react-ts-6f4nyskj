@@ -303,16 +303,19 @@ def load_tipsaudit_verified_snapshot_times(csv_rows):
     return verified,audit,ledger
 
 
-def valid_tips(rows):
-    """Accept market prices only when their actual capture time is present and pre-kickoff."""
+def valid_tips(rows, verified_snapshot_times):
+    """Accept only exact id+hash records verified in their first public Git snapshot."""
     grouped = {}
-    audit = {"rows": len(rows), "missing_quote_timestamp": 0, "quote_not_pre_kickoff": 0,
+    audit = {"rows": len(rows), "missing_or_unverified_exact_hash": 0,
+             "missing_quote_timestamp": 0, "quote_not_pre_kickoff": 0,
              "missing_or_invalid_market_fields": 0, "reversed_teams": 0, "eligible_quotes": 0}
-    timestamp_fields = ("odds_timestamp", "quote_timestamp", "snapshot_timestamp",
-                        "price_timestamp", "captured_at", "recorded_at")
-    audit["timestampColumnsPresent"] = sorted(set(rows[0].keys()).intersection(timestamp_fields)) if rows else []
-    audit["sourceHasAnyRecognizedQuoteTimestampColumn"] = bool(audit["timestampColumnsPresent"])
     for r in rows:
+        rid = str(r.get("id", "")).strip()
+        record_hash = str(r.get("record_hash", "")).strip().lower()
+        verified = verified_snapshot_times.get((rid, record_hash))
+        if not verified:
+            audit["missing_or_unverified_exact_hash"] += 1
+            continue
         ko = parse_time(r.get("kickoff_utc", ""))
         if not ko or pick(r.get("result")) is None:
             audit["missing_or_invalid_market_fields"] += 1
@@ -320,17 +323,13 @@ def valid_tips(rows):
         if str(r.get("teams_reversed_after_logging", "")).strip().lower() in ("1", "true", "yes"):
             audit["reversed_teams"] += 1
             continue
-        raw_quote_time = next((r.get(k) for k in timestamp_fields if r.get(k)), None)
-        # parse_time() intentionally normalizes legacy timestamps to UTC, but a quote
-        # timestamp must prove its timezone in the source row. Never infer UTC for odds.
-        try:
-            raw_parsed = dt.datetime.fromisoformat(str(raw_quote_time).strip().replace("Z", "+00:00")) if raw_quote_time else None
-        except Exception:
-            raw_parsed = None
-        if raw_parsed is None or raw_parsed.tzinfo is None or raw_parsed.utcoffset() is None:
+        # The CSV's current timestamp columns are never accepted as a substitute
+        # for evidence recovered from the exact first-appearance snapshot.
+        quote_time = verified.get("quote_timestamp")
+        if not isinstance(quote_time, dt.datetime) or quote_time.tzinfo is None or quote_time.utcoffset() is None:
             audit["missing_quote_timestamp"] += 1
             continue
-        quote_time = raw_parsed.astimezone(dt.timezone.utc)
+        quote_time = quote_time.astimezone(dt.timezone.utc)
         if quote_time >= ko:
             audit["quote_not_pre_kickoff"] += 1
             continue
@@ -339,8 +338,6 @@ def valid_tips(rows):
             audit["missing_or_invalid_market_fields"] += 1
             continue
         probs = [number(r.get(k)) for k in ("fair_prob_home", "fair_prob_draw", "fair_prob_away")]
-        # Use only the Pinnacle 1X2 prices covered by the immutable TipsAudit record hash.
-        # best_soft prices are not guaranteed to have been executable at this snapshot.
         odds = [number(r.get(k)) for k in ("pin_open_home", "pin_open_draw", "pin_open_away")]
         if any(x is None or x <= 0 for x in probs) or any(x is None or x <= 1 for x in odds):
             audit["missing_or_invalid_market_fields"] += 1
@@ -353,7 +350,8 @@ def valid_tips(rows):
         grouped.setdefault(key, []).append({"kickoff": ko, "quote_timestamp": quote_time,
             "actual": pick(r.get("result")),
             "p": dict(zip(("home", "draw", "away"), [x / total for x in probs])),
-            "odds": dict(zip(("home", "draw", "away"), odds))})
+            "odds": dict(zip(("home", "draw", "away"), odds)),
+            "fixture_id": rid, "record_hash": record_hash})
         audit["eligible_quotes"] += 1
     return grouped, audit
 
@@ -681,7 +679,7 @@ def main():
         foot,duplicate_foot_rows=dedupe_foot_fixtures(foot)
         foot_audit["duplicateFixtureRowsDropped"]=duplicate_foot_rows
         foot_audit["uniqueFixturesAfterDeduplication"]=len(foot)
-        tips,tips_audit=valid_tips(tips_raw)
+        tips,tips_audit=valid_tips(tips_raw,tips_snapshot_times)
         tips_audit["sourceCsvTimestampColumns"]=tips_csv_timestamp_columns
         tips_audit["sourceHasAnyRecognizedQuoteTimestampColumn"]=bool(tips_csv_timestamp_columns)
         tips_audit["snapshotVerifiedRowsInjected"]=snapshot_verified_rows
