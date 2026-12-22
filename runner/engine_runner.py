@@ -10,6 +10,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from agent_team import build_agent_team
 from specialist_adapters import run_specialist_adapters, summarize_multisport_benchmark
+from research_registry import build_research_registry
 MANIFEST = json.loads((ROOT / "manifest.json").read_text())
 TIPS_URL = "https://raw.githubusercontent.com/tipsaudit/track-record-public/main/datasets/tipsaudit-predictions-all.csv"
 FOOT_URL = "https://footinsights.com/data/predictions.csv"
@@ -684,6 +685,7 @@ def main():
             "warnings":["These are open-source research projects, not eight proven profitable systems.",
                         "Source compilation is not the same as a successful QBA integration or a profitable backtest.",
                         "No live orders, real-money execution, or automatic approval are enabled."]}
+    report["researchRegistry"]=build_research_registry()
     report["sources"]=source_checkout_probe()
     try:
         foot_raw,foot_csv=fetch_csv(FOOT_URL)
