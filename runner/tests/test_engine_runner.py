@@ -197,7 +197,14 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(sum(x["bets"] for x in metrics["breakdowns"]["chronologicalQuartiles"].values()),4)
 
     def test_chronological_quartiles_sort_kickoffs_by_utc_not_offset_text(self):
-        import upstream_adapter as adapter
+        import ast
+        import types
+        source=(ROOT/"upstream_adapter.py").read_text(encoding="utf-8")
+        tree=ast.parse(source)
+        node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=="_ledger_breakdowns")
+        isolated=ast.Module(body=[node],type_ignores=[])
+        namespace={}
+        exec(compile(isolated,"upstream_adapter.py","exec"),namespace)
         ledger=[
             {"stake":1,"profit":1,"won":True,"competition":"League","gameDayUtc":"2026-01-01",
              "kickoff":"2026-01-01T00:30:00+02:00"},
@@ -208,7 +215,7 @@ class RunnerTests(unittest.TestCase):
             {"stake":1,"profit":-1,"won":False,"competition":"League","gameDayUtc":"2026-01-01",
              "kickoff":"2026-01-01T02:00:00+00:00"},
         ]
-        windows=adapter._ledger_breakdowns(ledger)["chronologicalQuartiles"]
+        windows=namespace["_ledger_breakdowns"](ledger)["chronologicalQuartiles"]
         self.assertEqual(windows["Q1"]["start"],"2025-12-31T23:00:00+00:00")
 
     def test_costed_fixed_stake_backtest(self):
