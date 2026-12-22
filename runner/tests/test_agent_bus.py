@@ -214,6 +214,9 @@ class AgentBusTests(unittest.TestCase):
         self.assertEqual(bus["runtimeReadiness"]["status"], "partial")
         self.assertEqual(bus["runtimeReadiness"]["componentsPartiallyReady"], 3)
         self.assertEqual(bus["runtimeReadiness"]["componentsNotReady"], 0)
+        self.assertTrue(bus["readinessPolicy"]["partialReadinessPropagatesTransitively"])
+        self.assertTrue(bus["readinessPolicy"]["transportConnectivityIsIndependent"])
+        self.assertFalse(bus["readinessPolicy"]["shieldUnlockCriteriaChanged"])
 
     def test_partial_data_without_explicit_subset_approval_blocks_dependents(self):
         bus = build_agent_bus(

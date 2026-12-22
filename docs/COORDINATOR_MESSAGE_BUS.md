@@ -34,7 +34,7 @@ The coordinator validates recipient, context, sender registration, sender/payloa
 
 A bus is `connected` only when all emitted envelopes are acknowledged and every declared dependency exists in the registry. This is transport integrity and structural graph resolution only.
 
-Operational readiness is reported separately in `runtimeReadiness`, each node's `readinessMode` (`ready`, `partial`, or `blocked`), `readinessNotes` and `readinessBlockers`, and each dependency edge's `dependencyReadinessMode`. Readiness is transitive. A partial node may feed downstream work only when its output explicitly sets `partialResultUsable=true`; the partial state then propagates through dependent nodes and is never presented as fully ready. A partial result without that explicit safe-subset declaration blocks downstream work. Documentation-only source pins remain visible but do not activate dependent engines.
+Operational readiness is reported separately in `runtimeReadiness`, with the governing rules embedded in `readinessPolicy`. Each node records its `readinessMode` (`ready`, `partial`, or `blocked`), `readinessNotes` and `readinessBlockers`; each dependency edge records `dependencyReadinessMode`. Readiness is transitive. A partial node may feed downstream work only when its output explicitly sets `partialResultUsable=true`; the partial state then propagates through dependent nodes and is never presented as fully ready. A partial result without that explicit safe-subset declaration blocks downstream work. Documentation-only source pins remain visible but do not activate dependent engines.
 
 ## Dependency topology
 
