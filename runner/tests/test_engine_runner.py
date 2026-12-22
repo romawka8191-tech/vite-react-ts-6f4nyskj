@@ -263,5 +263,47 @@ class RunnerTests(unittest.TestCase):
         self.assertIn('source["integrationStatus"]="blocked_dependencies_not_installed"',runner)
         self.assertIn('engines=["quantbet_safe","quantbet_value","quantbet_neural"]',runner)
 
+    def test_strategy_cluster_bootstrap_resamples_league_utc_days(self):
+        from datetime import datetime, timezone
+        rows=[]
+        outcomes=["home","away","home","away","home","away","home","away"]
+        for index, actual in enumerate(outcomes):
+            day=index//2
+            rows.append({
+                "league":"Premier League" if index<4 else "Champions League",
+                "kickoff":datetime(2026,1,1+day,18,0,tzinfo=timezone.utc),
+                "actual":actual,
+                "p":{"home":0.60,"draw":0.20,"away":0.20},
+                "market_p":{"home":0.55,"draw":0.25,"away":0.20},
+                "odds":{"home":2.0,"draw":3.5,"away":4.0},
+            })
+        ci=mod.cluster_bootstrap_ci_strategy(rows,"footinsights_favorite",samples=100)
+        self.assertIsNotNone(ci)
+        self.assertEqual(ci["clusters"],8)
+        self.assertEqual(ci["samples"],100)
+        self.assertEqual(ci["method"],"league + UTC kickoff date cluster bootstrap")
+        self.assertLessEqual(ci["low"],ci["high"])
+
+    def test_strategy_cluster_bootstrap_refuses_single_cluster_and_missing_provenance(self):
+        from datetime import datetime, timezone
+        row={
+            "league":"Premier League",
+            "kickoff":datetime(2026,1,1,18,0,tzinfo=timezone.utc),
+            "actual":"home",
+            "p":{"home":0.60,"draw":0.20,"away":0.20},
+            "market_p":{"home":0.55,"draw":0.25,"away":0.20},
+            "odds":{"home":2.0,"draw":3.5,"away":4.0},
+        }
+        self.assertIsNone(mod.cluster_bootstrap_ci_strategy([row,row.copy()],"footinsights_favorite",samples=20))
+        missing={**row,"league":""}
+        self.assertIsNone(mod.cluster_bootstrap_ci_strategy([row,missing],"footinsights_favorite",samples=20))
+
+    def test_all_strategy_profiles_use_cluster_ci_for_promotion(self):
+        runner=(ROOT/"engine_runner.py").read_text(encoding="utf-8")
+        self.assertIn('cluster_ci=cluster_bootstrap_ci_strategy(test,name,threshold)',runner)
+        self.assertIn('"testClusterBootstrap95":cluster_ci',runner)
+        self.assertIn('"promotionGate":promotion_gate(train_metrics,test_metrics,cluster_ci)',runner)
+
+
 if __name__=="__main__":
     unittest.main()
