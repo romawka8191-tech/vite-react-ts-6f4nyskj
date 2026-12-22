@@ -709,6 +709,7 @@ def worker_forecasting_platform(data: dict[str, Any]) -> dict[str, Any]:
         X_cal, y_cal = matrix(cal_rows), np.asarray([labels[r["actual"]] for r in cal_rows], dtype=int)
         X_test = matrix(test_rows)
         dates_fit = np.asarray([parse_dt(r["kickoff"]) for r in fit_rows], dtype=object)
+        training_hash = stable_hash([x["fixture_id"] for x in train_rows])
         try:
             ensemble = StackedEnsemble()
             ensemble.fit_fold(X_fit, y_fit, X_cal, dates_fit, n_inner=5)
@@ -728,7 +729,6 @@ def worker_forecasting_platform(data: dict[str, Any]) -> dict[str, Any]:
                     "source FeatureEngineer: rolling form/rest/H2H from settled historical scores; no market probabilities, prices, or FootInsights p inputs",
                     extra={"training_matches": len(fit_rows), "calibration_matches": len(cal_rows),
                            "feature_count": len(feature_cols), "calibration": cal_method})
-            training_hash = stable_hash([x["fixture_id"] for x in train_rows])
             meta[comp] = {"status": "fitted", "training_matches": len(fit_rows),
                           "calibration_matches": len(cal_rows), "test_matches": len(test_rows),
                           "training_data_hash": training_hash,
