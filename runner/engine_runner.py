@@ -23,6 +23,11 @@ def fetch_csv(url: str) -> tuple[list[dict], str]:
     rows = list(csv.DictReader(raw.splitlines()))
     return rows, raw
 
+def fetch_json(url: str):
+    req=Request(url,headers={"User-Agent":UA})
+    with urlopen(req,timeout=40) as response:
+        return json.loads(response.read().decode("utf-8"))
+
 def parse_time(value: str):
     try:
         v = value.strip().replace("Z", "+00:00")
@@ -666,6 +671,38 @@ def main():
                 "testBootstrap95":ci,"threshold":threshold,
                 "promotionGate":promotion_gate(train_metrics,test_metrics,ci),
                 "method":"one fixed 1-unit selection per event at most; hash-verified Pinnacle pin_open price reduced by 50 bps; 2% commission on net winnings"}
+        # Immutable pre-fix report was archived on main before this runner change.
+        try:
+            baseline=fetch_json("https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/main/docs/reports/runner-0.2.9-pre-first-hash-fix.json")
+            old_data=baseline.get("data",{})
+            report["beforeAfterComparison"]={
+                "baselineReport":"docs/reports/runner-0.2.9-pre-first-hash-fix.json",
+                "before":{
+                    "runnerVersion":baseline.get("runnerVersion"),
+                    "csvRows":old_data.get("tipsAuditRows"),
+                    "snapshotRows":old_data.get("tipsSnapshotVerification",{}).get("snapshotRows"),
+                    "verifiedHashRecords":old_data.get("tipsSnapshotVerification",{}).get("verifiedPreKickoffRows"),
+                    "matchedFixtures":old_data.get("matchedSameFixturesWithVerifiedPrices"),
+                    "strategyTrain":old_data.get("strategyTrain"),
+                    "strategyTest":old_data.get("strategyTest"),
+                    "testRoi":{k:v.get("test",{}).get("roi") for k,v in baseline.get("strategies",{}).items()}
+                },
+                "after":{
+                    "runnerVersion":MANIFEST["runnerVersion"],
+                    "csvRows":len(tips_raw),
+                    "snapshotRows":tips_snapshot_audit.get("snapshotRows"),
+                    "uniqueHashRecords":tips_snapshot_audit.get("uniqueHashRecords"),
+                    "duplicateSnapshotRows":tips_snapshot_audit.get("duplicateSnapshotRows"),
+                    "verifiedHashRecords":tips_snapshot_audit.get("verifiedUniqueHashRecords"),
+                    "matchedFixtures":len(joined),
+                    "strategyTrain":len(train),
+                    "strategyTest":len(test),
+                    "testRoi":{k:v.get("test",{}).get("roi") for k,v in report["strategies"].items()}
+                }
+            }
+        except Exception as baseline_exc:
+            report["beforeAfterComparison"]={"status":"baseline_unavailable","error":str(baseline_exc)[:300],
+                "baselineReport":"docs/reports/runner-0.2.9-pre-first-hash-fix.json"}
         if not joined:report["data"]["status"]="no_exact_overlap"
         report["upstreamEngineResults"]=run_native_upstream_adapters(report,joined,cut,foot,forecast_cut)
         report["quantumMasterModel"]=build_quantum_master_model(foot,forecast_cut,report["upstreamEngineResults"])
