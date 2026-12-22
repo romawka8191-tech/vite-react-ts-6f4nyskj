@@ -33,6 +33,16 @@ def parse_time(value: str):
     except Exception:
         return None
 
+def parse_time_with_timezone(value: str):
+    try:
+        x=dt.datetime.fromisoformat(str(value).strip().replace("Z","+00:00"))
+        if x.tzinfo is None or x.utcoffset() is None:
+            return None
+        return x.astimezone(dt.timezone.utc)
+    except Exception:
+        return None
+
+
 def number(value):
     try:
         x = float(str(value).strip())
@@ -113,7 +123,7 @@ def load_tipsaudit_verified_snapshot_times():
                     audit["snapshotRowsWithoutQuoteTime"]+=1
                     continue
                 raw_quote_time=row.get("pin_filled_at_utc") or row.get("logged_at_utc")
-                quote_time=parse_time(raw_quote_time or "")
+                quote_time=parse_time_with_timezone(raw_quote_time or "")
                 if not quote_time or quote_time >= kickoff:
                     audit["snapshotRowsWithoutQuoteTime"]+=1
                     continue
