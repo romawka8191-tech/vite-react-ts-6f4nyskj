@@ -5,6 +5,7 @@ import {
   parseCsv,
   parseOpenMatchdayKickoff,
   normalizeSourceTeam,
+  linkCachedQuotesToOpenMatchdayEvents,
   LEAGUE_SOURCES,
 } from "../lib/open-matchday.js";
 
@@ -34,6 +35,39 @@ test("open-matchday kickoff is normalized from its fixed UTC+1 convention", () =
   assert.equal(parseOpenMatchdayKickoff("not-a-date", "13:30"), null);
 });
 
+
+
+test("timestamped quotes link only to the exact independent fixture identity", () => {
+  const event = {
+    eventId: "omd-fixture-1",
+    providerSourceCommit: COMMIT,
+    sportKey: "soccer_epl",
+    home: "Manchester City",
+    away: "Tottenham",
+    commenceTime: "2026-12-26T20:00:00.000Z",
+  };
+  const sourceRows = [
+    {
+      eventId: "odds-1", sportKey: "soccer_epl", home: "Man City", away: "Spurs",
+      commenceTime: "2026-12-26T20:00:00.000Z", selection: "Man City",
+      checkedAt: "2026-12-25T11:00:00Z",
+      quoteSet: [{ book: "Book A", odds: 1.8, updatedAt: "2026-12-25T10:59:00Z" }],
+    },
+    {
+      eventId: "odds-2", sportKey: "soccer_epl", home: "Man City", away: "Spurs",
+      commenceTime: "2026-12-26T20:05:00.000Z", selection: "Man City",
+      checkedAt: "2026-12-25T11:00:00Z",
+      quoteSet: [{ book: "Book B", odds: 1.9, updatedAt: "2026-12-25T10:59:00Z" }],
+    },
+  ];
+  const result = linkCachedQuotesToOpenMatchdayEvents(sourceRows, [event]);
+  assert.equal(result.rows.length, 1);
+  assert.equal(result.rows[0].provider, "open-matchday");
+  assert.equal(result.rows[0].eventId, "omd-fixture-1");
+  assert.equal(result.rows[0].selection, "Manchester City");
+  assert.equal(result.diagnostics.linkedQuoteRows, 1);
+  assert.equal(result.diagnostics.unmatchedQuoteRows, 1);
+});
 
 test("source team aliases generate stable IDs across provider spellings", () => {
   assert.equal(normalizeSourceTeam("Man City"), normalizeSourceTeam("Manchester City"));
