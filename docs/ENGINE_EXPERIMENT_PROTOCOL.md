@@ -54,12 +54,12 @@ Use three research stages instead of one all-or-nothing gate. A stage is a label
 | Stage | Minimum untouched test bets | Interpretation | What happens next |
 |---|---:|---|---|
 | Exploratory | 30 | Early signal, including negative or near-zero ROI; show full metrics and uncertainty | Keep testing; do not discard solely for a wide confidence interval |
-| Promising paper candidate | 100 | Positive net test ROI and maximum drawdown no greater than 50% of the 100-unit reference bank | Extend forward paper testing and inspect sport/league/odds-band stability |
-| Candidate for manual paper review | 500 | Positive train and untouched-test ROI, 95% bootstrap lower bound above zero, and drawdown no greater than 25% of reference bank | Manual review only; require replication before any separate live-risk discussion |
+| Promising paper candidate | 100 | Positive train ROI AND positive untouched-test ROI, and maximum drawdown no greater than 50% of the 100-unit reference bank. The 95% interval may still cross zero at this early stage. | Extend forward paper testing and inspect sport/league/odds-band stability |
+| Candidate for manual paper review | 500 | Positive train and untouched-test ROI, **league × UTC match-day cluster-bootstrap** 95% lower bound above zero, and drawdown no greater than 25% of reference bank | Manual review only; require replication before any separate live-risk discussion |
 
 Rules:
 - Fewer than 30 bets means insufficient evidence, not a failed strategy.
-- A confidence interval crossing zero is reported as uncertainty at the first two stages; it does not block exploratory research.
+- A confidence interval crossing zero is reported as uncertainty at the first two stages; it does not block exploratory research. The ordinary event bootstrap remains diagnostic; promotion decisions use the league × UTC match-day cluster bootstrap only.
 - Replication on a second independent dataset or a later forward paper period is recommended evidence, not a prerequisite for entering the research stages. It remains necessary before any real-money consideration.
 - Drawdown is normalized to the 100-unit reference bankroll (one fixed stake unit = 1%); do not apply a universal absolute 25-unit limit to every bankroll.
 - Strategies may be retained and ranked even when ROI is negative; negative results are evidence to diagnose, not grounds to delete the strategy or its history.
