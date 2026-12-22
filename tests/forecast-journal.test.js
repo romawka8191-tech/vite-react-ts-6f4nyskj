@@ -197,7 +197,7 @@ test("forecast, odds and settlement records are separate and forecast is never o
   assert.equal(quotePaths.length, 1);
   const storedForecast = storage.rows.get(forecastPaths[0]);
   assert.equal(storedForecast.weightsSha256, MODEL_WEIGHTS_SHA256);
-  assert.equal(storedForecast.featureSnapshotSha256, _test.hashStable(storedForecast.featureSnapshot));
+  assert.equal(storedForecast.featureSnapshotSha256, _test.hashStableJson(storedForecast.featureSnapshot));
   assert.equal(storedForecast.featureSnapshot.featureAsOf, "2026-12-24T08:00:00.000Z");
   assert.equal(storedForecast.probabilitySource.includes("bookmaker"), true);
   assert.equal(Object.hasOwn(storedForecast, "bestOdds"), false);
