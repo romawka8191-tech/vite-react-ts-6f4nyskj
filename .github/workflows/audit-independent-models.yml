@@ -90,6 +90,7 @@ jobs:
             --tips data/tipsaudit-predictions-all.csv \
             --provenance artifacts/report/tipsaudit_first_appearance.csv \
             --vendor artifacts/vendor/upstream \
+            --previous-report artifacts/report/latest.json \
             --out audit-output
 
       - name: Upload event ledger and audit report
@@ -101,6 +102,7 @@ jobs:
             audit-output/event_ledger.csv
             audit-output/model_fit_notes.json
             audit-output/README.txt
+            audit-output/quantbet_feature_drift.csv
             data/SHA256SUMS
           if-no-files-found: error
           retention-days: 30
