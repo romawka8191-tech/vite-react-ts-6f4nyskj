@@ -591,30 +591,44 @@ def run_native_upstream_adapters(report, joined, split, forecast_rows=None, fore
             source["integrationStatus"]="native_library_executed_on_qba_fixtures"
     return results
 
-def promotion_gate(train, test, ci, independent_datasets=1):
-    """Tiered research status; early evidence is never treated as live-money approval."""
+def promotion_gate(train, test, cluster_ci, independent_datasets=1):
+    """Tiered research status; use cluster uncertainty for promotion decisions.
+
+    One unit is 1% of the 100-unit reference bank. The ordinary event bootstrap
+    may still be displayed for diagnostics, but it never unlocks a promotion.
+    """
     bets=int(test.get("bets",test.get("n",0)) or 0)
+    train_roi=train.get("roi")
     roi=test.get("roi")
     drawdown=float(test.get("max_drawdown_units",test.get("maxDrawdownUnits",0)) or 0)
-    drawdown_pct=drawdown  # one stake unit = 1% of the 100-unit reference bankroll
+    drawdown_pct=drawdown
+    lower=(cluster_ci or {}).get("low")
     reasons=[]
     advisory=[]
+
     if bets < 30:
         status="insufficient_sample"
         reasons.append("fewer than 30 untouched test bets; keep collecting evidence")
     else:
         status="exploratory"
+
     if bets >= 100:
-        if roi is not None and roi > 0 and drawdown_pct <= 50:
+        stage2_checks=[
+            (train_roi is not None and train_roi > 0, "training ROI is not positive"),
+            (roi is not None and roi > 0, "untouched test ROI is not positive"),
+            (drawdown_pct <= 50, "maximum drawdown exceeds 50% of reference bankroll"),
+        ]
+        failed=[message for passed,message in stage2_checks if not passed]
+        if not failed:
             status="promising_paper_candidate"
         else:
-            advisory.append("100+ bets reached, but positive net ROI and drawdown within 50% of reference bankroll are not both present")
+            advisory.extend(failed)
+
     if bets >= 500:
-        lower=(ci or {}).get("low")
         final_checks=[
-            (train.get("roi") is not None and train.get("roi") > 0, "training ROI is not positive"),
+            (train_roi is not None and train_roi > 0, "training ROI is not positive"),
             (roi is not None and roi > 0, "untouched test ROI is not positive"),
-            (lower is not None and lower > 0, "95% bootstrap lower bound is not above zero"),
+            (lower is not None and lower > 0, "league-day cluster-bootstrap 95% lower bound is not above zero"),
             (drawdown_pct <= 25, "maximum drawdown exceeds 25% of reference bankroll"),
         ]
         failed=[message for passed,message in final_checks if not passed]
@@ -622,12 +636,23 @@ def promotion_gate(train, test, ci, independent_datasets=1):
             status="candidate_for_manual_paper_review"
         else:
             advisory.extend(failed)
+
     if independent_datasets < 2:
         advisory.append("replication on a second independent dataset or forward paper period is still recommended")
-    return {"eligible":status=="candidate_for_manual_paper_review",
-            "status":status,"sampleBets":bets,"drawdownPctOfReferenceBank":round(drawdown_pct,4),
-            "reasons":reasons,"advisory":advisory,
-            "policy":"Tiered QBA research status; confidence intervals and replication inform evidence but do not block early research. Manual paper review only; real-money execution and automatic Shield unlock remain disabled."}
+
+    return {
+        "eligible":status=="candidate_for_manual_paper_review",
+        "status":status,
+        "sampleBets":bets,
+        "trainRoi":train_roi,
+        "testRoi":roi,
+        "drawdownPctOfReferenceBank":round(drawdown_pct,4),
+        "clusterBootstrap95":cluster_ci,
+        "uncertaintyMethod":"league + UTC kickoff date cluster bootstrap" if cluster_ci else None,
+        "reasons":reasons,
+        "advisory":advisory,
+        "policy":"Tiered QBA research status. Stage 2 requires positive train and untouched-test ROI; Stage 3 additionally requires the league-day cluster-bootstrap lower bound above zero. Manual paper review only; real-money execution and automatic Shield unlock remain disabled."
+    }
 
 def build_quantum_master_model(forecast_rows, split, engine_results):
     """Diagnostic forecast comparison only; never infer strategy ROI without verified prices."""
@@ -787,10 +812,10 @@ def main():
         for engine_result in report["upstreamEngineResults"].values():
             if engine_result.get("profiles"):
                 for profile_result in engine_result["profiles"].values():
-                    profile_result["promotionGate"]=promotion_gate(profile_result["train"],profile_result["test"],profile_result["test"].get("bootstrap95"))
-                engine_result["promotionGate"]=promotion_gate(engine_result["train"],engine_result["test"],engine_result["test"].get("bootstrap95"))
+                    profile_result["promotionGate"]=promotion_gate(profile_result["train"],profile_result["test"],profile_result["test"].get("clusterBootstrap95"))
+                engine_result["promotionGate"]=promotion_gate(engine_result["train"],engine_result["test"],engine_result["test"].get("clusterBootstrap95"))
             else:
-                engine_result["promotionGate"]=promotion_gate(engine_result["train"],engine_result["test"],engine_result["test"].get("bootstrap95"))
+                engine_result["promotionGate"]=promotion_gate(engine_result["train"],engine_result["test"],engine_result["test"].get("clusterBootstrap95"))
         report["shield"]={"status":"blocked","executionEnabled":False,"realMoneyExecution":False,
             "reason":"No engine currently passes the QBA sample, train/test, uncertainty, drawdown and independent-dataset research gate."}
         for source in report["sources"]:
