@@ -182,6 +182,24 @@ def run_quantbet(part, name, profile_name, probability_source="FootInsights pre-
     m["sourceCaveat"]="QuantBet's published negative paper-trading result is preserved; this adapter is not a claim that the source model is profitable."
     return m
 
+def cluster_bootstrap_ci(ledger, samples=2000):
+    """Resample whole league-day clusters, preserving within-day dependence."""
+    groups={}
+    for item in ledger:
+        key=str(item.get("cluster") or "unknown")
+        groups.setdefault(key,[]).append(item)
+    if len(groups)<2:
+        return {"low":None,"high":None,"clusters":len(groups),"method":"league-day cluster bootstrap unavailable: fewer than two clusters"}
+    keys=list(groups); rng=random.Random(18473); values=[]
+    for _ in range(samples):
+        chosen=[keys[rng.randrange(len(keys))] for _ in keys]
+        sample=[row for key in chosen for row in groups[key]]
+        stake=sum(float(x.get("stake",0) or 0) for x in sample)
+        pnl=sum(float(x.get("net_pnl",x.get("profit",0)) or 0) for x in sample)
+        if stake: values.append(pnl/stake)
+    values.sort()
+    return {"low":values[int(.025*(len(values)-1))],"high":values[int(.975*(len(values)-1))],"clusters":len(groups),"samples":samples,"method":"league + UTC kickoff date cluster bootstrap"}
+
 def run_forecasting_calibration(train_rows, test_rows):
     import numpy as np
     from sklearn.linear_model import LogisticRegression
@@ -212,8 +230,12 @@ def run_forecasting_calibration(train_rows, test_rows):
             won=chosen==index[r["actual"]]
             gross=(odds[chosen]-1.0) if won else -1.0
             pnl=gross-(max(0.0,gross)*.02)
-            ledger.append({"stake":1.0,"profit":pnl,"won":won})
+            kickoff_value=r.get("kickoff","")
+            kickoff_text=kickoff_value.isoformat() if hasattr(kickoff_value,"isoformat") else str(kickoff_value)
+            cluster=str(r.get("league","")).strip().lower()+"|"+kickoff_text[:10]
+            ledger.append({"stake":1.0,"profit":pnl,"won":won,"cluster":cluster})
         m=metrics_from_ledger(ledger)
+        m["clusterBootstrap95"]=cluster_bootstrap_ci(ledger)
         m["edgeThreshold"]=edge_threshold
         if rows:
             labels=np.asarray([index[r["actual"]] for r in rows],dtype=int)
@@ -332,9 +354,12 @@ def run_forecasting_calibration(train_rows, test_rows):
             research_status="insufficient_sample" if test_bets<30 else "exploratory"
             if test_bets<30:
                 gate_reasons.append("fewer than 30 untouched test bets; retain as an experiment and collect more data")
+            validation_roi=((validation_metrics or {}).get("selectedMetrics") or {}).get("roi")
             if test_bets>=100:
                 if test_roi is not None and test_roi>0 and drawdown_units<=50:
                     research_status="promising_paper_candidate"
+                    if validation_roi is None or validation_roi<=0:
+                        advisory.append("untouched test ROI is positive, but selected chronological validation ROI is not positive; treat the result as unstable and require forward paper replication")
                 else:
                     advisory.append("100+ test bets reached, but positive ROI and drawdown within 50% of the 100-unit reference bank are not both present")
             if test_bets>=500:
@@ -342,7 +367,7 @@ def run_forecasting_calibration(train_rows, test_rows):
                 final_checks=[
                     (validation_roi is not None and validation_roi>0,"chronological validation ROI is not positive"),
                     (test_roi is not None and test_roi>0,"untouched test ROI is not positive"),
-                    (ci.get("low") is not None and ci["low"]>0,"95% bootstrap lower bound is not above zero"),
+                    ((profit_model_metrics.get("clusterBootstrap95") or {}).get("low") is not None and (profit_model_metrics.get("clusterBootstrap95") or {}).get("low")>0,"league-day cluster-bootstrap 95% lower bound is not above zero"),
                     (drawdown_units<=25,"maximum drawdown exceeds 25% of reference bankroll"),
                 ]
                 failed=[message for passed,message in final_checks if not passed]
