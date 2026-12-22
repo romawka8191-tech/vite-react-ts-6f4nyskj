@@ -503,12 +503,12 @@ def source_checkout_probe():
         target=base/spec["id"]
         try:
             if not target.exists():
-                subprocess.run(["git","clone","--depth","1",f"https://github.com/{spec['repo']}.git",str(target)],check=True,timeout=180,capture_output=True,text=True)
+                subprocess.run(["git","clone","--depth","1",f"https://github.com/{spec['repo']}.git",str(target)],check=True,timeout=120,capture_output=True,text=True)
             project_root=target/spec.get("projectDir","")
             revision=spec.get("commit")
             if revision:
-                subprocess.run(["git","-C",str(target),"fetch","--depth","1","origin",revision],check=True,timeout=120,capture_output=True,text=True)
-                subprocess.run(["git","-C",str(target),"checkout","--detach",revision],check=True,timeout=60,capture_output=True,text=True)
+                subprocess.run(["git","-C",str(target),"fetch","--depth","1","origin",revision],check=True,timeout=90,capture_output=True,text=True)
+                subprocess.run(["git","-C",str(target),"checkout","--detach",revision],check=True,timeout=30,capture_output=True,text=True)
             commit=subprocess.check_output(["git","-C",str(target),"rev-parse","HEAD"],text=True).strip()
             item["commit"]=commit
             item["_sourcePath"]=str(target)
@@ -537,7 +537,7 @@ def source_checkout_probe():
                 try:
                     pre_args=spec.get("preInstall",[])
                     if pre_args:
-                        pre=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check",*pre_args],capture_output=True,text=True,timeout=1800)
+                        pre=subprocess.run([str(py),"-m","pip","install","--disable-pip-version-check",*pre_args],capture_output=True,text=True,timeout=900)
                         if pre.returncode!=0:
                             item["dependenciesInstalled"]=False
                             item["testStatus"]="preinstall_failed"
@@ -560,14 +560,14 @@ def source_checkout_probe():
                             test_env=os.environ.copy()
                             if spec["probe"]=="source_test_only":
                                 test_env["PYTHONPATH"]=str(target/spec.get("pythonPath",""))+os.pathsep+test_env.get("PYTHONPATH","")
-                            run=subprocess.run([str(py),"-m","pytest","-q",*spec.get("pytestArgs",[]),*targets],capture_output=True,text=True,timeout=1800,cwd=str(project_root),env=test_env)
+                            run=subprocess.run([str(py),"-m","pytest","-q",*spec.get("pytestArgs",[]),*targets],capture_output=True,text=True,timeout=600,cwd=str(project_root),env=test_env)
                             item["testStatus"]="upstream_tests_passed" if run.returncode==0 else "upstream_tests_failed"
                             item["notes"].append((run.stdout+"\\n"+run.stderr)[-3000:])
                         else:
                             item["testStatus"]="no_upstream_tests_directory"
                 except subprocess.TimeoutExpired:
                     item["testStatus"]="upstream_test_timeout"
-                    item["notes"].append("Dependency install or upstream test suite exceeded 30 minutes.")
+                    item["notes"].append("Dependency install exceeded 15 minutes or upstream tests exceeded 10 minutes; this source is isolated as timed out and later sources continue.")
         except Exception as exc:
             item["status"]="source_checkout_or_compile_failed"
             item["notes"].append(str(exc)[:400])
@@ -616,7 +616,7 @@ def run_native_upstream_adapters(report, joined, split, forecast_rows=None, fore
             output=Path("/tmp")/("qba-"+engine+"-result.json")
             try:
                 run=subprocess.run([str(py),str(ROOT/"upstream_adapter.py"),engine,str(input_path),str(output)],
-                                   capture_output=True,text=True,timeout=1800,env=run_env)
+                                   capture_output=True,text=True,timeout=600,env=run_env)
                 if run.returncode==0 and output.exists():
                     results[engine]=json.loads(output.read_text())
                 else:
