@@ -15,7 +15,8 @@ test("Strategy Lab renders the pinned research registry and replication queue", 
   assert.match(html, /runner\.researchRegistry/);
   assert.match(html, /research\.experimentQueue/);
   assert.match(html, /Новые исследования и очередь репликации/);
-  assert.match(html, /Multi-Sport Live2Sport/);
+  assert.match(html, /Live2Sport/);
+  assert.match(html, /docs\/examples only/);
 });
 
 test("engine agent tiles show native specialist execution evidence", () => {
