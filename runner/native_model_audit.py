@@ -110,7 +110,7 @@ def build_foot_events(raw_rows: list[dict[str, Any]]) -> tuple[list[dict[str, An
             audit["invalid_or_inconsistent"] += 1
             continue
         correct = str(raw.get("correct", "")).strip().lower()
-        predicted = str(raw.get("predicted", "")).strip().lower()
+        predicted = normalize_outcome(raw.get("predicted"))
         if ((correct in {"true", "1", "yes"} and predicted != actual) or
             (correct in {"false", "0", "no"} and predicted == actual)):
             audit["correct_flag_mismatch"] += 1
