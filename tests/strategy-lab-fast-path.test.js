@@ -30,3 +30,9 @@ test("A legacy API timeout must leave the already rendered eight-engine report v
   assert.match(html, /Отчёт восьми движков и исследований загружен/);
   assert.match(html, /Обновить отчёт 8 движков/);
 });
+
+
+test("Strategy Lab automatically loads the latest eight-engine report when the app opens", () => {
+  assert.match(html, /render\(\);loadCloud\(\);runStrategyLabUI\(\);/);
+  assert.match(html, /document\.getElementById\("runStrategyLab"\)\.onclick=runStrategyLabUI/);
+});
