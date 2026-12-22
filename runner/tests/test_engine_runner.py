@@ -56,7 +56,8 @@ class RunnerTests(unittest.TestCase):
     def test_market_quotes_without_real_pre_kickoff_timestamp_are_rejected(self):
         row={"kickoff_utc":"2026-06-01T18:00:00Z","home":"Alpha","away":"Beta","result":"1",
              "fair_prob_home":"0.5","fair_prob_draw":"0.25","fair_prob_away":"0.25",
-             "best_soft_home":"2.0","best_soft_draw":"3.5","best_soft_away":"4.0"}
+             "best_soft_home":"9.0","best_soft_draw":"9.0","best_soft_away":"9.0",
+             "pin_open_home":"2.0","pin_open_draw":"3.5","pin_open_away":"4.0"}
         grouped,audit=mod.valid_tips([row])
         self.assertEqual(grouped,{})
         self.assertEqual(audit["missing_quote_timestamp"],1)
@@ -66,10 +67,11 @@ class RunnerTests(unittest.TestCase):
         row={"kickoff_utc":"2026-06-01T18:00:00Z","quote_timestamp":"2026-06-01T17:55:00Z",
              "home":"Alpha","away":"Beta","result":"1","fair_prob_home":"0.5",
              "fair_prob_draw":"0.25","fair_prob_away":"0.25","best_soft_home":"2.0",
-             "best_soft_draw":"3.5","best_soft_away":"4.0"}
+             "best_soft_draw":"3.5","best_soft_away":"4.0","pin_open_home":"2.0","pin_open_draw":"3.5","pin_open_away":"4.0"}
         grouped,audit=mod.valid_tips([row])
         self.assertEqual(audit["eligible_quotes"],1)
         self.assertEqual(grouped[("alpha","beta")][0]["quote_timestamp"].isoformat(),"2026-06-01T17:55:00+00:00")
+        self.assertEqual(grouped[("alpha","beta")][0]["odds"]["home"],2.0)
         row["quote_timestamp"]="2026-06-01T18:00:00Z"
         grouped,audit=mod.valid_tips([row])
         self.assertEqual(grouped,{})
