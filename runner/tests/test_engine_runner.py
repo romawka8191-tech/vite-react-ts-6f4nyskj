@@ -53,7 +53,8 @@ class RunnerTests(unittest.TestCase):
         # The first-parent order says A precedes B even though B has an earlier
         # committer timestamp. Selection must follow Git ancestry, not clock values.
         order={"commit-A":0,"commit-B":1}
-        first={"first_public_commit_order":0,"first_public_commit_at":"2026-06-01T18:00:00+00:00"}
+        # B's timestamp is earlier, but B is later in the mainline ancestry.
+        first={"first_public_commit_order":1,"first_public_commit_at":"2026-06-01T18:00:00+00:00"}
         self.assertFalse(mod.is_earlier_mainline_appearance(first,"commit-B",order))
         self.assertTrue(mod.is_earlier_mainline_appearance(first,"commit-A",order))
         self.assertTrue(mod.is_earlier_mainline_appearance(None,"commit-A",order))
