@@ -80,7 +80,7 @@ def load_tipsaudit_verified_snapshot_times():
     """Map TipsAudit record hashes to the first public Git commit containing them before kickoff."""
     target=Path("/tmp/qba-tipsaudit-track-record-public")
     if not target.exists():
-        subprocess.run(["git","clone","--depth","1","https://github.com/tipsaudit/track-record-public.git",str(target)],
+        subprocess.run(["git","clone","https://github.com/tipsaudit/track-record-public.git",str(target)],
                        check=True,timeout=240,capture_output=True,text=True)
     verified={}
     audit={"snapshotFiles":0,"snapshotRows":0,"rowsWithHash":0,"verifiedPreKickoffRows":0,
