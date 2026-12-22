@@ -76,6 +76,47 @@ def valid_foot(rows):
                     "published_at":pub.isoformat(),"version":r.get("model_version","")})
     return out, audit
 
+def load_tipsaudit_verified_snapshot_times():
+    """Map TipsAudit record hashes to the first public Git commit containing them before kickoff."""
+    target=Path("/tmp/qba-tipsaudit-track-record-public")
+    if not target.exists():
+        subprocess.run(["git","clone","--depth","1","https://github.com/tipsaudit/track-record-public.git",str(target)],
+                       check=True,timeout=240,capture_output=True,text=True)
+    verified={}
+    audit={"snapshotFiles":0,"snapshotRows":0,"rowsWithHash":0,"verifiedPreKickoffRows":0,
+           "snapshotRowsWithoutCommitTime":0}
+    for path in sorted((target/"data").glob("track-*.json")):
+        try:
+            snapshot=json.loads(path.read_text(encoding="utf-8"))
+            rows=snapshot.get("predictions",[])
+            audit["snapshotFiles"]+=1
+            audit["snapshotRows"]+=len(rows)
+            relative=str(path.relative_to(target))
+            committed=subprocess.check_output(
+                ["git","-C",str(target),"log","-1","--format=%cI","--",relative],
+                text=True,timeout=20).strip()
+            available_at=parse_time(committed)
+            if not available_at:
+                audit["snapshotRowsWithoutCommitTime"]+=len(rows)
+                continue
+            for row in rows:
+                rid=str(row.get("id","")).strip()
+                record_hash=str(row.get("hash","")).strip().lower()
+                kickoff=parse_time(row.get("kickoff_utc",""))
+                if not rid or not record_hash or not kickoff:
+                    continue
+                audit["rowsWithHash"]+=1
+                if available_at >= kickoff:
+                    continue
+                previous=verified.get(rid)
+                if previous is None or available_at < previous["available_at"]:
+                    verified[rid]={"record_hash":record_hash,"available_at":available_at}
+        except Exception:
+            continue
+    audit["verifiedPreKickoffRows"]=len(verified)
+    return verified,audit
+
+
 def valid_tips(rows):
     """Accept market prices only when their actual capture time is present and pre-kickoff."""
     grouped = {}
@@ -112,7 +153,9 @@ def valid_tips(rows):
             audit["missing_or_invalid_market_fields"] += 1
             continue
         probs = [number(r.get(k)) for k in ("fair_prob_home", "fair_prob_draw", "fair_prob_away")]
-        odds = [number(r.get(k)) for k in ("best_soft_home", "best_soft_draw", "best_soft_away")]
+        # Use only the Pinnacle 1X2 prices covered by the immutable TipsAudit record hash.
+        # best_soft prices are not guaranteed to have been executable at this snapshot.
+        odds = [number(r.get(k)) for k in ("pin_open_home", "pin_open_draw", "pin_open_away")]
         if any(x is None or x <= 0 for x in probs) or any(x is None or x <= 1 for x in odds):
             audit["missing_or_invalid_market_fields"] += 1
             continue
@@ -425,6 +468,11 @@ def main():
     try:
         foot_raw,foot_csv=fetch_csv(FOOT_URL)
         tips_raw,tips_csv=fetch_csv(TIPS_URL)
+        tips_snapshot_times,tips_snapshot_audit=load_tipsaudit_verified_snapshot_times()
+        for tip_row in tips_raw:
+            verified=tips_snapshot_times.get(str(tip_row.get("id","")).strip())
+            if verified and str(tip_row.get("record_hash","")).strip().lower()==verified["record_hash"]:
+                tip_row["quote_timestamp"]=verified["available_at"].isoformat()
         foot,foot_audit=valid_foot(foot_raw)
         foot,duplicate_foot_rows=dedupe_foot_fixtures(foot)
         foot_audit["duplicateFixtureRowsDropped"]=duplicate_foot_rows
@@ -434,13 +482,13 @@ def main():
         forecast_cut=int(len(foot)*.7); forecast_train,forecast_test=foot[:forecast_cut],foot[forecast_cut:]
         cut=int(len(joined)*.7); train,test=joined[:cut],joined[cut:]
         report["data"]={"status":"loaded","footInsightsRows":len(foot_raw),"tipsAuditRows":len(tips_raw),
-            "footInsightsEligiblePreKickoff1x2":len(foot),"tipsAuditEventsWithOddsAndProbabilities":sum(len(v) for v in tips.values()),"tipsQuoteTimestampAudit":tips_audit,
+            "footInsightsEligiblePreKickoff1x2":len(foot),"tipsAuditEventsWithOddsAndProbabilities":sum(len(v) for v in tips.values()),"tipsQuoteTimestampAudit":tips_audit,"tipsSnapshotVerification":tips_snapshot_audit,
             "matchedSameFixturesWithVerifiedPrices":len(joined),"strategyTrain":len(train),"strategyTest":len(test),
             "forecastTrain":len(forecast_train),"forecastTest":len(forecast_test),
             "testCutoff":test[0]["kickoff"].isoformat() if test else None,
             "forecastTestCutoff":forecast_test[0]["kickoff"].isoformat() if forecast_test else None,
             "footInsightsAudit":foot_audit,
-            "joinRule":"normalized home/away names, same orientation, kickoff within six hours; actual quote timestamp must be present, timezone-aware and strictly pre-kickoff; settled outcomes must agree",
+            "joinRule":"normalized home/away names, same orientation, kickoff within six hours; record hash must appear in an immutable TipsAudit snapshot committed before kickoff; only Pinnacle pin_open 1X2 prices covered by that hash are used; settled outcomes must agree",
             "sourceUrls":{"footInsights":FOOT_URL,"tipsAudit":TIPS_URL}}
         report["forecastComparison"]={"train":{"footInsights":forecast_metrics(forecast_train,"p","pick")},
             "test":{"footInsights":forecast_metrics(forecast_test,"p","pick")},
