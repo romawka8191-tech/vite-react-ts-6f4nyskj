@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 from agent_team import build_agent_team
+from specialist_adapters import run_specialist_adapters, summarize_multisport_benchmark
 MANIFEST = json.loads((ROOT / "manifest.json").read_text())
 TIPS_URL = "https://raw.githubusercontent.com/tipsaudit/track-record-public/main/datasets/tipsaudit-predictions-all.csv"
 FOOT_URL = "https://footinsights.com/data/predictions.csv"
@@ -777,6 +778,9 @@ def main():
                 "baselineReport":"docs/reports/runner-0.2.9-pre-first-hash-fix.json"}
         if not joined:report["data"]["status"]="no_exact_overlap"
         report["upstreamEngineResults"]=run_native_upstream_adapters(report,joined,cut,foot,forecast_cut)
+        # Execute infrastructure/data specialists against pinned local artifacts.
+        # They are not counted as independent betting strategies.
+        report["specialistResults"]=run_specialist_adapters(report["sources"])
         report["quantumMasterModel"]=build_quantum_master_model(foot,forecast_cut,report["upstreamEngineResults"])
         for engine_result in report["upstreamEngineResults"].values():
             if engine_result.get("profiles"):
@@ -794,7 +798,6 @@ def main():
     except Exception as exc:
         report["data"]={"status":"unavailable","error":str(exc)[:500]}
         report["warnings"].append("External dataset fetch or schema validation failed; no backtest metrics are claimed.")
-    report["engineAgentTeam"]=build_agent_team(report["sources"],report.get("upstreamEngineResults",{}),report["data"].get("status"),report.get("quantumMasterModel"))
     # Separate multi-sport market calibration dataset. This is deliberately not
     # counted as one of the eight upstream engines and cannot unlock Shield.
     try:
@@ -804,6 +807,17 @@ def main():
         report["multiSportMarketCalibration"]={"status":"unavailable","error":str(exc)[:600],
             "executionEnabled":False,"realMoneyExecution":False}
         report["warnings"].append("Live2Sport multi-sport research dataset unavailable; no multi-sport calibration metrics are claimed.")
+    report.setdefault("specialistResults",{})["multi_sport_odds"]=summarize_multisport_benchmark(
+        next((source for source in report["sources"] if source.get("id")=="multi_sport_odds"), {}),
+        report.get("multiSportMarketCalibration"),
+    )
+    report["engineAgentTeam"]=build_agent_team(
+        report["sources"],
+        report.get("upstreamEngineResults",{}),
+        report["data"].get("status"),
+        report.get("quantumMasterModel"),
+        report.get("specialistResults",{}),
+    )
     OUT.parent.mkdir(parents=True,exist_ok=True)
     OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
     print(json.dumps({"output":str(OUT),"data":report["data"],"sourceStatuses":[{"id":x["id"],"status":x["status"],"commit":x["commit"]} for x in report["sources"]],"strategies":report["strategies"]},ensure_ascii=False))
