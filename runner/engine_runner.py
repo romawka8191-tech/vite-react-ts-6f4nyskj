@@ -299,9 +299,13 @@ def source_checkout_probe():
         sources.append(item)
     return sources
 
-def run_native_upstream_adapters(report, joined, split):
+def run_native_upstream_adapters(report, joined, split, forecast_rows=None, forecast_split=None):
     input_path=Path("/tmp/qba-runner-adapter-input.json")
-    payload={"rows":[{**r,"kickoff":r["kickoff"].isoformat()} for r in joined],"split":split}
+    forecast_rows = forecast_rows if forecast_rows is not None else joined
+    forecast_split = forecast_split if forecast_split is not None else split
+    payload={"rows":[{**r,"kickoff":r["kickoff"].isoformat()} for r in joined],"split":split,
+             "forecastRows":[{**r,"kickoff":r["kickoff"].isoformat()} for r in forecast_rows],
+             "forecastSplit":forecast_split}
     input_path.write_text(json.dumps(payload,ensure_ascii=False))
     results={}
     for source in report["sources"]:
@@ -327,6 +331,12 @@ def run_native_upstream_adapters(report, joined, split):
             engines=[source_id]
         source_ok=True
         for engine in engines:
+            if engine != "quantbet_neural" and not joined:
+                source["integrationStatus"]="blocked_no_verified_timestamped_prices"
+                continue
+            if engine == "quantbet_neural" and not forecast_rows:
+                source["integrationStatus"]="blocked_no_forecast_fixtures"
+                continue
             output=Path("/tmp")/("qba-"+engine+"-result.json")
             try:
                 run=subprocess.run([str(py),str(ROOT/"upstream_adapter.py"),engine,str(input_path),str(output)],
@@ -424,19 +434,20 @@ def main():
         foot_audit["uniqueFixturesAfterDeduplication"]=len(foot)
         tips,tips_audit=valid_tips(tips_raw)
         joined=join_same_fixtures(foot,tips)
+        forecast_cut=int(len(foot)*.7); forecast_train,forecast_test=foot[:forecast_cut],foot[forecast_cut:]
         cut=int(len(joined)*.7); train,test=joined[:cut],joined[cut:]
         report["data"]={"status":"loaded","footInsightsRows":len(foot_raw),"tipsAuditRows":len(tips_raw),
             "footInsightsEligiblePreKickoff1x2":len(foot),"tipsAuditEventsWithOddsAndProbabilities":sum(len(v) for v in tips.values()),"tipsQuoteTimestampAudit":tips_audit,
-            "matchedSameFixtures":len(joined),"train":len(train),"test":len(test),
-            "testCutoff":test[0]["kickoff"].isoformat() if test else None,"footInsightsAudit":foot_audit,
-            "joinRule":"normalized home/away names, same orientation, kickoff within six hours; actual quote timestamp must be present and strictly pre-kickoff; settled outcomes must agree",
+            "matchedSameFixturesWithVerifiedPrices":len(joined),"strategyTrain":len(train),"strategyTest":len(test),
+            "forecastTrain":len(forecast_train),"forecastTest":len(forecast_test),
+            "testCutoff":test[0]["kickoff"].isoformat() if test else None,
+            "forecastTestCutoff":forecast_test[0]["kickoff"].isoformat() if forecast_test else None,
+            "footInsightsAudit":foot_audit,
+            "joinRule":"normalized home/away names, same orientation, kickoff within six hours; actual quote timestamp must be present, timezone-aware and strictly pre-kickoff; settled outcomes must agree",
             "sourceUrls":{"footInsights":FOOT_URL,"tipsAudit":TIPS_URL}}
-        report["forecastComparison"]={"train":{"footInsights":forecast_metrics(train,"p","pick"),"market":forecast_metrics(train,"market_p","market_pick") if False else None},
-            "test":{"footInsights":forecast_metrics(test,"p","pick"),"market":forecast_metrics(test,"market_p","market_pick") if False else None}}
-        # Market forecast pick is derived from the same fair-probability snapshot.
-        for r in joined:r["market_pick"]=max(("home","draw","away"),key=lambda k:r["market_p"][k])
-        report["forecastComparison"]={"train":{"footInsights":forecast_metrics(train,"p","pick"),"market":forecast_metrics(train,"market_p","market_pick")},
-            "test":{"footInsights":forecast_metrics(test,"p","pick"),"market":forecast_metrics(test,"market_p","market_pick")}}
+        report["forecastComparison"]={"train":{"footInsights":forecast_metrics(forecast_train,"p","pick")},
+            "test":{"footInsights":forecast_metrics(forecast_test,"p","pick")},
+            "scope":"Forecast-only evaluation on all valid pre-kickoff FootInsights 1X2 predictions; no odds or profitability claims. Strategy ROI is evaluated separately only on verified timestamped prices."}
         specs=[("market_favorite",0),("footinsights_favorite",0),("value_edge_2pct",.02),("value_edge_5pct",.05),("value_edge_10pct",.10),("underdog_value",0)]
         for name,threshold in specs:
             train_metrics=run_bets(train,name,threshold)
@@ -447,7 +458,7 @@ def main():
                 "promotionGate":promotion_gate(train_metrics,test_metrics,ci),
                 "method":"one fixed 1-unit selection per event at most; best-soft price reduced by 50 bps; 2% commission on net winnings"}
         if not joined:report["data"]["status"]="no_exact_overlap"
-        report["upstreamEngineResults"]=run_native_upstream_adapters(report,joined,cut)
+        report["upstreamEngineResults"]=run_native_upstream_adapters(report,joined,cut,foot,forecast_cut)
         report["quantumMasterModel"]=build_quantum_master_model(joined,cut,report["upstreamEngineResults"])
         for engine_result in report["upstreamEngineResults"].values():
             if engine_result.get("profiles"):
