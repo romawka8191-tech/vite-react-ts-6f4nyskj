@@ -31,8 +31,8 @@ jobs:
           name: qba-python-runner-report
           path: artifacts/report
           run-id: 51003448285
-          github-token: \${{ github.token }}
-          repository: \${{ github.repository }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
 
       - name: Download pinned upstream source snapshot
         uses: actions/download-artifact@v4
@@ -40,8 +40,8 @@ jobs:
           name: qba-upstream-sources
           path: artifacts/sources
           run-id: 51003448285
-          github-token: \${{ github.token }}
-          repository: \${{ github.repository }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
 
       - name: Extract source archive
         run: |
