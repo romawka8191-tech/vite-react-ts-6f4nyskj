@@ -54,6 +54,7 @@ class AgentBusTests(unittest.TestCase):
         self.assertEqual(bus["coordinator"]["status"], "all_acknowledged")
         self.assertEqual(bus["coordinator"]["messagesRejected"], 0)
         self.assertEqual(bus["coordinator"]["unresolvedDependencies"], [])
+        self.assertEqual(bus["coordinator"]["componentsWithResults"] + bus["coordinator"]["componentsWithoutResults"], bus["runtimeComponentsDiscovered"])
         self.assertIn("pipeline:point_in_time_guard", senders)
         self.assertIn("pipeline:downstream", senders)
         self.assertTrue(any(e["from"] == "pipeline:point_in_time_guard" and e["to"] == "pipeline:downstream" and e["resolved"] for e in bus["coordinator"]["dependencyEdges"]))
