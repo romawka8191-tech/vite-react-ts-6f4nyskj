@@ -2,6 +2,7 @@
 """Read-only independent-model audit. Produces row-level predictions, strategy ledger and metrics.
 
 Experiment-only file on audit/independent-engines-20261222; not imported by production Runner.
+The shared cohort and event ledger are preserved as CSV/JSON outputs.
 """
 from __future__ import annotations
 import argparse, csv, hashlib, json, math, os, re, sys, tempfile, unicodedata
