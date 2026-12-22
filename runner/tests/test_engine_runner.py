@@ -143,6 +143,14 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(grouped,{})
         self.assertEqual(audit["quote_not_pre_kickoff"],1)
 
+    def test_profitability_model_is_train_only_and_uses_untouched_holdout(self):
+        adapter=(ROOT/"upstream_adapter.py").read_text(encoding="utf-8")
+        self.assertIn('"profitabilityModel":profit_model_result',adapter)
+        self.assertIn('profit_model.fit(profit_features(train_rows),y_train)',adapter)
+        self.assertIn('profit_features(test_rows)',adapter)
+        self.assertIn('"fitScope":"training partition only; no test fitting, no test threshold search"',adapter)
+        self.assertIn('"target":"settled 1X2 outcome; not direct future-profit labels"',adapter)
+
     def test_costed_fixed_stake_backtest(self):
         rows=[{"actual":"home","p":{"home":.7,"draw":.2,"away":.1},"market_p":{"home":.6,"draw":.25,"away":.15},
                "odds":{"home":2.0,"draw":3.5,"away":6.0}}]
