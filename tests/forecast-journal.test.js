@@ -72,15 +72,17 @@ function fakeModel() {
 
 const event = {
   eventId: "fixture-123", sportKey: "soccer_epl", sportTitle: "Premier League",
-  home: "Alpha", away: "Beta", commenceTime: "2026-12-25T17:00:00Z",
+  home: "Alpha", away: "Beta", commenceTime: "2026-12-25T10:00:00Z",
 };
-const historicalResults = {
-  old1: {
-    eventId: "old1", sportKey: "soccer_epl", home: "Alpha", away: "Beta",
-    commenceTime: "2026-12-20T15:00:00Z", checkedAt: "2026-12-21T10:00:00Z",
+const historicalResults = Object.fromEntries(Array.from({ length: 5 }, (_, index) => {
+  const day = 16 + index;
+  const id = `old${index + 1}`;
+  return [id, {
+    eventId: id, sportKey: "soccer_epl", home: "Alpha", away: "Beta",
+    commenceTime: `2026-12-${day}T15:00:00Z`, checkedAt: `2026-12-${day}T20:00:00Z`,
     completed: true, scores: [{ name: "Alpha", score: 2 }, { name: "Beta", score: 1 }], source: "The Odds API Scores",
-  },
-};
+  }];
+}));
 
 
 test("canonical event identifiers and deterministic storage paths are stable", () => {
@@ -90,17 +92,22 @@ test("canonical event identifiers and deterministic storage paths are stable", (
   assert.match(_test.settlementPath(id), /^forecast-settlements\/v1\//);
 });
 
-test("feature snapshots exclude results checked after publication and sort form chronologically", () => {
-  const history = [
-    { leagueId: "39", kickoffMs: Date.parse("2026-12-20T15:00:00Z"), home: "Alpha", away: "Beta", homeGoals: 2, awayGoals: 1 },
-    { leagueId: "39", kickoffMs: Date.parse("2026-12-21T15:00:00Z"), home: "Beta", away: "Alpha", homeGoals: 0, awayGoals: 2 },
-    { leagueId: "39", kickoffMs: Date.parse("2026-12-22T12:00:00Z"), checkedAt: "2026-12-24T01:00:00Z", home: "Alpha", away: "Beta", homeGoals: 9, awayGoals: 0 },
-  ];
+test("feature snapshots match native T-26h cutoff and exclude late-checked results", () => {
+  const history = Array.from({ length: 5 }, (_, index) => ({
+    leagueId: "39", kickoffMs: Date.parse(`2026-12-${19 + index}T15:00:00Z`),
+    home: "Alpha", away: "Beta", homeGoals: 2, awayGoals: 1,
+  }));
+  history.push({
+    leagueId: "39", kickoffMs: Date.parse("2026-12-22T12:00:00Z"),
+    checkedAt: "2026-12-24T01:00:00Z", home: "Alpha", away: "Beta", homeGoals: 9, awayGoals: 0,
+  });
   const features = buildQuantBetFeatures(history, "Alpha", "Beta", "39", Date.parse("2026-12-24T00:00:00Z"));
-  assert.equal(features.homeHistoryCount, 2);
-  assert.equal(features.awayHistoryCount, 2);
+  assert.equal(features.homeHistoryCount, 5);
+  assert.equal(features.awayHistoryCount, 5);
   assert.equal(features.sequence.length, 5);
-  assert.deepEqual(features.sequence[4], [2, 0, 0, 2]);
+  assert.deepEqual(features.sequence[4], [2, 1, 1, 2]);
+  assert.equal(features.raw[0], 15);
+  assert.equal(features.raw[2], 1);
 });
 
 
@@ -114,9 +121,10 @@ test("training CSV loader keeps only checksum-verified model competitions and ma
 
 test("frozen inference returns a valid 1X2 vector and abstains on unsupported teams", () => {
   const model = fakeModel();
-  const features = buildQuantBetFeatures([
-    { leagueId: "39", kickoffMs: Date.parse("2026-12-20T15:00:00Z"), home: "Alpha", away: "Beta", homeGoals: 2, awayGoals: 1 },
-  ], "Alpha", "Beta", "39", Date.parse("2026-12-24T00:00:00Z"));
+  const features = buildQuantBetFeatures(Array.from({ length: 5 }, (_, index) => ({
+    leagueId: "39", kickoffMs: Date.parse(`2026-12-${19 + index}T15:00:00Z`),
+    home: "Alpha", away: "Beta", homeGoals: 2, awayGoals: 1,
+  })), "Alpha", "Beta", "39", Date.parse("2026-12-24T00:00:00Z"));
   const output = inferQuantBetProbabilities(model, "Alpha", "Beta", "39", features);
   assert.equal(output.status, "predicted");
   assert.ok(Math.abs(output.probabilities.home - 1 / 3) < 1e-12);
@@ -179,7 +187,7 @@ test("settlement is append-only and repeat processing is idempotent", async () =
   const completed = {
     "fixture-123": {
       eventId: "fixture-123", completed: true, source: "The Odds API Scores",
-      home: "Alpha", away: "Beta", commenceTime: "2026-12-25T17:00:00Z", checkedAt: "2026-12-25T19:00:00Z",
+      home: "Alpha", away: "Beta", commenceTime: "2026-12-25T10:00:00Z", checkedAt: "2026-12-25T19:00:00Z",
       scores: [{ name: "Alpha", score: 3 }, { name: "Beta", score: 0 }],
     },
   };
