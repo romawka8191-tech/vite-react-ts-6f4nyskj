@@ -189,8 +189,11 @@ def load_tipsaudit_verified_snapshot_times(csv_rows):
            "duplicateSnapshotRows":0,"csvRows":len(csv_rows),
            "csvUniqueFixtureIds":len(csv_hashes_by_id)}
     paths=sorted((target/"data").glob("track-*.json"))
-    for path in paths:
+    print(json.dumps({"progress":"tipsaudit_history_started","snapshotFiles":len(paths),"mainlineCommits":len(mainline)}),flush=True)
+    for file_index,path in enumerate(paths,1):
         relative=str(path.relative_to(target))
+        if file_index == 1 or file_index % 10 == 0:
+            print(json.dumps({"progress":"tipsaudit_file_history","file":file_index,"totalFiles":len(paths),"path":relative}),flush=True)
         try:
             history=subprocess.check_output(
                 ["git","-C",str(target),"log","--first-parent","--format=%H%x09%cI","--reverse","--",relative],
@@ -202,7 +205,9 @@ def load_tipsaudit_verified_snapshot_times(csv_rows):
         audit["snapshotFiles"]+=1
         if len(history)>1:
             audit["snapshotFilesWithMultipleGitVersions"]+=1
-        for line in history:
+        for commit_index,line in enumerate(history,1):
+            if commit_index == 1 or commit_index % 50 == 0:
+                print(json.dumps({"progress":"tipsaudit_commit_history","file":file_index,"totalFiles":len(paths),"commit":commit_index,"fileCommits":len(history)}),flush=True)
             try:
                 commit_sha,commit_date=line.split("\t",1)
                 committed=parse_time(commit_date)
@@ -495,7 +500,8 @@ def source_checkout_probe():
     sources=[]
     base=Path(os.environ.get("QBA_UPSTREAM_DIR","/tmp/qba-upstreams"))
     base.mkdir(parents=True,exist_ok=True)
-    for spec in MANIFEST["sources"]:
+    for source_index,spec in enumerate(MANIFEST["sources"],1):
+        print(json.dumps({"progress":"upstream_source_started","index":source_index,"total":len(MANIFEST["sources"]),"id":spec["id"],"probe":spec["probe"]}),flush=True)
         item={"id":spec["id"],"name":spec["name"],"repository":spec["repo"],"licenseDeclared":spec["license"],"role":spec["role"],"probe":spec["probe"],"pythonPath":spec.get("pythonPath",""),"status":"not_started","commit":None,"pythonFiles":0,"licenseFile":False,"compileOk":None,"testStatus":"not_run","notes":[]}
         docs_only=spec["probe"]=="docs_only"
         if docs_only:
@@ -572,6 +578,7 @@ def source_checkout_probe():
             item["status"]="source_checkout_or_compile_failed"
             item["notes"].append(str(exc)[:400])
         sources.append(item)
+        print(json.dumps({"progress":"upstream_source_finished","index":source_index,"total":len(MANIFEST["sources"]),"id":spec["id"],"status":item.get("status"),"testStatus":item.get("testStatus")}),flush=True)
     return sources
 
 def run_native_upstream_adapters(report, joined, split, forecast_rows=None, forecast_split=None):
@@ -755,15 +762,22 @@ def main():
             "warnings":["These are open-source research projects, not eight proven profitable systems.",
                         "Source compilation is not the same as a successful QBA integration or a profitable backtest.",
                         "No live orders, real-money execution, or automatic approval are enabled."]}
+    print(json.dumps({"progress":"runner_started","runAt":report["runAt"],"manifestSources":len(MANIFEST.get("sources",[]))}),flush=True)
     report["researchRegistry"]=build_research_registry()
     report["sources"]=source_checkout_probe()
+    print(json.dumps({"progress":"upstream_sources_complete","ready":sum(1 for x in report["sources"] if x.get("status") in {"source_checkout_compiled","docs_only_source_pinned"}),"total":len(report["sources"])}),flush=True)
     try:
+        print(json.dumps({"progress":"dataset_fetch_started"}),flush=True)
         foot_raw,foot_csv=fetch_csv(FOOT_URL)
+        print(json.dumps({"progress":"footinsights_downloaded","rows":len(foot_raw)}),flush=True)
         tips_raw,tips_csv=fetch_csv(TIPS_URL)
+        print(json.dumps({"progress":"tipsaudit_downloaded","rows":len(tips_raw)}),flush=True)
         timestamp_fields=("odds_timestamp","quote_timestamp","snapshot_timestamp","price_timestamp","captured_at","recorded_at")
         tips_csv_timestamp_columns=sorted(set(tips_raw[0].keys()).intersection(timestamp_fields)) if tips_raw else []
         try:
+            print(json.dumps({"progress":"tipsaudit_snapshot_audit_started"}),flush=True)
             tips_snapshot_times,tips_snapshot_audit,tips_first_appearance_ledger=load_tipsaudit_verified_snapshot_times(tips_raw)
+            print(json.dumps({"progress":"tipsaudit_snapshot_audit_finished","audit":tips_snapshot_audit}),flush=True)
         except Exception as snapshot_exc:
             tips_snapshot_times={}
             tips_first_appearance_ledger=[]
