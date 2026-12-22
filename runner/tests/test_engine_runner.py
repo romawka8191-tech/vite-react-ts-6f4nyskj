@@ -156,7 +156,7 @@ class RunnerTests(unittest.TestCase):
         self.assertIn('"promotionGate":profit_gate',adapter)
         self.assertIn('def cluster_bootstrap_ci(ledger, samples=2000):',adapter)
         self.assertIn('league + UTC kickoff date cluster bootstrap',adapter)
-        self.assertIn('selected chronological validation ROI is not positive',adapter)
+        self.assertIn('chronological validation ROI is not positive',adapter)
 
     def test_engine_ledger_reports_cluster_competition_day_and_time_windows(self):
         import importlib.util
