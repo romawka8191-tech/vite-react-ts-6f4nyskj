@@ -26,6 +26,8 @@ FootInsights remains a separate external baseline, not a ninth upstream engine.
 
 ## Required experimental design
 
+**Two independent tracks are mandatory:** (A) forecast evaluation uses every valid pre-kickoff prediction and settled outcome, even when executable odds are unavailable; (B) strategy ROI/CLV evaluation uses only the exact same fixtures with verified, timezone-aware pre-kickoff bookmaker snapshots. A missing odds archive blocks track B, not track A. Never let the absence of price history silently erase forecast-quality evidence, and never turn forecast accuracy into a profitability claim.
+
 1. **Freeze the cohort.** Every strategy and forecast comparison receives the same immutable event IDs, event metadata, verified outcomes, and bookmaker/market quote snapshot IDs.
 2. **Prove the price existed.** A quote must carry a parseable timezone-aware capture timestamp strictly earlier than kickoff. Missing or post-kickoff quote timestamps are rejected. Never synthesize a quote time from kickoff.
 3. **Prevent look-ahead.** Every model feature and prediction publication time must be at or before the decision time. Outcomes are joined only after prediction and quote snapshots have been frozen.
@@ -60,6 +62,6 @@ This is an internal research gate, not a rule from School Stavok and not permiss
 
 ## Current known blockers
 
-- The historical TipsAudit feed may not expose one of the accepted quote timestamp columns. If it does not, the correct outcome is to reject those prices and report insufficient timestamped data—not to invent a time.
+- The published TipsAudit CSV schema currently exposes no recognized quote-capture timestamp column. The Runner records this schema fact and rejects all rows for executable-price strategy replay. Forecast-only evaluation continues on valid FootInsights predictions; no ROI/CLV claim is produced until a separate timestamped odds archive is integrated.
 - Multi-Sport Live2Sport data contains market consensus probabilities but not bookmaker-level timestamped executable quotes; it may support forecast calibration/coverage research, not strategy ROI or CLV.
 - The eight upstream projects have different native purposes. Some are data/backtest tools rather than predictors; their specialization is preserved and metrics are reported according to their function.
