@@ -23,7 +23,10 @@ def fetch_page(base_url: str, kind: str, cursor: str | None, limit: int, timeout
     if cursor:
         query["cursor"] = cursor
     url = base_url + "?" + urlencode(query)
-    request = Request(url, headers={"User-Agent": "QBA-Prospective-Evaluator/1.0", "Cache-Control": "no-cache"})
+    token = os.environ.get("QBA_FORECAST_EXPORT_TOKEN")
+    if not token:
+        raise RuntimeError("QBA_FORECAST_EXPORT_TOKEN is required; use the same protected secret as Vercel CRON_SECRET.")
+    request = Request(url, headers={"User-Agent": "QBA-Prospective-Evaluator/1.0", "Cache-Control": "no-cache", "Authorization": f"Bearer {token}"})
     with urlopen(request, timeout=timeout) as response:
         payload = json.loads(response.read().decode("utf-8"))
     if payload.get("ok") is not True or payload.get("schemaVersion") != 1 or payload.get("kind") != kind:
