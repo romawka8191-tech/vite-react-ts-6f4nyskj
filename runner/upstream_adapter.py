@@ -202,17 +202,19 @@ def run_forecasting_calibration(train_rows, test_rows):
         for j,c in enumerate(model.classes_):
             out[:,int(c)]=raw[:,j]
         return out
-    def score(rows,probabilities,phase):
+    def score(rows,probabilities,phase,edge_threshold=0.0):
         ledger=[]
         for r,p in zip(rows,probabilities):
             odds=np.asarray([float(r["odds"][k])*(1-.005) for k in keys],dtype=float)
-            chosen=simulate_pick(p,odds,threshold=EDGE_THRESHOLD_PCT)
-            if chosen is None:continue
+            expected_values=np.asarray(p,dtype=float)*odds-1.0
+            chosen=int(np.argmax(expected_values))
+            if float(expected_values[chosen]) < edge_threshold:continue
             won=chosen==index[r["actual"]]
             gross=(odds[chosen]-1.0) if won else -1.0
             pnl=gross-(max(0.0,gross)*.02)
             ledger.append({"stake":1.0,"profit":pnl,"won":won})
         m=metrics_from_ledger(ledger)
+        m["edgeThreshold"]=edge_threshold
         if rows:
             labels=np.asarray([index[r["actual"]] for r in rows],dtype=int)
             onehot=np.eye(3)[labels]
@@ -296,7 +298,23 @@ def run_forecasting_calibration(train_rows, test_rows):
                 val_probs=np.zeros((len(train_rows)-val_cut,3),dtype=float)
                 for j,klass in enumerate(validation_model.named_steps["logisticregression"].classes_):
                     val_probs[:,int(klass)]=raw_val[:,j]
-                validation_metrics=score(train_rows[val_cut:],val_probs,"chronological_validation")
+                validation_rows=train_rows[val_cut:]
+                threshold_candidates=[0.0,0.01,0.02,0.03,0.05]
+                threshold_trials=[{"threshold":threshold,
+                    "metrics":score(validation_rows,val_probs,"chronological_validation",threshold)}
+                    for threshold in threshold_candidates]
+                viable=[trial for trial in threshold_trials if int(trial["metrics"].get("bets",0) or 0)>=20]
+                chosen_trial=max(viable,key=lambda trial:(trial["metrics"].get("roi") if trial["metrics"].get("roi") is not None else -float("inf"),
+                                                          -trial["threshold"])) if viable else threshold_trials[0]
+                selected_edge_threshold=chosen_trial["threshold"]
+                validation_metrics={"selectedThreshold":selected_edge_threshold,
+                    "selectionRule":"highest validation net ROI among thresholds with at least 20 bets; ties prefer the lower threshold",
+                    "thresholdTrials":threshold_trials,"selectedMetrics":chosen_trial["metrics"]}
+            else:
+                selected_edge_threshold=0.0
+                validation_metrics={"selectedThreshold":0.0,
+                    "selectionRule":"no valid three-class validation window; use zero positive-EV floor for exploratory evaluation",
+                    "thresholdTrials":[]}
             profit_model=model_template()
             profit_model.fit(profit_features(train_rows),y_train)
             raw_profit_probs=profit_model.predict_proba(profit_features(test_rows))
@@ -304,7 +322,7 @@ def run_forecasting_calibration(train_rows, test_rows):
             fitted_classes=profit_model.named_steps["logisticregression"].classes_
             for j,klass in enumerate(fitted_classes):
                 profit_probs[:,int(klass)]=raw_profit_probs[:,j]
-            profit_model_metrics=score(test_rows,profit_probs,"untouched_chronological_holdout")
+            profit_model_metrics=score(test_rows,profit_probs,"untouched_chronological_holdout",selected_edge_threshold)
             gate_reasons=[]
             advisory=[]
             test_bets=int(profit_model_metrics.get("bets",0) or 0)
@@ -344,7 +362,8 @@ def run_forecasting_calibration(train_rows, test_rows):
                               "verified Pinnacle home/draw/away odds after 50 bps haircut",
                               "three model-probability x adjusted-odds expected-value features"],
                 "target":"settled 1X2 outcome; not direct future-profit labels",
-                "selectionPolicy":"select highest positive expected-value outcome only when model probability x adjusted odds - 1 >= 2%; one selection per event; 2% commission on positive winnings",
+                "selectionPolicy":"select the highest expected-value outcome when model probability x adjusted odds - 1 meets the edge threshold selected on chronological validation from 0%, 1%, 2%, 3%, 5%; minimum 20 validation bets per candidate; if validation is unavailable, use 0% for exploratory evaluation; one selection per event; 2% commission on positive winnings",
+                "selectedEdgeThreshold":selected_edge_threshold,
                 "validation":validation_metrics,
                 "test":profit_model_metrics,
                 "fitScope":"training partition only; no test fitting, no test threshold search",
@@ -359,7 +378,7 @@ def run_forecasting_calibration(train_rows, test_rows):
     else:
         profit_model_result={"status":"insufficient_training_coverage",
             "trainingRows":len(train_rows),"testRows":len(test_rows),
-            "reason":"Need at least 150 training rows and all three outcomes in both chronological partitions."}
+            "reason":"Need at least 150 training rows, all three outcomes in the training partition, and a non-empty chronological test partition."}
 
     return {
         "profitabilityModel":profit_model_result,
