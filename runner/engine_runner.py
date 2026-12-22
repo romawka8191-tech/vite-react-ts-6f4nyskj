@@ -148,6 +148,12 @@ def evaluate_tipsaudit_first_appearance(row, first_public_at, csv_hashes_by_id):
             "kickoff":kickoff,"first_public_commit_at":first_public_at}
 
 
+def is_earlier_mainline_appearance(previous, commit_sha, mainline_order):
+    """Choose by first-parent ancestry order, never by potentially skewed commit dates."""
+    order=mainline_order.get(commit_sha)
+    return order is not None and (previous is None or order < previous["first_public_commit_order"])
+
+
 def load_tipsaudit_verified_snapshot_times(csv_rows):
     """Recover the earliest Git commit containing each exact (fixture id, record hash)."""
     target=Path("/tmp/qba-tipsaudit-track-record-public")
@@ -216,7 +222,7 @@ def load_tipsaudit_verified_snapshot_times(csv_rows):
                     commit_order=mainline_order.get(commit_sha)
                     if commit_order is None:
                         continue
-                    if previous is None or commit_order < previous["first_public_commit_order"]:
+                    if is_earlier_mainline_appearance(previous,commit_sha,mainline_order):
                         first_records[key]={"row":row,"first_public_commit_at":committed,
                                             "first_public_commit_sha":commit_sha,
                                             "first_public_commit_order":commit_order,
