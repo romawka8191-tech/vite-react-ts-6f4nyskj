@@ -269,10 +269,10 @@ def run_forecasting_calibration(train_rows, test_rows):
             won=chosen==index[r["actual"]]
             gross=(odds[chosen]-1.0) if won else -1.0
             pnl=gross-(max(0.0,gross)*.02)
-            kickoff_value=r.get("kickoff","")
-            kickoff_text=kickoff_value.isoformat() if hasattr(kickoff_value,"isoformat") else str(kickoff_value)
-            cluster=str(r.get("league","")).strip().lower()+"|"+kickoff_text[:10]
-            ledger.append({"stake":1.0,"profit":pnl,"won":won,**ledger_context(r),"cluster":cluster})
+            # Use the same normalized UTC league-day key as every other engine.
+            # Do not rebuild the cluster from the raw kickoff string: local offsets
+            # can put the same UTC match day into a different calendar date.
+            ledger.append({"stake":1.0,"profit":pnl,"won":won,**ledger_context(r)})
         m=metrics_from_ledger(ledger)
         m["clusterBootstrap95"]=cluster_bootstrap_ci(ledger)
         m["edgeThreshold"]=edge_threshold
