@@ -526,8 +526,42 @@ function renderPythonRunner(root,runner){
   const tw=document.createElement("div");tw.className="tablewrap";const t=document.createElement("table");const th=document.createElement("tr");["Стратегия","Test ставок","Hit","ROI","Прибыль","Max DD","Bootstrap 95%","Shield"].forEach(v=>{const x=document.createElement("th");x.textContent=v;th.append(x)});t.append(th);
   keys.forEach(k=>{const v=strategies[k],m=v.test||{},ci=v.testBootstrap95;const tr=document.createElement("tr");const vals=[k,m.bets??0,fmtPct(m.hit_rate),fmtPct(m.roi),fmtUnit(m.profit_units),fmtUnit(m.max_drawdown_units),ci?fmtPct(ci.low)+" … "+fmtPct(ci.high):"—",v.promotionGate?.status||"ожидается"];vals.forEach(a=>{const td=document.createElement("td");td.textContent=String(a);tr.append(td)});t.append(tr)});tw.append(t);card.append(tw);
  }
+ const research=runner.researchRegistry;
+ if(research){
+  const rc=document.createElement("div");rc.className="history";
+  const rh=document.createElement("b");rh.textContent="Новые исследования и очередь репликации · "+(research.version||"без версии");rc.append(rh);
+  const rp=document.createElement("p");rp.className="note";
+  rp.textContent="Проверено: "+(research.reviewedAt?new Date(research.reviewedAt).toLocaleString("ru-RU"):"—")+" · исследований: "+(research.studyCount??research.studies?.length??0)+" · постоянных движков: "+(research.strategyCount??8)+". Внешние результаты не прибавляются к ROI QBA и не меняют веса восьми движков.";
+  rc.append(rp);
+  const states={negative_market_edge_control:"Отрицательный benchmark",calibration_first_hypothesis:"Методология",market_specific_benchmark:"Сравнение рынков",multiple_testing_and_persistence_control:"Устойчивость / multiple testing",replication_candidate_high_variance:"Кандидат на репликацию",inplay_shadow_candidate_not_promoted:"Только shadow research",devig_regression_method:"Метод de-vig"};
+  (research.studies||[]).forEach(st=>{
+   const item=document.createElement("div");item.className="event";
+   const head=document.createElement("div");head.className="row";
+   const name=document.createElement("b");name.textContent=st.title||st.id;
+   const tag=document.createElement("span");tag.className="pill";tag.textContent=states[st.result]||st.result||"Исследование";head.append(name,tag);item.append(head);
+   const meta=document.createElement("p");meta.className="meta";
+   meta.textContent=(st.authors||"Источник")+(st.published?" · "+st.published:"")+(st.license?" · "+st.license:"")+(st.sourceCommit?" · commit "+st.sourceCommit.slice(0,8):"");
+   item.append(meta);
+   const summary=document.createElement("p");summary.className="note";summary.textContent=st.interpretation||"Результат исследования сохранён без переноса в ROI QBA.";item.append(summary);
+   const action=document.createElement("p");action.className="meta";action.textContent="Действие QBA: "+(st.qbaAction||[]).join("; ");item.append(action);
+   const link=document.createElement("a");link.href=st.source||(st.doi?"https://doi.org/"+st.doi:"#");link.target="_blank";link.rel="noopener noreferrer";link.textContent="Открыть исследование";item.append(link);
+   rc.append(item);
+  });
+  if((research.experimentQueue||[]).length){
+   const qt=document.createElement("b");qt.textContent="Очередь новых экспериментов";rc.append(qt);
+   const qw=document.createElement("div");qw.className="tablewrap";const table=document.createElement("table");const h=document.createElement("tr");
+   ["Эксперимент","Рынок","Статус","Что требуется"].forEach(v=>{const th=document.createElement("th");th.textContent=v;h.append(th)});table.append(h);
+   research.experimentQueue.forEach(x=>{const tr=document.createElement("tr");const vals=[x.candidate||x.id,(x.markets||[]).join(", "),x.status,(x.requires||[]).join("; ")];vals.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td)});table.append(tr)});
+   qw.append(table);rc.append(qw);
+  }
+  if((research.dataSources||[]).length){
+   const ds=document.createElement("p");ds.className="meta";
+   ds.textContent="Источники на проверке условий: "+research.dataSources.map(x=>x.id+": "+x.status).join(" · ");rc.append(ds);
+  }
+  card.append(rc);
+ }
  (runner.warnings||[]).forEach(v=>{const n=document.createElement("p");n.className="meta";n.textContent="• "+v;card.append(n)});
- const caveat=document.createElement("p");caveat.className="note";caveat.textContent="Границы интеграции: BacktestBuddy и betting-backtester исполняют QBA replay через свои backtest API; OddsQuant использует исходные EV/edge-функции и пороги политики. QuantBet имеет два отдельных режима: SAFE/VALUE replay на внешних вероятностях FootInsights и quantbet_neural — обучение нативной SuperSoccerNet на историческом датасете QuantBet с out-of-time оценкой QBA; результаты нейросети показываются отдельно по SAFE и VALUE, выборка пока мала. sportsdata-agents и OddsHarvester — инфраструктура агентов/сбора данных, не самостоятельные стратегии; forecasting-platform пока калибрует внешние вероятности, его независимый XGBoost/CatBoost/LightGBM прогноз не заявлен; multi-sport источник ограничен лицензированными docs/examples. Ни один результат пока не доказал устойчивую прибыльность. Полные исходники с лицензиями фиксируются отдельным vendor snapshot.";card.append(caveat);
+ const caveat=document.createElement("p");caveat.className="note";caveat.textContent="Границы интеграции: BacktestBuddy и betting-backtester исполняют QBA replay через свои backtest API; OddsQuant использует исходные EV/edge-функции и пороги политики. QuantBet имеет два отдельных режима: SAFE/VALUE replay на внешних вероятностях FootInsights и quantbet_neural — обучение нативной SuperSoccerNet на историческом датасете QuantBet с out-of-time оценкой QBA; результаты нейросети показываются отдельно по SAFE и VALUE, выборка пока мала. sportsdata-agents и OddsHarvester — инфраструктура агентов/сбора данных, не самостоятельные стратегии; forecasting-platform пока калибрует внешние вероятности, его независимый XGBoost/CatBoost/LightGBM прогноз не заявлен; Multi-Sport Odds repo остаётся docs/examples only; Live2Sport — отдельный CC BY 4.0 benchmark рыночных вероятностей, не независимый прогноз и не ROI-стратегия. Ни один результат пока не доказал устойчивую прибыльность. Полные исходники с лицензиями фиксируются отдельным vendor snapshot.";card.append(caveat);
  root.append(card);
 }
 
