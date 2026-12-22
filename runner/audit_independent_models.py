@@ -468,19 +468,6 @@ def main():
                 "roi":sum(x["pnl"] for x in bets)/sum(x["stake"] for x in bets) if bets else None,
                 "price_eligible_fixtures":sum(bool(x["roi_eligible"]) for x in rows),
                 "cluster_bootstrap_95":bootstrap_ci(bets)}
-    # Add QuantBet to refreshed-source family blend as an explicit one-vote-per-family check.
-    qmap={x["fixture_id"]:x for x in ledger if x.get("engine")=="QuantBet::refreshed_history" and x.get("status")=="predicted"}
-    famblend=[]
-    for r in holdout:
-        other=by_fixture.get(r["tips_id"],{})
-        names=["OddsQuant::DixonColes","BettingBacktester::XgPoisson","SportsForecasting::BivariatePoisson"]
-        members=[other[n] for n in names if n in other]
-        q=qmap.get(r["tips_id"])
-        if q: members.append(q)
-        if len(members)<2: continue
-        p={k:sum(float(x["p_"+k]) for x in members)/len(members) for k in ("home","draw","away")}
-        add_ledger(r,"Master::deduplicated_family_blend",p,"one candidate per independent model family",HOLDOUT_CUTOFF,[])
-    # The second pass above verifies the exact same source-family roster after the QuantBet refresh is known.
     # De-duplicated diagnostic master: one candidate from each independent family.
     # FootInsights is kept as the external baseline and is never counted as an ensemble vote.
     source_families={
