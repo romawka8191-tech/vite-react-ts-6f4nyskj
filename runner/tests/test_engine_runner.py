@@ -196,6 +196,21 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(metrics["breakdowns"]["byGameDayUtc"]["2026-01-02"]["bets"],2)
         self.assertEqual(sum(x["bets"] for x in metrics["breakdowns"]["chronologicalQuartiles"].values()),4)
 
+    def test_chronological_quartiles_sort_kickoffs_by_utc_not_offset_text(self):
+        import upstream_adapter as adapter
+        ledger=[
+            {"stake":1,"profit":1,"won":True,"competition":"League","gameDayUtc":"2026-01-01",
+             "kickoff":"2026-01-01T00:30:00+02:00"},
+            {"stake":1,"profit":-1,"won":False,"competition":"League","gameDayUtc":"2025-12-31",
+             "kickoff":"2025-12-31T23:00:00+00:00"},
+            {"stake":1,"profit":1,"won":True,"competition":"League","gameDayUtc":"2026-01-01",
+             "kickoff":"2026-01-01T01:00:00+00:00"},
+            {"stake":1,"profit":-1,"won":False,"competition":"League","gameDayUtc":"2026-01-01",
+             "kickoff":"2026-01-01T02:00:00+00:00"},
+        ]
+        windows=adapter._ledger_breakdowns(ledger)["chronologicalQuartiles"]
+        self.assertEqual(windows["Q1"]["start"],"2025-12-31T23:00:00+00:00")
+
     def test_costed_fixed_stake_backtest(self):
         rows=[{"actual":"home","p":{"home":.7,"draw":.2,"away":.1},"market_p":{"home":.6,"draw":.25,"away":.15},
                "odds":{"home":2.0,"draw":3.5,"away":6.0}}]
