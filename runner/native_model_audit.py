@@ -724,13 +724,14 @@ def worker_forecasting_platform(data: dict[str, Any]) -> dict[str, Any]:
                 p = {"home": float(p_arr[0]), "draw": float(p_arr[1]), "away": float(p_arr[2])}
                 out[event["fixture_id"]] = prediction_record(
                     "sports_forecasting_native_stacker", event, p, feature_hashes[event["fixture_id"]],
-                    "sports-forecasting-platform-xgb-catboost-lightgbm-stacker", data["cutoff"],
+                    f"sports-forecasting-platform-xgb-catboost-lightgbm-stacker-{training_hash[:12]}", data["cutoff"],
                     "source FeatureEngineer: rolling form/rest/H2H from settled historical scores; no market probabilities, prices, or FootInsights p inputs",
                     extra={"training_matches": len(fit_rows), "calibration_matches": len(cal_rows),
                            "feature_count": len(feature_cols), "calibration": cal_method})
+            training_hash = stable_hash([x["fixture_id"] for x in train_rows])
             meta[comp] = {"status": "fitted", "training_matches": len(fit_rows),
                           "calibration_matches": len(cal_rows), "test_matches": len(test_rows),
-                          "training_data_hash": stable_hash([x["fixture_id"] for x in train_rows]),
+                          "training_data_hash": training_hash,
                           "feature_count": len(feature_cols), "base_models": ["XGBoost", "CatBoost", "LightGBM"],
                           "calibration": cal_method}
         except Exception as exc:
@@ -750,6 +751,8 @@ def worker_quantbet(data: dict[str, Any], repo: Path) -> dict[str, Any]:
 
     model_path = repo / "models" / "soccer_model_full.pth"
     mappings_path = repo / "models" / "mappings.json"
+    checkpoint_sha = hashlib.sha256(model_path.read_bytes()).hexdigest()
+    mapping_sha = hashlib.sha256(mappings_path.read_bytes()).hexdigest()
     mappings = Mappings.load(mappings_path)
     net = load_model(model_path, mappings)
     league_names = {
@@ -854,9 +857,11 @@ def worker_quantbet(data: dict[str, Any], repo: Path) -> dict[str, Any]:
             vector = predict_proba(net, mappings, h_idx, a_idx, l_idx, feat["seq"], cont)
             p = {"home": float(vector[0]), "draw": float(vector[1]), "away": float(vector[2])}
             fh = stable_hash({"seq": feat["seq"], "raw": feat["raw"], "continuous": cont.tolist(),
-                              "source_history_sha": source_dataset_sha})
+                              "source_history_sha": source_dataset_sha,
+                              "checkpoint_sha": checkpoint_sha, "mapping_sha": mapping_sha})
             return prediction_record(
-                src_id, event, p, fh, "quantbet-supersoccernet-pinned-checkpoint",
+                src_id, event, p, fh,
+                f"quantbet-supersoccernet-{checkpoint_sha[:10]}-{mapping_sha[:10]}",
                 data["cutoff"],
                 "native QuantBet SuperSoccerNet; model weights fixed; same-source history vs source history plus settled FootInsights results",
                 extra={"history_matches_used": len(feat["home_history"]) + len(feat["away_history"]),
@@ -889,8 +894,8 @@ def worker_quantbet(data: dict[str, Any], repo: Path) -> dict[str, Any]:
         },
         "training_dataset": str(source_csv),
         "training_dataset_sha256": source_dataset_sha,
-        "checkpoint_sha256": hashlib.sha256(model_path.read_bytes()).hexdigest(),
-        "mapping_sha256": hashlib.sha256(mappings_path.read_bytes()).hexdigest(),
+        "checkpoint_sha256": checkpoint_sha,
+        "mapping_sha256": mapping_sha,
     }
 
 
