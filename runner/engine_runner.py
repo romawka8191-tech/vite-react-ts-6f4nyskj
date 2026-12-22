@@ -912,45 +912,57 @@ def main():
         },
         pipeline_components={
             "research_registry": {
+                "dependsOn": ["run:shared_dataset"],
                 "status": "loaded" if report.get("researchRegistry") else "unavailable",
                 "version": (report.get("researchRegistry") or {}).get("version"),
                 "studyCount": (report.get("researchRegistry") or {}).get("studyCount", 0),
                 "dataSourceCount": len((report.get("researchRegistry") or {}).get("dataSources", [])),
             },
             "source_checkout_and_license_probe": {
+                "dependsOn": ["run:shared_dataset"],
                 "status": "completed" if report.get("sources") else "unavailable",
                 "sourceCount": len(report.get("sources", [])),
             },
             "point_in_time_snapshot_verification": {
+                "dependsOn": ["pipeline:source_checkout_and_license_probe"],
                 "status": "verified" if (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRowsWithVerifiedPreKickoffAppearance", 0) else "partial_or_unavailable",
                 **(report.get("data", {}).get("tipsSnapshotVerification") or {}),
             },
             "quote_timestamp_validation": {
+                "dependsOn": ["pipeline:point_in_time_snapshot_verification"],
                 "status": "verified" if (report.get("data", {}).get("tipsQuoteTimestampAudit") or {}).get("eligible_quotes", 0) else "unavailable",
                 **(report.get("data", {}).get("tipsQuoteTimestampAudit") or {}),
             },
             "fixture_matching": {
+                "dependsOn": ["pipeline:quote_timestamp_validation"],
                 "status": "matched" if report.get("data", {}).get("matchedSameFixturesWithVerifiedPrices", 0) else "no_exact_overlap",
                 "matchedFixtures": report.get("data", {}).get("matchedSameFixturesWithVerifiedPrices", 0),
             },
             "forecast_evaluation": {
+                "dependsOn": ["pipeline:fixture_matching"],
                 "status": "evaluated" if report.get("forecastComparison") else "unavailable",
                 "result": report.get("forecastComparison", {}),
             },
             "strategy_backtests": {
+                "dependsOn": ["pipeline:fixture_matching"],
                 "status": "evaluated" if report.get("strategies") else "unavailable",
                 "strategyCount": len(report.get("strategies", {})),
             },
             "native_engine_execution": {
+                "dependsOn": ["pipeline:fixture_matching", "pipeline:source_checkout_and_license_probe"],
                 "status": "executed" if report.get("upstreamEngineResults") else "unavailable",
                 "engineCount": len(report.get("upstreamEngineResults", {})),
             },
             "promotion_gates": {
+                "dependsOn": ["pipeline:native_engine_execution", "pipeline:strategy_backtests"],
                 "status": "evaluated" if report.get("upstreamEngineResults") else "unavailable",
                 "engineCount": len(report.get("upstreamEngineResults", {})),
                 "passed": sum(1 for item in (report.get("upstreamEngineResults") or {}).values() if (item.get("promotionGate") or {}).get("passed") is True),
             },
-            "shield_safety_gate": report.get("shield", {"status": "blocked", "executionEnabled": False, "realMoneyExecution": False}),
+            "shield_safety_gate": {
+                **report.get("shield", {"status": "blocked", "executionEnabled": False, "realMoneyExecution": False}),
+                "dependsOn": ["pipeline:promotion_gates"],
+            },
         },
     )
     OUT.parent.mkdir(parents=True,exist_ok=True)
