@@ -561,7 +561,8 @@ def main():
         p={k:sum(float(x["p_"+k]) for x in selected)/len(selected) for k in ("home","draw","away")}
         add_ledger(r,"Master::deduplicated_family_blend",p,
                    "equal-weight; one probability vector per unique source family; FootInsights excluded",
-                   HOLDOUT_CUTOFF,master_rows)        master_rows[-1]["contributor_prediction_hashes"]="|".join(sorted(x["prediction_hash"] for x in selected))
+                   HOLDOUT_CUTOFF,master_rows)
+        master_rows[-1]["contributor_prediction_hashes"]="|".join(sorted(x["prediction_hash"] for x in selected))
         master_rows[-1]["prediction_hash"]=sha({"blend_vector":p,"source_family_commits":SOURCE_COMMITS,
             "contributors":master_rows[-1]["contributor_prediction_hashes"],"rule":"equal weight; one per family"})
     ledger.extend(master_rows)
