@@ -236,6 +236,29 @@ def build_research_registry():
         "studyCount": len(studies),
         "strategyCount": 8,
         "newStudiesAreAdditionalResearchNotExtraEngines": True,
+        "dataSources": [
+            {
+                "id": "statsbomb_open_data_xg",
+                "repository": "hudl/open-data",
+                "sourceCommit": "4b73468fc5b0f1950f9f66fada70ad3a4f9327cb",
+                "sourceUrl": "https://github.com/hudl/open-data",
+                "spdxLicense": "NOASSERTION",
+                "terms": "StatsBomb states that selected data are free for research projects and genuine interest in football analytics; published outputs require StatsBomb attribution and logo and users must comply with its User Agreement/registration.",
+                "verifiedCoverageRows": 80,
+                "verifiedEventFiles": 4235,
+                "scope": "selected league/season data, including 1. Bundesliga 2015/16 and 2023/24; not a comprehensive current feed",
+                "status": "review_pending_user_agreement; not_downloaded",
+                "qbaUse": "possible narrow xG/shot-quality replication only after terms and coverage are reviewed; never use for current live predictions",
+                "notAProductionFeed": True,
+            }
+        ],
+        "excludedOrRestrictedSources": [
+            {
+                "id": "football-data-co-uk",
+                "status": "manual_research_only",
+                "reason": "The current fair-use page limits use to personal/academic research, manual or at most light twice-weekly downloads, and excludes automated bots/AI data-training projects; not used by the autonomous Runner."
+            }
+        ],
         "studies": studies,
         "portfolioConclusions": [
             "Calibration, proper scoring rules and forecast-encompassing are promotion metrics; hit rate alone is inadequate.",
@@ -251,7 +274,7 @@ def build_research_registry():
                 "status": "blocked_pending_licensed_point_in_time_xg_data",
                 "markets": ["soccer_1x2"],
                 "candidate": "recent xG attack/defence + Skellam W/D/L + rolling isotonic calibration",
-                "requires": ["licensed xG history", "xG publication timestamps", "strict chronological split", "matched pre-kickoff executable prices"],
+                "requires": ["licensed xG history", "xG publication timestamps", "strict chronological split", "matched pre-kickoff executable prices", "StatsBomb User Agreement/registration review if that source is selected"],
                 "not_promoted": True,
             },
             {
