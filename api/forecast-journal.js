@@ -350,3 +350,53 @@ async function persistImmutable(storage, path, record) {
     throw error;
   }
 }
+  }
+}
+
+function buildEventIndex(rows) {
+  const events = new Map();
+  for (const row of rows || []) {
+    if (!row?.eventId || !row?.sportKey || !row.home || !row.away || !row.commenceTime) continue;
+    const key = `${row.sportKey}|${row.eventId}`;
+    if (!events.has(key)) events.set(key, {
+      eventId: String(row.eventId),
+      sportKey: row.sportKey,
+      sportTitle: row.sportTitle || row.sportKey,
+      home: row.home,
+      away: row.away,
+      commenceTime: row.commenceTime,
+    });
+  }
+  return [...events.values()];
+}
+
+function validProbabilities(probabilities) {
+  return probabilities && [probabilities.home, probabilities.draw, probabilities.away].every((value) =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1) &&
+    Math.abs(probabilities.home + probabilities.draw + probabilities.away - 1) <= 1e-8;
+}
+
+async function registerQuotes(storage, rows, nowMs) {
+  let registered = 0, duplicates = 0, rejected = 0, failed = 0;
+  for (const row of rows || []) {
+    const captureMs = parseZonedTime(row.checkedAt || "");
+    const kickoffMs = parseZonedTime(row.commenceTime || "");
+    if (captureMs === null || kickoffMs === null || captureMs > nowMs || captureMs >= kickoffMs) { rejected++; continue; }
+    if (!LEAGUE_IDS[row.sportKey]) { rejected++; continue; }
+    const selectionLabel = normTeam(row.selection);
+    const selectionCode = selectionLabel === normTeam(row.home) ? "home" :
+      selectionLabel === normTeam(row.away) ? "away" :
+      ["draw", "tie", "the draw"].includes(selectionLabel) ? "draw" : null;
+    if (!selectionCode) { rejected++; continue; }
+    const quotes = Array.isArray(row.quoteSet) && row.quoteSet.length ? row.quoteSet : [];
+    for (const quote of quotes) {
+      const quoteMs = parseZonedTime(quote.updatedAt || "");
+      const odds = Number(quote.odds);
+      if (quoteMs === null || quoteMs > captureMs || quoteMs >= kickoffMs || captureMs - quoteMs > MAX_QUOTE_AGE_MS || !(odds > 1) || !quote.book) {
+        rejected++; continue;
+      }
+      const id = canonicalEventId(row);
+      const record = {
+        schemaVersion: 1,
+        recordType: "odds_snapshot",
+        canonicalEventId: id,
