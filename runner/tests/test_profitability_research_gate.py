@@ -58,7 +58,7 @@ class ProfitabilityResearchGateTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "exploratory")
         self.assertIsNone(result["drawdownPctOfReferenceBank"])
-        self.assertIn("maximum drawdown is missing", result["advisory"])
+        self.assertTrue(any("maximum drawdown is missing" in item for item in result["advisory"]))
 
     def test_500_bet_manual_review_requires_positive_cluster_lower_bound(self):
         result = profitability_research_gate(
