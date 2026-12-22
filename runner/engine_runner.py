@@ -98,67 +98,165 @@ def valid_foot(rows):
                     "published_at":pub.isoformat(),"version":r.get("model_version","")})
     return out, audit
 
-def load_tipsaudit_verified_snapshot_times():
-    """Map TipsAudit record hashes to the first public Git commit containing them before kickoff."""
+def evaluate_tipsaudit_first_appearance(row, first_public_at, csv_hashes_by_id):
+    """Return a strict decision for the first Git appearance of one exact (id, hash)."""
+    reasons=[]
+    rid=str(row.get("id","")).strip()
+    record_hash=str(row.get("hash","")).strip().lower()
+    kickoff=parse_time(row.get("kickoff_utc",""))
+    if not re.fullmatch(r"[0-9a-f]{16}",record_hash):
+        reasons.append("invalid_hash_format")
+    if not rid or rid not in csv_hashes_by_id:
+        reasons.append("csv_id_missing")
+    elif record_hash not in csv_hashes_by_id[rid]:
+        reasons.append("csv_hash_mismatch")
+    if "pin_filled_at_utc" not in row:
+        reasons.append("missing_fill_timestamp_field")
+        quote_time=None
+    elif row.get("pin_filled_at_utc"):
+        quote_time=parse_time_with_timezone(row.get("pin_filled_at_utc"))
+        if quote_time is None:
+            reasons.append("invalid_quote_timestamp")
+    else:
+        logged=parse_time_with_timezone(row.get("logged_at_utc") or "")
+        fill_field_cutoff=dt.datetime(2026,9,30,tzinfo=dt.timezone.utc)
+        if not logged or logged < fill_field_cutoff:
+            reasons.append("unknown_fill_timestamp")
+            quote_time=None
+        else:
+            quote_time=logged
+    if not kickoff:
+        reasons.append("invalid_kickoff")
+    elif quote_time and quote_time >= kickoff:
+        reasons.append("quote_not_pre_kickoff")
+    flag=row.get("logged_before_kickoff")
+    if flag not in (1,True,"1","true"):
+        reasons.append("missing_logged_before_kickoff")
+    if first_public_at is None:
+        reasons.append("missing_first_public_commit")
+    elif kickoff and first_public_at >= kickoff:
+        reasons.append("public_appearance_not_before_kickoff")
+    if first_public_at and quote_time and first_public_at < quote_time:
+        reasons.append("public_commit_before_quote_time")
+    accepted=not reasons
+    return {"accepted":accepted,"reasons":reasons,"quote_timestamp":quote_time,
+            "kickoff":kickoff,"first_public_commit_at":first_public_at}
+
+
+def load_tipsaudit_verified_snapshot_times(csv_rows):
+    """Recover the earliest Git commit containing each exact (fixture id, record hash)."""
     target=Path("/tmp/qba-tipsaudit-track-record-public")
     if not target.exists():
         subprocess.run(["git","clone","https://github.com/tipsaudit/track-record-public.git",str(target)],
                        check=True,timeout=240,capture_output=True,text=True)
-    verified={}
-    audit={"snapshotFiles":0,"snapshotRows":0,"rowsWithHash":0,"verifiedPreKickoffRows":0,
-           "snapshotRowsWithoutCommitTime":0,"snapshotRowsWithoutQuoteTime":0,
-           "snapshotRowsWithQuoteTime":0,"snapshotRowsWithUnknownLegacyFillTime":0}
-    for path in sorted((target/"data").glob("track-*.json")):
+    else:
+        subprocess.run(["git","-C",str(target),"fetch","origin","main"],check=True,timeout=120,
+                       capture_output=True,text=True)
+        subprocess.run(["git","-C",str(target),"reset","--hard","origin/main"],check=True,timeout=60,
+                       capture_output=True,text=True)
+
+    csv_hashes_by_id={}
+    for csv_row in csv_rows:
+        rid=str(csv_row.get("id","")).strip()
+        h=str(csv_row.get("record_hash","")).strip().lower()
+        if rid and h:
+            csv_hashes_by_id.setdefault(rid,set()).add(h)
+
+    first_records={}
+    occurrence_counts={}
+    audit={"snapshotFiles":0,"snapshotCommitsInspected":0,"snapshotRows":0,
+           "rowsWithoutIdOrHash":0,"uniqueHashRecords":0,"uniqueFixtureIds":0,
+           "duplicateSnapshotRows":0,"csvRows":len(csv_rows),
+           "csvUniqueFixtureIds":len(csv_hashes_by_id)}
+    paths=sorted((target/"data").glob("track-*.json"))
+    for path in paths:
+        relative=str(path.relative_to(target))
         try:
-            snapshot=json.loads(path.read_text(encoding="utf-8"))
-            rows=snapshot.get("predictions",[])
-            audit["snapshotFiles"]+=1
-            audit["snapshotRows"]+=len(rows)
-            relative=str(path.relative_to(target))
-            committed=subprocess.check_output(
-                ["git","-C",str(target),"log","-1","--format=%cI","--",relative],
-                text=True,timeout=20).strip()
-            available_at=parse_time(committed)
-            if not available_at:
-                audit["snapshotRowsWithoutCommitTime"]+=len(rows)
-                continue
-            for row in rows:
-                rid=str(row.get("id","")).strip()
-                record_hash=str(row.get("hash","")).strip().lower()
-                kickoff=parse_time(row.get("kickoff_utc",""))
-                if not rid or not record_hash or not kickoff:
-                    continue
-                audit["rowsWithHash"]+=1
-                # Since 2026-09-30, this field distinguishes a Pinnacle quote
-                # available at logging (null) from a quote filled later.
-                if "pin_filled_at_utc" not in row:
-                    audit["snapshotRowsWithoutQuoteTime"]+=1
-                    continue
-                if not row.get("pin_filled_at_utc"):
-                    logged_for_fill=parse_time_with_timezone(row.get("logged_at_utc") or "")
-                    fill_field_cutoff=dt.datetime(2026,9,30,tzinfo=dt.timezone.utc)
-                    if not logged_for_fill or logged_for_fill < fill_field_cutoff:
-                        audit["snapshotRowsWithUnknownLegacyFillTime"]+=1
-                        continue
-                quote_time=tipsaudit_quote_timestamp(row)
-                if not quote_time or quote_time >= kickoff:
-                    audit["snapshotRowsWithoutQuoteTime"]+=1
-                    continue
-                audit["snapshotRowsWithQuoteTime"]+=1
-                # The immutable public snapshot must contain this exact hash after
-                # the quote timestamp and before kickoff.
-                if available_at < quote_time or available_at >= kickoff:
-                    continue
-                if row.get("logged_before_kickoff") not in (1, True, "1", "true"):
-                    continue
-                key=(rid,record_hash)
-                previous=verified.get(key)
-                if previous is None or available_at < previous["available_at"]:
-                    verified[key]={"record_hash":record_hash,"available_at":available_at,
-                                   "quote_timestamp":quote_time}
+            history=subprocess.check_output(
+                ["git","-C",str(target),"log","--format=%H%x09%cI","--reverse","--",relative],
+                text=True,timeout=40).splitlines()
         except Exception:
+            history=[]
+        if not history:
             continue
-    audit["verifiedPreKickoffRows"]=len(verified)
+        audit["snapshotFiles"]+=1
+        for line in history:
+            try:
+                commit_sha,commit_date=line.split("\t",1)
+                committed=parse_time(commit_date)
+                raw=subprocess.check_output(
+                    ["git","-C",str(target),"show",f"{commit_sha}:{relative}"],
+                    text=True,timeout=40)
+                snapshot=json.loads(raw)
+                rows=snapshot.get("predictions",[])
+                audit["snapshotCommitsInspected"]+=1
+                audit["snapshotRows"]+=len(rows)
+                for row in rows:
+                    rid=str(row.get("id","")).strip()
+                    record_hash=str(row.get("hash","")).strip().lower()
+                    if not rid or not record_hash:
+                        audit["rowsWithoutIdOrHash"]+=1
+                        continue
+                    key=(rid,record_hash)
+                    occurrence_counts[key]=occurrence_counts.get(key,0)+1
+                    previous=first_records.get(key)
+                    if previous is None or (committed and
+                       (previous["first_public_commit_at"] is None or committed < previous["first_public_commit_at"])):
+                        first_records[key]={"row":row,"first_public_commit_at":committed,
+                                            "first_public_commit_sha":commit_sha,
+                                            "snapshot_path":relative}
+            except Exception:
+                continue
+
+    verified={}
+    reason_counts={}
+    accepted_unique_fixtures=set()
+    rejected_unique_fixtures=set()
+    matching_csv_records=0
+    csv_id_missing_records=0
+    csv_hash_mismatch_records=0
+    for key,record in first_records.items():
+        row=record["row"]
+        if key[0] in csv_hashes_by_id and key[1] in csv_hashes_by_id[key[0]]:
+            matching_csv_records+=1
+        elif key[0] not in csv_hashes_by_id:
+            csv_id_missing_records+=1
+        else:
+            csv_hash_mismatch_records+=1
+        decision=evaluate_tipsaudit_first_appearance(row,record["first_public_commit_at"],csv_hashes_by_id)
+        for reason in decision["reasons"]:
+            reason_counts[reason]=reason_counts.get(reason,0)+1
+        if decision["accepted"]:
+            verified[key]={"record_hash":key[1],"quote_timestamp":decision["quote_timestamp"],
+                           "available_at":decision["first_public_commit_at"],
+                           "first_public_commit_sha":record["first_public_commit_sha"],
+                           "snapshot_path":record["snapshot_path"]}
+            accepted_unique_fixtures.add(key[0])
+        else:
+            rejected_unique_fixtures.add(key[0])
+
+    csv_exact_matches=sum(1 for r in csv_rows
+        if (str(r.get("id","")).strip(),str(r.get("record_hash","")).strip().lower()) in first_records)
+    csv_verified_matches=sum(1 for r in csv_rows
+        if (str(r.get("id","")).strip(),str(r.get("record_hash","")).strip().lower()) in verified)
+    audit.update({
+        "uniqueHashRecords":len(first_records),
+        "uniqueFixtureIds":len({k[0] for k in first_records}),
+        "duplicateSnapshotRows":sum(max(0,n-1) for n in occurrence_counts.values()),
+        "repeatedRowsAcrossSnapshots":sum(max(0,n-1) for n in occurrence_counts.values()),
+        "firstAppearanceRecordsMatchingCsv":matching_csv_records,
+        "firstAppearanceRecordsMissingCsvId":csv_id_missing_records,
+        "firstAppearanceRecordsWithCsvHashMismatch":csv_hash_mismatch_records,
+        "csvRowsWithExactFirstAppearanceHash":csv_exact_matches,
+        "csvRowsWithVerifiedPreKickoffFirstAppearance":csv_verified_matches,
+        "csvRowsWithoutExactSnapshotHash":len(csv_rows)-csv_exact_matches,
+        "csvRowsWithoutVerifiedPreKickoffAppearance":len(csv_rows)-csv_verified_matches,
+        "verifiedUniqueHashRecords":len(verified),
+        "verifiedUniqueFixtureIds":len(accepted_unique_fixtures),
+        "rejectedUniqueFixtureIds":len(rejected_unique_fixtures),
+        "rejectionReasonCounts":reason_counts,
+        "verificationRule":"Earliest commit in Git history whose tree contains this exact id+hash; that commit's row metadata is evaluated. Later edits/snapshots cannot backdate first publication."
+    })
     return verified,audit
 
 
@@ -524,7 +622,7 @@ def main():
         timestamp_fields=("odds_timestamp","quote_timestamp","snapshot_timestamp","price_timestamp","captured_at","recorded_at")
         tips_csv_timestamp_columns=sorted(set(tips_raw[0].keys()).intersection(timestamp_fields)) if tips_raw else []
         try:
-            tips_snapshot_times,tips_snapshot_audit=load_tipsaudit_verified_snapshot_times()
+            tips_snapshot_times,tips_snapshot_audit=load_tipsaudit_verified_snapshot_times(tips_raw)
         except Exception as snapshot_exc:
             tips_snapshot_times={}
             tips_snapshot_audit={"status":"unavailable","error":str(snapshot_exc)[:500]}
@@ -548,7 +646,8 @@ def main():
         cut=int(len(joined)*.7); train,test=joined[:cut],joined[cut:]
         report["data"]={"status":"loaded","footInsightsRows":len(foot_raw),"tipsAuditRows":len(tips_raw),
             "footInsightsEligiblePreKickoff1x2":len(foot),"tipsAuditEventsWithOddsAndProbabilities":sum(len(v) for v in tips.values()),"tipsQuoteTimestampAudit":tips_audit,"tipsSnapshotVerification":tips_snapshot_audit,
-            "matchedSameFixturesWithVerifiedPrices":len(joined),"strategyTrain":len(train),"strategyTest":len(test),
+            "matchedSameFixturesWithVerifiedPrices":len(joined),
+            "tipsCsvRowsComparedToGitHistory":tips_snapshot_audit.get("csvRows",len(tips_raw)),"strategyTrain":len(train),"strategyTest":len(test),
             "forecastTrain":len(forecast_train),"forecastTest":len(forecast_test),
             "testCutoff":test[0]["kickoff"].isoformat() if test else None,
             "forecastTestCutoff":forecast_test[0]["kickoff"].isoformat() if forecast_test else None,
@@ -566,7 +665,7 @@ def main():
             report["strategies"][name]={"train":train_metrics,"test":test_metrics,
                 "testBootstrap95":ci,"threshold":threshold,
                 "promotionGate":promotion_gate(train_metrics,test_metrics,ci),
-                "method":"one fixed 1-unit selection per event at most; best-soft price reduced by 50 bps; 2% commission on net winnings"}
+                "method":"one fixed 1-unit selection per event at most; hash-verified Pinnacle pin_open price reduced by 50 bps; 2% commission on net winnings"}
         if not joined:report["data"]["status"]="no_exact_overlap"
         report["upstreamEngineResults"]=run_native_upstream_adapters(report,joined,cut,foot,forecast_cut)
         report["quantumMasterModel"]=build_quantum_master_model(foot,forecast_cut,report["upstreamEngineResults"])
