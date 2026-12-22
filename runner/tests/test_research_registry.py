@@ -40,6 +40,16 @@ class ResearchRegistryTests(unittest.TestCase):
         self.assertTrue(queue["asian_handicap_probability_mapping"]["not_promoted"])
         self.assertTrue(queue["inplay_aft_shadow"]["not_promoted"])
 
+    def test_statsbomb_is_only_a_research_candidate_until_terms_are_reviewed(self):
+        report = build_research_registry()
+        source = next(x for x in report["dataSources"] if x["id"] == "statsbomb_open_data_xg")
+        self.assertEqual(source["sourceCommit"], "4b73468fc5b0f1950f9f66fada70ad3a4f9327cb")
+        self.assertEqual(source["spdxLicense"], "NOASSERTION")
+        self.assertEqual(source["status"], "review_pending_user_agreement; not_downloaded")
+        self.assertTrue(source["notAProductionFeed"])
+        restricted = next(x for x in report["excludedOrRestrictedSources"] if x["id"] == "football-data-co-uk")
+        self.assertEqual(restricted["status"], "manual_research_only")
+
     def test_study_sources_are_pinned_or_persistent_identifiers(self):
         report = build_research_registry()
         for study in report["studies"]:
