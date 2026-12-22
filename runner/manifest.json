@@ -1,5 +1,5 @@
 {
-  "runnerVersion": "0.2.7",
+  "runnerVersion": "0.2.8",
   "schedule": "0 */6 * * *",
   "mode": "paper_research_only",
   "executionEnabled": false,
@@ -152,6 +152,7 @@
     "forecastEvaluation": "Forecast quality uses all valid pre-kickoff predictions independently of odds availability; strategy ROI/CLV uses only verified timezone-aware pre-kickoff bookmaker snapshots.",
     "masterModel": "Diagnostic forecast-only ensemble comparison; no betting profitability or execution claim without verified timestamped prices.",
     "tipsAuditSnapshotVerification": "Immutable data/track-*.json files; exact row hash matched by fixture ID; earliest pre-kickoff commit time is used as conservative price-availability timestamp.",
-    "adapterStatus": "A source is labelled partially_executed_forecast_only when price-dependent strategy adapters are blocked but a forecast-only adapter ran; skipped engines are listed explicitly."
+    "adapterStatus": "A source is labelled partially_executed_forecast_only when price-dependent strategy adapters are blocked but a forecast-only adapter ran; skipped engines are listed explicitly.",
+    "quoteTimestampNormalization": "Use pin_filled_at_utc when present; otherwise logged_at_utc. Correct legacy logged_at_utc values before 2026-07-28 by subtracting three hours."
   }
 }
