@@ -469,17 +469,28 @@ def main():
     try:
         foot_raw,foot_csv=fetch_csv(FOOT_URL)
         tips_raw,tips_csv=fetch_csv(TIPS_URL)
-        tips_snapshot_times,tips_snapshot_audit=load_tipsaudit_verified_snapshot_times()
+        timestamp_fields=("odds_timestamp","quote_timestamp","snapshot_timestamp","price_timestamp","captured_at","recorded_at")
+        tips_csv_timestamp_columns=sorted(set(tips_raw[0].keys()).intersection(timestamp_fields)) if tips_raw else []
+        try:
+            tips_snapshot_times,tips_snapshot_audit=load_tipsaudit_verified_snapshot_times()
+        except Exception as snapshot_exc:
+            tips_snapshot_times={}
+            tips_snapshot_audit={"status":"unavailable","error":str(snapshot_exc)[:500]}
+        snapshot_verified_rows=0
         for tip_row in tips_raw:
             verified=tips_snapshot_times.get((str(tip_row.get("id","")).strip(),
                                                str(tip_row.get("record_hash","")).strip().lower()))
             if verified:
                 tip_row["quote_timestamp"]=verified["available_at"].isoformat()
+                snapshot_verified_rows+=1
         foot,foot_audit=valid_foot(foot_raw)
         foot,duplicate_foot_rows=dedupe_foot_fixtures(foot)
         foot_audit["duplicateFixtureRowsDropped"]=duplicate_foot_rows
         foot_audit["uniqueFixturesAfterDeduplication"]=len(foot)
         tips,tips_audit=valid_tips(tips_raw)
+        tips_audit["sourceCsvTimestampColumns"]=tips_csv_timestamp_columns
+        tips_audit["sourceHasAnyRecognizedQuoteTimestampColumn"]=bool(tips_csv_timestamp_columns)
+        tips_audit["snapshotVerifiedRowsInjected"]=snapshot_verified_rows
         joined=join_same_fixtures(foot,tips)
         forecast_cut=int(len(foot)*.7); forecast_train,forecast_test=foot[:forecast_cut],foot[forecast_cut:]
         cut=int(len(joined)*.7); train,test=joined[:cut],joined[cut:]
