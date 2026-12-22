@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from agent_bus import AGENT_CHANNELS, build_agent_bus
+from agent_bus import AGENT_CHANNELS, build_agent_bus, coordinate_messages
 
 
 class AgentBusTests(unittest.TestCase):
@@ -35,6 +35,7 @@ class AgentBusTests(unittest.TestCase):
             master_model={"status": "evaluated_forecast_only"},
             strategies={"market_favorite": {"status": "evaluated"}},
             research_components={"multi_sport_calibration": {"status": "evaluated"}},
+            pipeline_components={"point_in_time_guard": {"status": "verified"}},
         )
         senders = {m["from"] for m in bus["messages"]}
         self.assertEqual(bus["agentsExpected"], 8)
@@ -49,6 +50,10 @@ class AgentBusTests(unittest.TestCase):
         self.assertIn("strategy:legacy:market_favorite", senders)
         self.assertIn("research:multi_sport_calibration", senders)
         self.assertEqual(bus["messagesPublished"], bus["messagesReceived"])
+        self.assertEqual(bus["messagesReceived"], bus["messagesAcknowledged"])
+        self.assertEqual(bus["coordinator"]["status"], "all_acknowledged")
+        self.assertEqual(bus["coordinator"]["messagesRejected"], 0)
+        self.assertIn("pipeline:point_in_time_guard", senders)
         self.assertTrue(all(m["to"] == "quantum_master_coordinator" for m in bus["messages"]))
         self.assertFalse(bus["executionEnabled"])
 
@@ -70,6 +75,18 @@ class AgentBusTests(unittest.TestCase):
         self.assertEqual(by_id["model:quantum_master"]["independentForecasts"], 0)
         self.assertFalse(bus["routingPolicy"]["peerPredictionForwarding"])
         self.assertTrue(all(m["payload"]["realMoneyExecution"] is False for m in bus["messages"]))
+
+
+    def test_coordinator_rejects_tampered_or_wrong_context_messages(self):
+        agents = {key: {"status": "executed", "output": {}} for key in AGENT_CHANNELS}
+        bus = build_agent_bus({"agents": agents}, {"runId": "run-2"})
+        messages = [dict(message) for message in bus["messages"]]
+        messages[0] = {**messages[0], "contextId": "wrong-context"}
+        receipt = coordinate_messages(messages, bus["nodes"], bus["contextId"])
+        self.assertEqual(receipt["status"], "partial")
+        self.assertEqual(receipt["messagesRejected"], 1)
+        self.assertEqual(receipt["rejected"][0]["reason"], "context_mismatch")
+        self.assertEqual(receipt["messagesReceived"], len(messages) - 1)
 
     def test_context_and_message_ids_are_deterministic(self):
         agents = {key: {"status": "executed", "output": {}} for key in AGENT_CHANNELS}
