@@ -242,7 +242,7 @@ async function execute(trigger){
    s.forecastJournalSummary={checkedAt:new Date().toISOString(),...journal};
   }catch(error){run.agents.ForecastRegistrar={status:"error",error:String(error?.message||error)}}
   run.agents.Lab={...labReport(s),status:"data_collection",note:"Сбор и сверка результатов выполняются автоматически. Показатели описательные; решение о стратегии и допуске не принимается."};
-  run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","Analyst","ResultCollector","Lab","Shield","Journal"],note:"Уникальные исходы дедуплицированы, котировки накапливаются во временном ряду; Shield остаётся заблокированным."};
+  run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","Analyst","ResultCollector","ForecastRegistrar","Lab","Shield","Journal"],note:"Независимые прогнозы публикуются в отдельный неизменяемый журнал; рыночные котировки хранятся отдельно; Shield остаётся заблокированным."};
   run.status="completed";run.finishedAt=new Date().toISOString();s.lastRun=run;s.lastError=null;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)};
  }catch(e){run.status="error";run.error=String(e?.message||e);run.finishedAt=new Date().toISOString();run.agents.Coordinator={status:"error",note:"Остановлено безопасно; причина записана."};s.lastRun=run;s.lastError={message:run.error,at:run.finishedAt};s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:false,run,state:pub(s)}}
 }
