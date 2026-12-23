@@ -10,6 +10,7 @@ on:
       - "!runner/export_prospective_forecasts.py"
       - "!runner/evaluate_prospective_forecasts.py"
       - "!runner/attach_prospective_evaluation.py"
+      - "!runner/backup_primary_database.py"
       - "!runner/tests/**"
       - "api/strategy-lab.js"
 permissions:
