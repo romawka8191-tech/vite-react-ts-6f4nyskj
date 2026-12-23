@@ -272,6 +272,10 @@ jobs:
           git checkout -B runner-results FETCH_HEAD
           cp /tmp/qba-runner-latest.json latest.json
           git add latest.json
+          if git diff --cached --quiet; then
+            echo "Integrated Runner report is unchanged; no commit is needed."
+            exit 0
+          fi
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -m "Attach prospective evaluation to QBA Runner report"
