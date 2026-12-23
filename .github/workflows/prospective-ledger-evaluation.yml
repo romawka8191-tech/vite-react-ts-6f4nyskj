@@ -11,6 +11,7 @@ on:
       - "runner/evaluate_prospective_forecasts.py"
       - "runner/attach_prospective_evaluation.py"
       - ".github/workflows/prospective-ledger-evaluation.yml"
+      - "vercel.json"
 
 permissions:
   contents: read
@@ -34,6 +35,37 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Refresh paper-only Scout and ForecastRegistrar
+        run: |
+          set -euo pipefail
+          APP_URL="https://quantum-betting-analytics.vercel.app/api/agents"
+          curl --fail-with-body --silent --show-error \
+            --connect-timeout 15 --max-time 300 \
+            -X POST \
+            -H "Origin: https://quantum-betting-analytics.vercel.app" \
+            -H "Accept: application/json" \
+            "$APP_URL" \
+            -o /tmp/qba-agent-run.json
+          python - <<'PY'
+          import json
+          payload=json.load(open("/tmp/qba-agent-run.json",encoding="utf-8"))
+          if payload.get("ok") is not True:
+              raise SystemExit("QBA paper-only Scout run did not complete successfully: "+str(payload.get("run",{}).get("error") or payload.get("error") or "unknown error"))
+          run=payload.get("run") or {}
+          registrar=(run.get("agents") or {}).get("ForecastRegistrar") or {}
+          print(json.dumps({
+              "trigger": run.get("trigger"),
+              "status": run.get("status"),
+              "events": registrar.get("scannedEvents"),
+              "publishableWindowEvents": registrar.get("publishableWindowEvents"),
+              "published": registrar.get("published"),
+              "abstained": registrar.get("abstained"),
+              "paperOnly": True,
+              "realMoneyExecution": False,
+          }, ensure_ascii=False))
+          assert payload.get("state",{}).get("lastRun",{}).get("status") in ("completed","paused_quota")
+          PY
 
       - name: Export and score the independent prospective ledger
         env:
