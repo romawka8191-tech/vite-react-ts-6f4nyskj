@@ -1,0 +1,38 @@
+name: Verify restored QuantBet PIT runtime
+
+on:
+  push:
+    branches:
+      - fix/restore-frozen-quantbet-pit-20261223
+    paths:
+      - "lib/forecast-journal.js"
+      - "tests/forecast-journal.test.js"
+      - "tests/frozen-model-integrity.test.js"
+      - ".github/workflows/qba-pit-model-verification.yml"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  node-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run unit and frozen-model integration tests
+        run: npm test
+
+  python-runner-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run runner and evaluator tests
+        run: python -m unittest discover runner/tests -v
