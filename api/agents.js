@@ -418,6 +418,7 @@ async function execute(trigger){
     status:journal.status==="blocked_model_identity"?"blocked_model_identity":journal.failed||journal.matchRegistry?.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",
     mode:openMatchday?.events?.length?"open_matchday_and_cached_quotes":"current_and_cached_fixtures"
    };
+   run.agents.MatchRegistry={...(journal.matchRegistry||{}),status:journal.matchRegistry?.status||"completed",note:"Каждый обнаруженный матч записывается независимо от допуска к прогнозу и временного окна T−26h."};
    s.forecastJournalSummary={checkedAt:journalAt,cacheDiagnostics:cached.diagnostics,eventMergeDiagnostics:eventMerge.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,fixtureSource,fixtureSourceCommit:openMatchday?.sourceCommit||null,...journal};
   }catch(error){
    run.agents.ForecastRegistrar={status:"error",error:String(error?.message||error)};
