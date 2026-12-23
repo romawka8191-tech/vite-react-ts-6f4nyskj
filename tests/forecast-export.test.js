@@ -36,3 +36,20 @@ test("private export authorization requires the exact Bearer CRON_SECRET", () =>
   assert.equal(isAuthorizedLedgerExport({ headers: { authorization: "Bearer top-secret" } }, "top-secret"), true);
   assert.equal(isAuthorizedLedgerExport({ headers: { authorization: "Bearer top-secret" } }, ""), false);
 });
+
+test("matches export flattens immutable fixture batches", async () => {
+  const fixtures = [
+    { recordType: "match_fixture", canonicalEventId: "the-odds-api:soccer_epl:1", home: "A", away: "B" },
+    { recordType: "match_fixture", canonicalEventId: "the-odds-api:basketball_nba:2", home: "C", away: "D" },
+  ];
+  const result = await exportLedgerPage({
+    kind: "matches",
+    storage: memoryStorage([{ recordType: "match_fixture_batch", records: fixtures }]),
+  });
+  assert.equal(result.count, 2);
+  assert.deepEqual(
+    result.records.map(record => record.canonicalEventId),
+    fixtures.map(record => record.canonicalEventId).sort(),
+  );
+  assert.equal(result.immutablePrefix, "match-registry/v1/batches/");
+});

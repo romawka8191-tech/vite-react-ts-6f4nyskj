@@ -23,10 +23,10 @@ const OPEN_MATCHDAY_CACHE_PATH="quantum-betting-analytics/open-matchday-snapshot
 const OPEN_MATCHDAY_TTL=6*60*60*1000;
 const OPEN_MATCHDAY_MAX_STALE=36*60*60*1000;
 const day=()=>new Date().toISOString().slice(0,10);
-const fresh=()=>({version:2,catalog:null,cursor:0,priorityCursor:0,priorityBurst:0,daily:{day:day(),calls:0},runs:[],candidates:[],rejected:[],results:{},scoreChecks:{},lastRun:null,lastError:null,scrapers:{},forecastJournalSummary:null});
+const fresh=()=>({version:2,catalog:null,cursor:0,priorityCursor:0,priorityBurst:0,daily:{day:day(),calls:0},runs:[],candidates:[],matchFixtures:[],rejected:[],results:{},scoreChecks:{},lastRun:null,lastError:null,scrapers:{},forecastJournalSummary:null});
 async function read(){
   const stored=await readQbaAgentState();
-  if(stored?.state&&typeof stored.state==="object")return {...fresh(),...stored.state,_qbaRevision:Number(stored.revision||0),daily:stored.state.daily||{day:day(),calls:0},results:stored.state.results||{},scoreChecks:stored.state.scoreChecks||{},scrapers:stored.state.scrapers||{}};
+  if(stored?.state&&typeof stored.state==="object")return {...fresh(),...stored.state,_qbaRevision:Number(stored.revision||0),daily:stored.state.daily||{day:day(),calls:0},results:stored.state.results||{},scoreChecks:stored.state.scoreChecks||{},scrapers:stored.state.scrapers||{},matchFixtures:Array.isArray(stored.state.matchFixtures)?stored.state.matchFixtures:[]};
   return fresh();
 }
 async function write(s){s.updatedAt=new Date().toISOString();const saved=await writeQbaAgentState(s,Number(s._qbaRevision||0));if(!saved?.ok)throw new Error("QBA_PRIMARY_STATE_WRITE_FAILED");s._qbaRevision=Number(saved.revision||1)}
@@ -266,7 +266,7 @@ async function execute(trigger){
  if(s.daily.calls>=DAILY_CAP||s.quotaStop){
   await runScraperHub(s,run);
   const journalAt=new Date().toISOString();
-  const cached=buildCachedForecastInputs(s.candidates||[],journalAt);
+  const cached=buildCachedForecastInputs([...(s.candidates||[]),...(s.matchFixtures||[])],journalAt);
   const openMatchday=await loadOpenMatchdaySnapshot(s,run,journalAt);
   const eventMerge=mergeForecastEvents(openMatchday?.events||[],cached.events);
   const forecastEvents=eventMerge.events;
@@ -288,9 +288,10 @@ async function execute(trigger){
     quoteLinkDiagnostics:quoteLinks.diagnostics,
     fixtureSource,
     fixtureSourceCommit:openMatchday?.sourceCommit||null,
-    status:journal.status==="blocked_model_identity"?"blocked_model_identity":journal.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",
+    status:journal.status==="blocked_model_identity"?"blocked_model_identity":journal.failed||journal.matchRegistry?.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",
     mode:openMatchday?.events?.length?"open_matchday_quota_pause":"cached_fixture_quota_pause"
    };
+   run.agents.MatchRegistry={...(journal.matchRegistry||{}),status:journal.matchRegistry?.status||"completed",note:"Все обнаруженные матчи сохраняются отдельно от прогнозов; T−26h и поддержка модели не блокируют их запись."};
    s.forecastJournalSummary={checkedAt:journalAt,cacheDiagnostics:cached.diagnostics,eventMergeDiagnostics:eventMerge.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,fixtureSource,fixtureSourceCommit:openMatchday?.sourceCommit||null,...journal};
   }catch(error){
    run.agents.ForecastRegistrar={
@@ -298,11 +299,12 @@ async function execute(trigger){
     fixtureSource,
     error:String(error?.message||error)
    };
+   run.agents.MatchRegistry={status:"error",error:String(error?.message||error)};
   }
   run.agents.Coordinator={
    status:"completed",
-   sequence:["ScraperHub","ForecastRegistrar","Scout","Analyst","ResultCollector","Lab","Shield","Journal"],
-   note:"При квотной паузе новые запросы к The Odds API не выполняются; регистратор использует ранее сохранённые будущие футбольные события и их снимки котировок."
+   sequence:["ScraperHub","MatchRegistry","ForecastRegistrar","Scout","Analyst","ResultCollector","Lab","Shield","Journal"],
+   note:"При квотной паузе новые запросы к The Odds API не выполняются; все уже обнаруженные события сохраняются в отдельный реестр матчей."
   };
   run.status="paused_quota";
   run.error="Защитная пауза The Odds API; обработка ранее сохранённых будущих событий продолжается.";
@@ -314,6 +316,7 @@ async function execute(trigger){
   const at=new Date().toISOString();
   await runScraperHub(s,run);
   let scanned=[];
+  let scannedFixtures=[];
   if(s.daily.calls<8&&!s.quotaStop){
    if(!s.catalog||Date.now()-Date.parse(s.catalog.checkedAt)>86400000){
     const catalogResponse=await api(s,BASE+"/sports/","scout");s.catalog={checkedAt:new Date().toISOString(),sports:(catalogResponse.data||[]).filter(x=>x.active&&!x.has_outrights).map(x=>({key:x.key,title:x.title,group:x.group}))};run.catalogRefreshed=true;run.apiRemaining=catalogResponse.remaining;
@@ -334,6 +337,11 @@ async function execute(trigger){
       const q=await api(s,BASE+"/sports/"+encodeURIComponent(sport.key)+"/odds/?regions=eu,uk,us&markets=h2h&oddsFormat=decimal&dateFormat=iso","scout");
       run.apiRemaining=q.remaining;
       const upcoming=(q.data||[]).filter(e=>Date.parse(e.commence_time)>Date.now());
+      scannedFixtures.push(...upcoming.map(e=>({
+       eventId:String(e.id||""),providerEventId:String(e.id||""),provider:"the-odds-api",
+       sportKey:sport.key,sportTitle:sport.title,home:e.home_team,away:e.away_team,
+       commenceTime:e.commence_time,firstObservedAt:at
+      })).filter(e=>e.eventId&&e.home&&e.away&&e.commenceTime));
       totalUpcomingEvents+=upcoming.length;
       scannedSports.push({key:sport.key,sport:sport.title,events:upcoming.length,checkedAt:new Date().toISOString()});
       scanned.push(...upcoming.flatMap(e=>analyse(e,at)));
@@ -363,6 +371,10 @@ async function execute(trigger){
    run.agents.Scout={status:"paused_quota",catalogCount:s.catalog?.sports?.length||0,note:"Сканирование приостановлено, чтобы сохранить дневной резерв для получения результатов."};
   }
   if(!run.agents.Scout.status)run.agents.Scout={status:"paused_quota",note:"Сканирование временно приостановлено."};
+  const matchFixtureMap=new Map((s.matchFixtures||[]).map(item=>[["the-odds-api",item.sportKey,item.eventId].join("|"),item]));
+  for(const fixture of scannedFixtures)matchFixtureMap.set(["the-odds-api",fixture.sportKey,fixture.eventId].join("|"),fixture);
+  s.matchFixtures=[...matchFixtureMap.values()].slice(-10000);
+  run.matchFixturesDiscovered=scannedFixtures.length;
   const candidates=[];
   for(const item of scanned){
     const key=item.eventId+"|"+item.market+"|"+item.selection;
@@ -388,7 +400,7 @@ async function execute(trigger){
   await collectOneResultSet(s,run);
   try{
    const journalAt=new Date().toISOString();
-   const cached=buildCachedForecastInputs(s.candidates||[],journalAt);
+   const cached=buildCachedForecastInputs([...(s.candidates||[]),...(s.matchFixtures||[])],journalAt);
    const openMatchday=await loadOpenMatchdaySnapshot(s,run,journalAt);
    const eventMerge=mergeForecastEvents(openMatchday?.events||[],cached.events);
   const forecastEvents=eventMerge.events;
@@ -403,13 +415,17 @@ async function execute(trigger){
     ...journal,cacheDiagnostics:cached.diagnostics,eventMergeDiagnostics:eventMerge.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,
     fixtureSource,
     fixtureSourceCommit:openMatchday?.sourceCommit||null,
-    status:journal.status==="blocked_model_identity"?"blocked_model_identity":journal.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",
+    status:journal.status==="blocked_model_identity"?"blocked_model_identity":journal.failed||journal.matchRegistry?.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",
     mode:openMatchday?.events?.length?"open_matchday_and_cached_quotes":"current_and_cached_fixtures"
    };
+   run.agents.MatchRegistry={...(journal.matchRegistry||{}),status:journal.matchRegistry?.status||"completed",note:"Каждый обнаруженный матч записывается независимо от допуска к прогнозу и временного окна T−26h."};
    s.forecastJournalSummary={checkedAt:journalAt,cacheDiagnostics:cached.diagnostics,eventMergeDiagnostics:eventMerge.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,fixtureSource,fixtureSourceCommit:openMatchday?.sourceCommit||null,...journal};
-  }catch(error){run.agents.ForecastRegistrar={status:"error",error:String(error?.message||error)}}
+  }catch(error){
+   run.agents.ForecastRegistrar={status:"error",error:String(error?.message||error)};
+   run.agents.MatchRegistry={status:"error",error:String(error?.message||error)};
+  }
   run.agents.Lab={...labReport(s),status:"data_collection",note:"Сбор и сверка результатов выполняются автоматически. Показатели описательные; решение о стратегии и допуске не принимается."};
-  run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","Analyst","ResultCollector","ForecastRegistrar","Lab","Shield","Journal"],note:"Независимые прогнозы публикуются в отдельный неизменяемый журнал; рыночные котировки хранятся отдельно; Shield остаётся заблокированным."};
+  run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","MatchRegistry","Analyst","ResultCollector","ForecastRegistrar","Lab","Shield","Journal"],note:"Все обнаруженные матчи записываются в отдельный неизменяемый реестр; прогнозы и котировки хранятся отдельно; Shield остаётся заблокированным."};
   run.status="completed";run.finishedAt=new Date().toISOString();s.lastRun=run;s.lastError=null;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)};
  }catch(e){run.status="error";run.error=String(e?.message||e);run.finishedAt=new Date().toISOString();run.agents.Coordinator={status:"error",note:"Остановлено безопасно; причина записана."};s.lastRun=run;s.lastError={message:run.error,at:run.finishedAt};s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:false,run,state:pub(s)}}
 }

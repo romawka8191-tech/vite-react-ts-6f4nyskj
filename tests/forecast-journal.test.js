@@ -7,6 +7,7 @@ import {
   parseTrainingCsv,
   inferQuantBetProbabilities,
   registerIndependentForecasts,
+  registerMatchFixtures,
   _test,
 } from "../lib/forecast-journal.js";
 
@@ -91,6 +92,40 @@ const historicalResults = Object.fromEntries(Array.from({ length: 5 }, (_, index
   }];
 }));
 
+
+test("match registry records all discovered fixtures regardless of model support or kickoff window", async () => {
+  const storage = new MemoryBlob();
+  const fixtures = [
+    { ...event, eventId: "supported-future", commenceTime: "2026-12-26T10:00:00Z", firstObservedAt: "2026-12-23T08:00:00Z" },
+    { ...event, eventId: "unsupported-sport", sportKey: "basketball_nba", sportTitle: "NBA", commenceTime: "2026-12-24T10:00:00Z" },
+    { ...event, eventId: "already-started", commenceTime: "2026-12-20T10:00:00Z" },
+  ];
+  const first = await registerMatchFixtures({ events: fixtures, now: "2026-12-23T10:00:00Z", storage });
+  assert.equal(first.uniqueFixtures, 3);
+  assert.equal(first.registered, 3);
+  assert.equal(first.failed, 0);
+  assert.equal(first.batchShards, 1);
+
+  const path = [...storage.rows.keys()].find(key => key.startsWith("match-registry/v1/batches/"));
+  const batch = storage.rows.get(path);
+  assert.equal(batch.recordType, "match_fixture_batch");
+  assert.equal(batch.records.length, 3);
+  const unsupported = batch.records.find(row => row.canonicalEventId.endsWith("basketball_nba:unsupported-sport"));
+  const past = batch.records.find(row => row.canonicalEventId.endsWith("already-started"));
+  assert.equal(unsupported.modelEligibility.competitionSupported, false);
+  assert.equal(unsupported.modelEligibility.stageAtFirstObservation, "outside_frozen_model_competition_scope");
+  assert.equal(past.modelEligibility.stageAtFirstObservation, "kickoff_reached_or_past");
+
+  const second = await registerMatchFixtures({
+    events: [...fixtures, { ...event, eventId: "new-fixture", commenceTime: "2026-12-27T10:00:00Z" }],
+    now: "2026-12-23T11:00:00Z",
+    storage,
+  });
+  assert.equal(second.uniqueFixtures, 4);
+  assert.equal(second.registered, 1);
+  assert.equal(second.duplicates, 3);
+  assert.equal(second.batchShards, 1);
+});
 
 test("production model fingerprint is pinned to the exact user-frozen PIT checkpoint", () => {
   assert.equal(MODEL_WEIGHTS_SHA256, "7793f1ff115925238d5c97aaf5d8adb08491ba0af84582a5133649f280e17cf2");
