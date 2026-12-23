@@ -1,0 +1,57 @@
+name: QuantBet frozen model reconstruction probe
+
+on:
+  push:
+    branches:
+      - quantbet-rebuild-probe
+    paths:
+      - ".github/workflows/quantbet-rebuild-probe.yml"
+      - "diagnostics/rebuild_quantbet_frozen.py"
+
+permissions:
+  contents: read
+
+jobs:
+  reconstruct:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout QBA probe branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Clone exact QuantBet source revision
+        run: |
+          git clone --filter=blob:none https://github.com/aykan2004/quantbet.git quantbet-upstream
+          cd quantbet-upstream
+          git checkout --detach a0c232493f9946d1795cca8af1bf8eff89180172
+          test "$(git rev-parse HEAD)" = "a0c232493f9946d1795cca8af1bf8eff89180172"
+
+      - name: Install CPU-only dependencies
+        working-directory: quantbet-upstream
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.0"
+          python -m pip install "numpy>=1.26" "pandas>=2.0" "python-dotenv>=1.0"
+
+      - name: Rebuild and compare frozen artifacts
+        run: |
+          cp diagnostics/rebuild_quantbet_frozen.py quantbet-upstream/rebuild_quantbet_frozen.py
+          cd quantbet-upstream
+          python rebuild_quantbet_frozen.py
+
+      - name: Preserve diagnostics only
+        uses: actions/upload-artifact@v4
+        with:
+          name: quantbet-frozen-reconstruction-probe
+          path: |
+            quantbet-upstream/rebuild-output/rebuild-report.json
+            quantbet-upstream/rebuild-output/weights.pth
+            quantbet-upstream/rebuild-output/mappings.json
+          if-no-files-found: error
+          retention-days: 3
