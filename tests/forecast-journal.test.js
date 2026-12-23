@@ -104,6 +104,21 @@ test("open-matchday event IDs use an independent provider namespace", () => {
   assert.equal(_test.canonicalEventId(sourceEvent), "open-matchday:soccer_epl:fixture-123");
 });
 
+test("forecast event indexing preserves OpenMatchday provider provenance", () => {
+  const sourceEvent = {
+    ...event,
+    provider: "open-matchday",
+    providerEventId: "omd-abc",
+    providerSourceCommit: "a".repeat(40),
+    providerSourceCheckedAt: "2026-12-23T05:38:15Z",
+  };
+  const indexed = _test.buildEventIndex([sourceEvent])[0];
+  assert.equal(_test.canonicalEventId(indexed), "open-matchday:soccer_epl:fixture-123");
+  assert.equal(indexed.providerEventId, "omd-abc");
+  assert.equal(indexed.providerSourceCommit, "a".repeat(40));
+  assert.equal(indexed.providerSourceCheckedAt, "2026-12-23T05:38:15Z");
+});
+
 test("feature snapshots match native T-26h cutoff and exclude late-checked results", () => {
   const history = Array.from({ length: 5 }, (_, index) => ({
     leagueId: "39", kickoffMs: Date.parse(`2026-12-${19 + index}T15:00:00Z`),
