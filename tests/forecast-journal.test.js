@@ -92,6 +92,11 @@ const historicalResults = Object.fromEntries(Array.from({ length: 5 }, (_, index
 }));
 
 
+test("production model fingerprint must match the user-frozen checkpoint prefix", () => {
+  assert.equal(_test.matchesRequiredFrozenWeights(MODEL_WEIGHTS_SHA256), false);
+  assert.equal(_test.matchesRequiredFrozenWeights("7793f1ff" + "a".repeat(56)), true);
+});
+
 test("canonical event identifiers and deterministic storage paths are stable", () => {
   const id = _test.canonicalEventId(event);
   assert.equal(id, "the-odds-api:soccer_epl:fixture-123");
