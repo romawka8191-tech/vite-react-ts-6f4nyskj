@@ -36,13 +36,13 @@ jobs:
           PIT_CHECKSUM_URL: https://sb-3yu5o6kwuthf.vercel.run/QBA_QuantBet_PIT_Stage3_ForwardHoldout.zip.sha256
         run: |
           set -euo pipefail
-          curl --fail --location --retry 3 --silent --show-error "$PIT_ARCHIVE_URL" -o "$RUNNER_TEMP/qba-pit-stage3.zip"
-          curl --fail --location --retry 3 --silent --show-error "$PIT_CHECKSUM_URL" -o "$RUNNER_TEMP/qba-pit-stage3.zip.sha256"
+          curl --fail --location --retry 3 --silent --show-error "$PIT_ARCHIVE_URL" -o "$RUNNER_TEMP/QBA_QuantBet_PIT_Stage3_ForwardHoldout.zip"
+          curl --fail --location --retry 3 --silent --show-error "$PIT_CHECKSUM_URL" -o "$RUNNER_TEMP/QBA_QuantBet_PIT_Stage3_ForwardHoldout.zip.sha256"
           cd "$RUNNER_TEMP"
-          sha256sum --check qba-pit-stage3.zip.sha256
+          sha256sum --check QBA_QuantBet_PIT_Stage3_ForwardHoldout.zip.sha256
           mkdir -p qba-pit-stage3
-          unzip -p qba-pit-stage3.zip 'QBA_QuantBet_PIT_Stage3_ForwardHoldout/model/weights.pth' > qba-pit-stage3/weights.pth
-          unzip -p qba-pit-stage3.zip 'QBA_QuantBet_PIT_Stage3_ForwardHoldout/model/mappings.json' > qba-pit-stage3/mappings.json
+          unzip -p QBA_QuantBet_PIT_Stage3_ForwardHoldout.zip 'QBA_QuantBet_PIT_Stage3_ForwardHoldout/model/weights.pth' > qba-pit-stage3/weights.pth
+          unzip -p QBA_QuantBet_PIT_Stage3_ForwardHoldout.zip 'QBA_QuantBet_PIT_Stage3_ForwardHoldout/model/mappings.json' > qba-pit-stage3/mappings.json
           test -s qba-pit-stage3/weights.pth
           test -s qba-pit-stage3/mappings.json
 
