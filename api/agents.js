@@ -288,7 +288,7 @@ async function execute(trigger){
     quoteLinkDiagnostics:quoteLinks.diagnostics,
     fixtureSource,
     fixtureSourceCommit:openMatchday?.sourceCommit||null,
-    status:journal.status==="blocked_model_identity"?"blocked_model_identity":journal.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",
+    status:journal.status==="blocked_model_identity"?"blocked_model_identity":journal.failed||journal.matchRegistry?.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",
     mode:openMatchday?.events?.length?"open_matchday_quota_pause":"cached_fixture_quota_pause"
    };
    s.forecastJournalSummary={checkedAt:journalAt,cacheDiagnostics:cached.diagnostics,eventMergeDiagnostics:eventMerge.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,fixtureSource,fixtureSourceCommit:openMatchday?.sourceCommit||null,...journal};
@@ -409,7 +409,8 @@ async function execute(trigger){
    s.forecastJournalSummary={checkedAt:journalAt,cacheDiagnostics:cached.diagnostics,eventMergeDiagnostics:eventMerge.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,fixtureSource,fixtureSourceCommit:openMatchday?.sourceCommit||null,...journal};
   }catch(error){run.agents.ForecastRegistrar={status:"error",error:String(error?.message||error)}}
   run.agents.Lab={...labReport(s),status:"data_collection",note:"Сбор и сверка результатов выполняются автоматически. Показатели описательные; решение о стратегии и допуске не принимается."};
-  run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","Analyst","ResultCollector","ForecastRegistrar","Lab","Shield","Journal"],note:"Независимые прогнозы публикуются в отдельный неизменяемый журнал; рыночные котировки хранятся отдельно; Shield остаётся заблокированным."};
+  run.agents.MatchRegistry={...(journal.matchRegistry||{}),status:journal.matchRegistry?.status||"completed",note:"Все обнаруженные матчи сохраняются отдельно от прогнозов; ограничения модели и T−26h не блокируют запись матчей."};
+  run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","MatchRegistry","Analyst","ResultCollector","ForecastRegistrar","Lab","Shield","Journal"],note:"Все обнаруженные матчи записываются в отдельный неизменяемый реестр; прогнозы и котировки хранятся отдельно; Shield остаётся заблокированным."};
   run.status="completed";run.finishedAt=new Date().toISOString();s.lastRun=run;s.lastError=null;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)};
  }catch(e){run.status="error";run.error=String(e?.message||e);run.finishedAt=new Date().toISOString();run.agents.Coordinator={status:"error",note:"Остановлено безопасно; причина записана."};s.lastRun=run;s.lastError={message:run.error,at:run.finishedAt};s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:false,run,state:pub(s)}}
 }
