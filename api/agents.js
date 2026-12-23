@@ -5,7 +5,7 @@ import { chooseScoutSport } from "../lib/scout-priority.js";
 import { fetchLatestOpenMatchdaySnapshot, linkCachedQuotesToOpenMatchdayEvents } from "../lib/open-matchday.js";
 import { exportLedgerPage, isAuthorizedLedgerExport } from "../lib/forecast-export.js";
 import { isAuthorizedGitHubActionsOidc } from "../lib/github-actions-oidc.js";
-import { readQbaAgentState, writeQbaAgentState, createQbaForecastStorage, readQbaCacheText, writeQbaCache } from "../lib/qba-primary-storage.js";
+import { readQbaAgentState, writeQbaAgentState, createQbaForecastStorage, readQbaCacheText, writeQbaCache, readAllQbaCache } from "../lib/qba-primary-storage.js";
 import { analyzeH2H } from "./quant.js";
 import { buildHistoricalSample } from "./historical-sample.js";
 import { runTipsAuditBenchmark } from "./external-benchmark.js";
@@ -416,7 +416,7 @@ export default async function handler(req,res){
  res.setHeader("Cache-Control","no-store");
  try{
   if(req.method==="GET"&&req.query?.status==="1"){const [s,runner]=await Promise.all([read(),loadRunnerTelemetry()]);const state=pub(s);state.pythonRunnerAt=runner?.runAt||null;state.engineAgentTeam=runner?.engineAgentTeam||null;state.quantumMasterModel=runner?.quantumMasterModel||null;state.agentBus=runner?.agentBus||null;state.researchRegistry=runner?.researchRegistry||null;return res.status(200).json({ok:true,storageBackend:"supabase-postgres",state})}
-  if(req.method==="GET"&&req.query?.backupState==="1"){const secret=process.env.CRON_SECRET;const authorizedBySecret=isAuthorizedLedgerExport(req,secret);const authorizedByGitHubOidc=authorizedBySecret?false:await isAuthorizedGitHubActionsOidc(req);if(!authorizedBySecret&&!authorizedByGitHubOidc)return res.status(401).json({ok:false,error:"Unauthorized"});const state=await read();return res.status(200).json({ok:true,storageBackend:"supabase-postgres",state})}
+  if(req.method==="GET"&&req.query?.backupState==="1"){const secret=process.env.CRON_SECRET;const authorizedBySecret=isAuthorizedLedgerExport(req,secret);const authorizedByGitHubOidc=authorizedBySecret?false:await isAuthorizedGitHubActionsOidc(req);if(!authorizedBySecret&&!authorizedByGitHubOidc)return res.status(401).json({ok:false,error:"Unauthorized"});const [state,researchCache]=await Promise.all([read(),readAllQbaCache()]);return res.status(200).json({ok:true,storageBackend:"supabase-postgres",state,researchCache})}
   if(req.method==="GET"&&req.query?.ledgerKind){const secret=process.env.CRON_SECRET;const authorizedBySecret=isAuthorizedLedgerExport(req,secret);const authorizedByGitHubOidc=authorizedBySecret?false:await isAuthorizedGitHubActionsOidc(req);if(!authorizedBySecret&&!authorizedByGitHubOidc)return res.status(401).json({ok:false,error:"Unauthorized"});const page=await exportLedgerPage({kind:String(req.query.ledgerKind),cursor:typeof req.query.cursor==="string"?req.query.cursor:undefined,limit:req.query.limit,storage:createQbaForecastStorage()});return res.status(200).json({ok:true,...page})}
   const secret=process.env.CRON_SECRET;const cron=!!secret&&req.headers.authorization==="Bearer "+secret;
   const origin=req.headers.origin;const manual=req.method==="POST"&&(origin==="https://quantum-betting-analytics.vercel.app"||/^https?:\/\/localhost(?::\d+)?$/.test(origin||""));
