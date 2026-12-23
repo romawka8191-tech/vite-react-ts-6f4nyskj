@@ -7,9 +7,11 @@ on:
     branches: [main]
     paths:
       - "runner/**"
-      - "api/agents.js"
+      - "!runner/export_prospective_forecasts.py"
+      - "!runner/evaluate_prospective_forecasts.py"
+      - "!runner/attach_prospective_evaluation.py"
+      - "!runner/tests/**"
       - "api/strategy-lab.js"
-      - ".github/workflows/python-runner.yml"
 permissions:
   contents: read
 concurrency:
