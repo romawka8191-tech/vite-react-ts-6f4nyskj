@@ -147,7 +147,7 @@ def main() -> None:
     parser.add_argument("--base-url", default=os.environ.get("QBA_FORECAST_EXPORT_URL", DEFAULT_BASE_URL))
     parser.add_argument("--out", default="runner/prospective_forecast_evaluation.json")
     parser.add_argument("--out-dir", default="/tmp/qba-prospective-ledgers")
-    parser.add_argument("--limit", type=int, default=20)
+    parser.add_argument("--limit", type=int, default=1000)
     parser.add_argument("--timeout", type=int, default=40)
     parser.add_argument("--retries", type=int, default=8)
     parser.add_argument("--retry-delay", type=float, default=10.0)
@@ -157,7 +157,7 @@ def main() -> None:
     ledgers = {}
     export_counts = {}
     for kind in KINDS:
-        records = fetch_all(args.base_url, kind, max(1, min(50, args.limit)), args.timeout, args.retries, args.retry_delay)
+        records = fetch_all(args.base_url, kind, max(1, min(1000, args.limit)), args.timeout, args.retries, args.retry_delay)
         ledgers[kind] = records
         export_counts[kind] = len(records)
         write_jsonl(out_dir / f"{kind}.jsonl", records)
