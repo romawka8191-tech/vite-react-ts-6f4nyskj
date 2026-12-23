@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - "qba-backup-trigger.txt"
+      - "runner/backup_primary_database.py"
   workflow_dispatch:
 permissions:
   contents: read
