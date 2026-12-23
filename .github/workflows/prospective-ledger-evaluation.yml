@@ -102,6 +102,70 @@ jobs:
           BASE_URL="${QBA_FORECAST_EXPORT_URL:-https://quantum-betting-analytics.vercel.app/api/agents}"
           python runner/export_prospective_forecasts.py --base-url "$BASE_URL" --limit 1000 --out runner/prospective_forecast_evaluation.json
 
+      - name: Diagnose prospective ledger export authentication failure
+        if: failure() && steps.storage.outputs.available == 'true'
+        env:
+          QBA_FORECAST_EXPORT_URL: ${{ vars.QBA_FORECAST_EXPORT_URL }}
+          QBA_FORECAST_EXPORT_TOKEN: ${{ secrets.QBA_FORECAST_EXPORT_TOKEN }}
+        run: |
+          python - <<'PY'
+          import base64, json, os
+          from urllib.error import HTTPError, URLError
+          from urllib.parse import urlencode
+          from urllib.request import Request, urlopen
+
+          endpoint = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL")
+          request_token = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+          oidc = None
+          claims = {}
+          if endpoint and request_token:
+              separator = "&" if "?" in endpoint else "?"
+              request = Request(
+                  endpoint + separator + urlencode({"audience": "qba-forecast-export"}),
+                  headers={"Authorization": "Bearer " + request_token, "Accept": "application/json"},
+              )
+              try:
+                  with urlopen(request, timeout=15) as response:
+                      payload = json.loads(response.read().decode("utf-8"))
+                  oidc = payload.get("value")
+                  if oidc:
+                      parts = oidc.split(".")
+                      if len(parts) == 3:
+                          claims = json.loads(base64.urlsafe_b64decode(parts[1] + "=" * (-len(parts[1]) % 4)))
+              except Exception as exc:
+                  print(json.dumps({"oidcTokenIssued": False, "requestError": type(exc).__name__}))
+          else:
+              print(json.dumps({"oidcEnvironmentPresent": False}))
+          safe_claims = {
+              key: claims.get(key)
+              for key in ("iss", "aud", "sub", "repository", "repository_owner",
+                          "repository_id", "repository_owner_id", "ref", "workflow_ref",
+                          "event_name", "exp", "nbf", "iat")
+          }
+          print(json.dumps({"oidcTokenIssued": bool(oidc), "claims": safe_claims}, ensure_ascii=False))
+          base = os.environ.get("QBA_FORECAST_EXPORT_URL") or "https://quantum-betting-analytics.vercel.app/api/agents"
+          url = base + "?" + urlencode({"ledgerKind": "forecasts", "limit": 1})
+          credentials = []
+          if oidc:
+              credentials.append(("github_oidc", oidc))
+          legacy = os.environ.get("QBA_FORECAST_EXPORT_TOKEN")
+          if legacy:
+              credentials.append(("legacy_secret", legacy))
+          for label, credential in credentials:
+              request = Request(url, headers={"Authorization": "Bearer " + credential, "Cache-Control": "no-cache"})
+              try:
+                  with urlopen(request, timeout=20) as response:
+                      body = response.read(1000).decode("utf-8", "replace")
+                      print(json.dumps({"credential": label, "httpStatus": response.status, "bodySample": body}, ensure_ascii=False))
+              except HTTPError as exc:
+                  body = exc.read(1000).decode("utf-8", "replace")
+                  print(json.dumps({"credential": label, "httpStatus": exc.code, "bodySample": body}, ensure_ascii=False))
+              except (URLError, TimeoutError) as exc:
+                  print(json.dumps({"credential": label, "requestError": type(exc).__name__}))
+          if not credentials:
+              print(json.dumps({"availableCredentials": 0}))
+          PY
+
       - name: Record unavailable prospective evaluation without failing the workflow
         if: steps.storage.outputs.available != 'true'
         env:
