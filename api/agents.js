@@ -29,7 +29,7 @@ const fresh=()=>({version:2,catalog:null,cursor:0,priorityCursor:0,priorityBurst
 const token=()=>process.env.BLOB_READ_WRITE_TOKEN;
 async function read(){
   const stored=await readQbaAgentState();
-  if(stored?.state&&typeof stored.state==="object")return {...fresh(),...stored.state,daily:stored.state.daily||{day:day(),calls:0},results:stored.state.results||{},scoreChecks:stored.state.scoreChecks||{},scrapers:stored.state.scrapers||{}};
+  if(stored?.state&&typeof stored.state==="object")return {...fresh(),...stored.state,_qbaRevision:Number(stored.revision||0),daily:stored.state.daily||{day:day(),calls:0},results:stored.state.results||{},scoreChecks:stored.state.scoreChecks||{},scrapers:stored.state.scrapers||{}};
   // One-time recovery path: if the primary database has no state yet, try the legacy Blob.
   try{const b=await get(PATH,{access:"private",token:token()});if(!b)return fresh();const x=JSON.parse(await new Response(b.stream).text());return {...fresh(),...x,daily:x.daily||{day:day(),calls:0},results:x.results||{},scoreChecks:x.scoreChecks||{},scrapers:x.scrapers||{}}}
   catch(e){console.warn("QBA legacy Blob recovery unavailable; primary PostgreSQL remains authoritative:",String(e?.message||e));return fresh()}
