@@ -263,3 +263,4 @@ jobs:
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -m "Publish QBA prospective ledger evaluation"
           git push origin HEAD:runner-results
+# Manual paper-only refresh trigger; no model or execution settings are changed.
