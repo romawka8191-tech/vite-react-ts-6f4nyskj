@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "runner/backup-trigger.txt"
+      - "qba-backup-trigger.txt"
   workflow_dispatch:
 permissions:
   contents: read
