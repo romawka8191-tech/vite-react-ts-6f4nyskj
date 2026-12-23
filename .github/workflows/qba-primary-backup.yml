@@ -9,6 +9,7 @@ on:
       - "runner/backup_primary_database.py"
       - "api/agents.js"
       - "lib/qba-primary-storage.js"
+      - "lib/github-actions-oidc.js"
       - ".github/workflows/qba-primary-backup.yml"
   workflow_dispatch:
 permissions:
