@@ -155,7 +155,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Check whether the private Blob journal is available
+      - name: Check whether the primary PostgreSQL journal is available
         id: storage
         run: |
           set -euo pipefail
@@ -164,15 +164,15 @@ jobs:
             -o /tmp/qba-storage-check.json -w '%{http_code}' "$APP_URL" || true)"
           if [ "$HTTP_STATUS" = "200" ]; then
             echo "available=true" >> "$GITHUB_OUTPUT"
-            echo "reason=Storage read check passed." >> "$GITHUB_OUTPUT"
+            echo "reason=Primary PostgreSQL state endpoint is reachable." >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            if grep -q "Vercel Blob: Failed to fetch blob: 403 Forbidden" /tmp/qba-storage-check.json 2>/dev/null; then
+            if grep -q "Primary PostgreSQL journal status endpoint is unavailable" /tmp/qba-storage-check.json 2>/dev/null; then
               echo "storage_status=limits-exceeded-suspended" >> "$GITHUB_OUTPUT"
-              echo "reason=Vercel Blob store is suspended after the Hobby usage quota was exceeded; journal data is temporarily inaccessible." >> "$GITHUB_OUTPUT"
+              echo "reason=The primary PostgreSQL journal endpoint did not return HTTP 200; journal data is unavailable." >> "$GITHUB_OUTPUT"
             else
               echo "storage_status=unavailable" >> "$GITHUB_OUTPUT"
-              echo "reason=QBA private journal status endpoint returned HTTP $HTTP_STATUS; journal data is unavailable." >> "$GITHUB_OUTPUT"
+              echo "reason=QBA primary PostgreSQL journal status endpoint returned HTTP $HTTP_STATUS; journal data is unavailable." >> "$GITHUB_OUTPUT"
             fi
           fi
       - name: Export and score the independent prospective ledger
@@ -220,7 +220,7 @@ jobs:
           from pathlib import Path
           report = {
               "status": "unavailable",
-              "reason": os.environ.get("STORAGE_REASON", "QBA private journal is unavailable."),
+              "reason": os.environ.get("STORAGE_REASON", "QBA primary PostgreSQL journal is unavailable."),
               "storageStatus": os.environ.get("STORAGE_STATUS", "unavailable"),
               "forecastRecords": None,
               "validProspectiveForecasts": None,
