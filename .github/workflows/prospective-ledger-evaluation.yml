@@ -1,0 +1,101 @@
+name: QBA Prospective Ledger Evaluation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "api/agents.js"
+      - "lib/github-actions-oidc.js"
+      - "runner/export_prospective_forecasts.py"
+      - "runner/evaluate_prospective_forecasts.py"
+      - "runner/attach_prospective_evaluation.py"
+      - ".github/workflows/prospective-ledger-evaluation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qba-prospective-ledger-evaluation-v1
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Checkout QBA
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Export and score the independent prospective ledger
+        env:
+          QBA_FORECAST_EXPORT_URL: ${{ vars.QBA_FORECAST_EXPORT_URL }}
+          QBA_FORECAST_EXPORT_TOKEN: ${{ secrets.QBA_FORECAST_EXPORT_TOKEN }}
+        run: |
+          set -euo pipefail
+          BASE_URL="${QBA_FORECAST_EXPORT_URL:-https://quantum-betting-analytics.vercel.app/api/agents}"
+          python runner/export_prospective_forecasts.py --base-url "$BASE_URL" --out runner/prospective_forecast_evaluation.json
+
+      - name: Upload prospective ledger evaluation
+        uses: actions/upload-artifact@v4
+        with:
+          name: qba-prospective-forecast-evaluation
+          path: runner/prospective_forecast_evaluation.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Retrieve the latest immutable Runner report
+        run: |
+          set -euo pipefail
+          git fetch origin runner-results
+          git show FETCH_HEAD:latest.json > /tmp/qba-runner-latest.json
+          test -s /tmp/qba-runner-latest.json
+
+      - name: Attach prospective evaluation without changing model weights
+        run: |
+          set -euo pipefail
+          python runner/attach_prospective_evaluation.py \
+            --report /tmp/qba-runner-latest.json \
+            --evaluation runner/prospective_forecast_evaluation.json
+          python - <<'PY'
+          import json
+          report=json.load(open("/tmp/qba-runner-latest.json",encoding="utf-8"))
+          evaluation=report.get("prospectiveForecastEvaluation") or {}
+          assert report.get("mode") == "paper_research_only"
+          assert report.get("executionEnabled") is False
+          assert report.get("realMoneyExecution") is False
+          assert evaluation.get("paperOnly") is True
+          assert evaluation.get("realMoneyExecution") is False
+          print(json.dumps({
+              "prospectiveStatus": evaluation.get("status"),
+              "forecastRecords": evaluation.get("forecastRecords"),
+              "settledForecasts": evaluation.get("settledForecasts"),
+              "brier": evaluation.get("brier"),
+              "logLoss": evaluation.get("logLoss"),
+              "roi": evaluation.get("roi"),
+              "paperOnly": True
+          }, ensure_ascii=False))
+          PY
+
+      - name: Publish evaluation to the isolated Runner results branch
+        run: |
+          set -euo pipefail
+          git checkout -B runner-results FETCH_HEAD
+          cp /tmp/qba-runner-latest.json latest.json
+          git add latest.json
+          if git diff --cached --quiet; then
+            echo "No report changes to publish."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Publish QBA prospective ledger evaluation"
+          git push origin HEAD:runner-results
