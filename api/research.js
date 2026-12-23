@@ -1,10 +1,9 @@
-import { get } from "@vercel/blob";
+import { readQbaAgentState } from "../lib/qba-primary-storage.js";
 import { median, resolveFixture, chronologicalSplit, clv, simulateStrategy, fitFootballModel, evaluateSixLegCoupon } from "./quant.js";
-const PATH="quantum-betting-analytics/agents-state.json";
 async function read(){
-  const b=await get(PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});
-  if(!b)return {candidates:[],results:{}};
-  return JSON.parse(await new Response(b.stream).text());
+  const stored=await readQbaAgentState();
+  if(stored?.state&&typeof stored.state==="object")return stored.state;
+  return {candidates:[],results:{}};
 }
 function report(s){
   const rows=s.candidates||[],groups=new Map();
