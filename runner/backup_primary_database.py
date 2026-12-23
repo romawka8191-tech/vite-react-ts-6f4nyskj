@@ -26,13 +26,57 @@ def fetch_state(base_url: str, timeout: int = 40) -> dict:
                 payload = json.loads(response.read().decode("utf-8"))
             if payload.get("ok") is not True or payload.get("storageBackend") != "supabase-postgres":
                 raise RuntimeError("Unexpected primary-state export response")
-            return payload
+            return payload["state"]
         except HTTPError as error:
             last = error
             if error.code == 401:
                 continue
             raise
     raise RuntimeError("No authorized GitHub OIDC credential accepted for state backup") from last
+
+def fetch_cache_page(base_url: str, offset: int, limit: int = 2, timeout: int = 40) -> dict:
+    query = urlencode({"backupCache": "1", "offset": offset, "limit": limit})
+    url = base_url + "?" + query
+    last = None
+    for token in authorization_tokens(timeout):
+        request = Request(url, headers={
+            "Authorization": "Bearer " + token,
+            "Cache-Control": "no-cache",
+            "User-Agent": "QBA-Primary-Backup/1.0",
+        })
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            if payload.get("ok") is not True or payload.get("storageBackend") != "supabase-postgres":
+                raise RuntimeError("Unexpected research-cache export response")
+            if not isinstance(payload.get("items"), list):
+                raise RuntimeError("Research-cache export returned no items list")
+            return payload
+        except HTTPError as error:
+            last = error
+            if error.code == 401:
+                continue
+            raise
+    raise RuntimeError("No authorized GitHub OIDC credential accepted for research-cache backup") from last
+
+
+def fetch_all_research_cache(base_url: str, timeout: int = 40) -> list[dict]:
+    items = []
+    offset = 0
+    seen_offsets = set()
+    while True:
+        if offset in seen_offsets:
+            raise RuntimeError("Repeated research-cache pagination offset")
+        seen_offsets.add(offset)
+        page = fetch_cache_page(base_url, offset=offset, limit=2, timeout=timeout)
+        items.extend(page["items"])
+        if not page.get("hasMore"):
+            break
+        next_offset = page.get("nextOffset")
+        if not isinstance(next_offset, int) or next_offset <= offset:
+            raise RuntimeError("Invalid research-cache pagination cursor")
+        offset = next_offset
+    return items
 
 def sha(path: Path) -> str:
     digest = hashlib.sha256()
@@ -45,9 +89,8 @@ def main() -> None:
     base = os.environ.get("QBA_FORECAST_EXPORT_URL") or DEFAULT_BASE_URL
     out = Path(os.environ.get("QBA_BACKUP_DIR", "/tmp/qba-primary-backup"))
     out.mkdir(parents=True, exist_ok=True)
-    snapshot = fetch_state(base)
-    state = snapshot["state"]
-    research_cache = snapshot.get("researchCache") or []
+    state = fetch_state(base)
+    research_cache = fetch_all_research_cache(base)
     (out / "agent-state.json").write_text(json.dumps(state, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     with (out / "research-cache.jsonl").open("w", encoding="utf-8") as handle:
         for row in research_cache:
