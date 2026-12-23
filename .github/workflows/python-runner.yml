@@ -141,6 +141,7 @@ jobs:
 
   evaluate-prospective-ledger:
     needs: [run-engines, publish-report]
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
