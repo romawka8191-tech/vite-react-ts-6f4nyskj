@@ -26,7 +26,8 @@ test("production loader verifies and loads the exact restored PIT checkpoint", a
   assert.equal(model.runtime.weights_sha256, MODEL_WEIGHTS_SHA256);
   assert.equal(model.runtime.mappings_sha256, MODEL_MAPPINGS_SHA256);
   assert.equal(Object.keys(model.runtime.maps.teams).length, 223);
-  assert.ok(model.trainingHistory.length >= 4500);
+  // The canonical loader drops rows whose opponent is absent from the frozen team vocabulary.
+  assert.ok(model.trainingHistory.length >= 4000 && model.trainingHistory.length < 4519);
   assert.ok(model.support.teams.Fulham.count >= 5);
   assert.ok(model.support.teams.Brighton.count >= 5);
 
