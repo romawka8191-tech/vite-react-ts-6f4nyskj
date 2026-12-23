@@ -213,6 +213,7 @@ test("forecasts are not published before the native T-26h feature cutoff", async
   });
   assert.equal(modelLoaded, false);
   assert.equal(result.waitingForFeatureCutoff, 1);
+  assert.equal(result.abstained, 0);
   assert.equal(result.published, 0);
 });
 
