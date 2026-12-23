@@ -318,15 +318,46 @@ async function execute(trigger){
     const catalogResponse=await api(s,BASE+"/sports/","scout");s.catalog={checkedAt:new Date().toISOString(),sports:(catalogResponse.data||[]).filter(x=>x.active&&!x.has_outrights).map(x=>({key:x.key,title:x.title,group:x.group}))};run.catalogRefreshed=true;run.apiRemaining=catalogResponse.remaining;
    }
    if(!s.catalog.sports.length)throw Error("Нет активных рынков в каталоге.");
-   if(s.daily.calls<5){
-    const chosen=chooseScoutSport(s.catalog.sports,s);s.cursor=chosen.state.cursor;s.priorityCursor=chosen.state.priorityCursor;s.priorityBurst=chosen.state.priorityBurst;const sport=chosen.sport;if(!sport)throw Error("Нет доступных активных рынков для Scout.");run.scannedSport=sport;run.scoutRotation={priorityCursor:s.priorityCursor,priorityScansSinceGeneral:s.priorityBurst,priorityGroup:"five QuantBet-supported football competitions",generalSportsRemainInRotation:true};
-    const q=await api(s,BASE+"/sports/"+encodeURIComponent(sport.key)+"/odds/?regions=eu,uk,us&markets=h2h&oddsFormat=decimal&dateFormat=iso","scout");run.apiRemaining=q.remaining;
-    const upcoming=(q.data||[]).filter(e=>Date.parse(e.commence_time)>Date.now());run.eventCount=upcoming.length;
-    run.agents.Scout={status:"completed",sport:sport.title,events:upcoming.length,source:"The Odds API",checkedAt:at};
-    scanned=upcoming.flatMap(e=>analyse(e,at));
-   }else{
-    run.agents.Scout={status:"paused_quota",catalogCount:s.catalog.sports.length,note:"Лимит сканирования на сегодня достигнут; запросы зарезервированы для получения результатов."};
-   }
+   const scannedSports=[];
+    const scoutErrors=[];
+    let totalUpcomingEvents=0;
+    const maxScansPerRun=4;
+    for(let scan=0;scan<maxScansPerRun&&s.daily.calls<8&&!s.quotaStop;scan++){
+     const chosen=chooseScoutSport(s.catalog.sports,s);
+     s.cursor=chosen.state.cursor;
+     s.priorityCursor=chosen.state.priorityCursor;
+     s.priorityBurst=chosen.state.priorityBurst;
+     const sport=chosen.sport;
+     if(!sport)break;
+     try{
+      const q=await api(s,BASE+"/sports/"+encodeURIComponent(sport.key)+"/odds/?regions=eu,uk,us&markets=h2h&oddsFormat=decimal&dateFormat=iso","scout");
+      run.apiRemaining=q.remaining;
+      const upcoming=(q.data||[]).filter(e=>Date.parse(e.commence_time)>Date.now());
+      totalUpcomingEvents+=upcoming.length;
+      scannedSports.push({key:sport.key,sport:sport.title,events:upcoming.length,checkedAt:new Date().toISOString()});
+      scanned.push(...upcoming.flatMap(e=>analyse(e,at)));
+     }catch(error){
+      const message=String(error?.message||error);
+      scoutErrors.push({sport:sport.title,error:message});
+      if(s.daily.calls>=8||s.daily.calls>=DAILY_CAP||/429|quota|rate.?limit|limit/i.test(message))break;
+     }
+    }
+    run.scannedSports=scannedSports;
+    run.scannedSport=scannedSports[0]?.sport||null;
+    run.eventCount=totalUpcomingEvents;
+    run.scoutRequestCount=scannedSports.length;
+    run.scoutRotation={priorityCursor:s.priorityCursor,priorityScansSinceGeneral:s.priorityBurst,priorityGroup:"five QuantBet-supported football competitions",generalSportsRemainInRotation:true};
+    run.agents.Scout={
+     status:scoutErrors.length?(scannedSports.length?"partial":"error"):(scannedSports.length?"completed":"paused_quota"),
+     sport:scannedSports[0]?.sport||null,
+     sports:scannedSports,
+     events:totalUpcomingEvents,
+     requests:scannedSports.length,
+     errors:scoutErrors,
+     source:"The Odds API",
+     checkedAt:at,
+     note:"До четырёх разных видов спорта проверяются за один цикл; дневной лимит запросов и резерв на получение результатов сохраняются."
+    };
   }else{
    run.agents.Scout={status:"paused_quota",catalogCount:s.catalog?.sports?.length||0,note:"Сканирование приостановлено, чтобы сохранить дневной резерв для получения результатов."};
   }
