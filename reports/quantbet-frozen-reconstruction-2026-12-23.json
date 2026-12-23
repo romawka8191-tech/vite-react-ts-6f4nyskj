@@ -89,5 +89,20 @@
   },
   "conclusion": "The original expected checkpoint has not been recovered. None of the tested retrains may replace the frozen model. The only verified exact binary source located so far is the prior Vercel Stage-3 sandbox snapshot, which is stopped and would require an explicitly approved restore if no independent archived artifact can be recovered.",
   "nextStep": "Recover the exact original weights.pth and mappings.json from the prior Vercel sandbox/snapshot or another historical binary archive, verify both complete SHA-256 values, then regenerate and verify the runtime/support bundle. Do not relax the model identity guard.",
-  "noSecretsIncluded": true
+  "noSecretsIncluded": true,
+  "predictionParity": {
+    "candidateRun": {
+      "runId": 51342995357,
+      "python": "3.11.18",
+      "torch": "2.9.1+cpu",
+      "numpy": "1.26.4",
+      "pandas": "2.2.3"
+    },
+    "historicalFixtureCount": 10,
+    "featureVectorsExactlyMatched": 10,
+    "maxAbsoluteProbabilityDifference": 0.000003248453140258789,
+    "meanPerFixtureMaximumAbsoluteProbabilityDifference": 0.0000016555190086364745,
+    "medianPerFixtureMaximumAbsoluteProbabilityDifference": 0.000001341104507446289,
+    "interpretation": "The reconstructed candidate reproduces archived quote-time feature vectors for all 10 PIT fixtures and probabilities to a few parts per million. This is numerical parity on the 10 archived fixtures only; it does not prove identical weights, complete inference equivalence, or frozen model identity."
+  }
 }
