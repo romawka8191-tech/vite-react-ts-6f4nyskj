@@ -84,7 +84,7 @@ def main() -> None:
     evaluation = json.loads(evaluation_path.read_text(encoding="utf-8"))
     report = attach_prospective_evaluation(report, evaluation)
     report_path.write_text(
-        json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\\n",
+        json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
         encoding="utf-8",
     )
     bus = report["agentBus"]
