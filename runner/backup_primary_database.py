@@ -26,7 +26,7 @@ def fetch_state(base_url: str, timeout: int = 40) -> dict:
                 payload = json.loads(response.read().decode("utf-8"))
             if payload.get("ok") is not True or payload.get("storageBackend") != "supabase-postgres":
                 raise RuntimeError("Unexpected primary-state export response")
-            return payload["state"]
+            return payload
         except HTTPError as error:
             last = error
             if error.code == 401:
@@ -45,9 +45,14 @@ def main() -> None:
     base = os.environ.get("QBA_FORECAST_EXPORT_URL") or DEFAULT_BASE_URL
     out = Path(os.environ.get("QBA_BACKUP_DIR", "/tmp/qba-primary-backup"))
     out.mkdir(parents=True, exist_ok=True)
-    state = fetch_state(base)
+    snapshot = fetch_state(base)
+    state = snapshot["state"]
+    research_cache = snapshot.get("researchCache") or []
     (out / "agent-state.json").write_text(json.dumps(state, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    counts = {}
+    with (out / "research-cache.jsonl").open("w", encoding="utf-8") as handle:
+        for row in research_cache:
+            handle.write(json.dumps(row, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n")
+    counts = {"researchCache": len(research_cache)}
     for kind in ("forecasts", "odds", "settlements"):
         rows = fetch_all(base, kind, limit=1000, timeout=40, retries=8, retry_delay=5)
         path = out / (kind + ".jsonl")
