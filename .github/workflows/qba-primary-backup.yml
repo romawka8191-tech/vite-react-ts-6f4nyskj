@@ -34,14 +34,31 @@ jobs:
         run: |
           set -euo pipefail
           python runner/backup_primary_database.py
-      - name: Upload independent backup artifact
+      - name: Encrypt backup snapshot before it leaves the runner
+        env:
+          QBA_BACKUP_ENCRYPTION_KEY: ${{ secrets.QBA_FORECAST_EXPORT_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${QBA_BACKUP_ENCRYPTION_KEY:-}" ]; then
+            echo "Backup encryption secret is missing; refusing to publish plaintext data."
+            exit 1
+          fi
+          tar -C /tmp -czf /tmp/qba-primary-backup.tar.gz qba-primary-backup
+          gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+            --passphrase "$QBA_BACKUP_ENCRYPTION_KEY" \
+            --output /tmp/qba-primary-backup.gpg /tmp/qba-primary-backup.tar.gz
+          sha256sum /tmp/qba-primary-backup.gpg > /tmp/qba-primary-backup.gpg.sha256
+          rm -rf /tmp/qba-primary-backup /tmp/qba-primary-backup.tar.gz
+      - name: Upload encrypted independent backup artifact
         uses: actions/upload-artifact@v4
         with:
           name: qba-primary-database-backup-${{ github.run_id }}
-          path: /tmp/qba-primary-backup/
+          path: |
+            /tmp/qba-primary-backup.gpg
+            /tmp/qba-primary-backup.gpg.sha256
           if-no-files-found: error
           retention-days: 90
-      - name: Append immutable snapshot to backup branch
+      - name: Append encrypted snapshot to backup branch
         run: |
           set -euo pipefail
           git fetch origin qba-backups || true
@@ -52,9 +69,9 @@ jobs:
             git rm -rf . >/dev/null 2>&1 || true
           fi
           mkdir -p snapshots/${GITHUB_RUN_ID}
-          cp -a /tmp/qba-primary-backup/. snapshots/${GITHUB_RUN_ID}/
+          cp /tmp/qba-primary-backup.gpg /tmp/qba-primary-backup.gpg.sha256 snapshots/${GITHUB_RUN_ID}/
           git add snapshots/${GITHUB_RUN_ID}
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -m "Backup QBA PostgreSQL snapshot ${GITHUB_RUN_ID}"
+              commit -m "Encrypted QBA PostgreSQL snapshot ${GITHUB_RUN_ID}"
           git push origin HEAD:qba-backups
