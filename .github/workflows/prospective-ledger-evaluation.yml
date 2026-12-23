@@ -62,7 +62,7 @@ jobs:
           fi
 
       - name: Refresh paper-only Scout and ForecastRegistrar
-        if: steps.storage.outputs.available == 'true' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[qba-paper-refresh]'))
+        if: steps.storage.outputs.available == 'true' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || contains(github.event.head_commit.message, '[qba-paper-refresh]'))
         run: |
           set -euo pipefail
           APP_URL="https://quantum-betting-analytics.vercel.app/api/agents"
