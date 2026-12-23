@@ -18,17 +18,87 @@ DEFAULT_BASE_URL = "https://quantum-betting-analytics.vercel.app/api/agents"
 KINDS = ("forecasts", "odds", "settlements")
 
 
+def github_actions_oidc_token(timeout: int) -> str | None:
+    """Request a short-lived GitHub Actions OIDC token for the QBA export audience."""
+    endpoint = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL")
+    request_token = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+    if not endpoint or not request_token:
+        return None
+
+    separator = "&" if "?" in endpoint else "?"
+    url = endpoint + separator + urlencode({"audience": "qba-forecast-export"})
+    request = Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {request_token}",
+            "Accept": "application/json",
+            "User-Agent": "QBA-Prospective-Evaluator/1.0",
+        },
+    )
+    with urlopen(request, timeout=timeout) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    token = payload.get("value")
+    if not isinstance(token, str) or not token:
+        raise RuntimeError("GitHub Actions OIDC endpoint returned no token")
+    return token
+
+
+def authorization_tokens(timeout: int) -> list[str]:
+    """Prefer a scoped, short-lived GitHub OIDC token; retain the legacy secret as fallback."""
+    candidates: list[str] = []
+    supplied_oidc = os.environ.get("QBA_GITHUB_OIDC_TOKEN")
+    if supplied_oidc:
+        candidates.append(supplied_oidc)
+    elif os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL") and os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN"):
+        try:
+            token = github_actions_oidc_token(timeout)
+            if token:
+                candidates.append(token)
+        except Exception:
+            # The protected legacy token remains a fallback during OIDC rollout.
+            pass
+
+    legacy_token = os.environ.get("QBA_FORECAST_EXPORT_TOKEN")
+    if legacy_token and legacy_token not in candidates:
+        candidates.append(legacy_token)
+    if not candidates:
+        raise RuntimeError(
+            "No export credential is available: GitHub Actions OIDC is unavailable and "
+            "QBA_FORECAST_EXPORT_TOKEN is not configured."
+        )
+    return candidates
+
+
 def fetch_page(base_url: str, kind: str, cursor: str | None, limit: int, timeout: int) -> dict:
     query = {"ledgerKind": kind, "limit": limit}
     if cursor:
         query["cursor"] = cursor
     url = base_url + "?" + urlencode(query)
-    token = os.environ.get("QBA_FORECAST_EXPORT_TOKEN")
-    if not token:
-        raise RuntimeError("QBA_FORECAST_EXPORT_TOKEN is required; use the same protected secret as Vercel CRON_SECRET.")
-    request = Request(url, headers={"User-Agent": "QBA-Prospective-Evaluator/1.0", "Cache-Control": "no-cache", "Authorization": f"Bearer {token}"})
-    with urlopen(request, timeout=timeout) as response:
-        payload = json.loads(response.read().decode("utf-8"))
+    tokens = authorization_tokens(timeout)
+    payload = None
+    last_unauthorized = None
+
+    for index, token in enumerate(tokens):
+        request = Request(
+            url,
+            headers={
+                "User-Agent": "QBA-Prospective-Evaluator/1.0",
+                "Cache-Control": "no-cache",
+                "Authorization": f"Bearer {token}",
+            },
+        )
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            break
+        except HTTPError as error:
+            if error.code == 401 and index + 1 < len(tokens):
+                last_unauthorized = error
+                continue
+            raise
+
+    if payload is None:
+        raise last_unauthorized or RuntimeError("No authorized export credential was accepted")
     if payload.get("ok") is not True or payload.get("schemaVersion") != 1 or payload.get("kind") != kind:
         raise ValueError(f"Unexpected export response for {kind}: {payload}")
     if not isinstance(payload.get("records"), list):
