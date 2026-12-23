@@ -785,7 +785,7 @@ def build_point_in_time_snapshot_stage(snapshot_audit):
         **audit,
         "status": status,
         "dependsOn": ["pipeline:source_checkout_and_license_probe"],
-        "partialResultUsable": valid_subset,
+        "partialResultUsable": status == "partial" and valid_subset,
         "partialResultNote": note,
         # Stable alias for consumers that still use the old field spelling.
         "csvRowsWithVerifiedPreKickoffAppearance": verified,
