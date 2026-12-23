@@ -253,6 +253,40 @@ class AgentBusTests(unittest.TestCase):
         self.assertEqual([m["messageId"] for m in first["messages"]],
                          [m["messageId"] for m in second["messages"]])
 
+    def test_verified_multisport_benchmark_does_not_depend_on_docs_only_actor_adapter(self):
+        sources = [{
+            "id": "multi_sport_odds",
+            "status": "docs_only_source_pinned",
+            "role": "historical odds data reference",
+            "commit": "pinned-docs-only",
+        }]
+        specialist = {
+            "status": "executed",
+            "sourceActorExecuted": False,
+            "separateBenchmark": {
+                "status": "evaluated",
+                "sourceChecksumVerified": True,
+                "eligibleRows": 300687,
+                "eligibleSports": 24,
+            },
+            "bettingROI": None,
+            "independentForecasts": 0,
+        }
+        bus = build_agent_bus(
+            {"agents": {}},
+            {"runId": "multisport-separate-benchmark"},
+            specialist_results={"multi_sport_odds": specialist},
+            sources=sources,
+        )
+        nodes = {node["nodeId"]: node for node in bus["nodes"]}
+        self.assertEqual(nodes["specialist:multi_sport_odds"]["readinessMode"], "ready")
+        self.assertEqual(nodes["specialist:multi_sport_odds"]["dependsOn"], ["run:shared_dataset"])
+        self.assertEqual(nodes["source:multi_sport_odds"]["readinessMode"], "blocked")
+        self.assertTrue(nodes["specialist:multi_sport_odds"]["resultAvailable"])
+        self.assertFalse(nodes["specialist:multi_sport_odds"]["output"]["sourceActorExecuted"])
+        self.assertFalse(bus["executionEnabled"])
+        self.assertFalse(bus["realMoneyExecution"])
+
 
 if __name__ == "__main__":
     unittest.main()
