@@ -1,0 +1,59 @@
+name: QBA Primary Database Backup
+on:
+  schedule:
+    - cron: "47 */6 * * *"
+  push:
+    branches: [main]
+    paths:
+      - "runner/backup-trigger.txt"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: qba-primary-database-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Checkout QBA
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Export and verify primary PostgreSQL state and ledgers
+        env:
+          QBA_FORECAST_EXPORT_URL: ${{ vars.QBA_FORECAST_EXPORT_URL }}
+          GITHUB_RUN_STARTED_AT: ${{ github.run_started_at }}
+        run: |
+          set -euo pipefail
+          python runner/backup_primary_database.py
+      - name: Upload independent backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: qba-primary-database-backup-${{ github.run_id }}
+          path: /tmp/qba-primary-backup/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Append immutable snapshot to backup branch
+        run: |
+          set -euo pipefail
+          git fetch origin qba-backups || true
+          if git show-ref --verify --quiet refs/remotes/origin/qba-backups; then
+            git checkout -B qba-backups origin/qba-backups
+          else
+            git checkout --orphan qba-backups
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+          mkdir -p snapshots/${GITHUB_RUN_ID}
+          cp -a /tmp/qba-primary-backup/. snapshots/${GITHUB_RUN_ID}/
+          git add snapshots/${GITHUB_RUN_ID}
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Backup QBA PostgreSQL snapshot ${GITHUB_RUN_ID}"
+          git push origin HEAD:qba-backups
