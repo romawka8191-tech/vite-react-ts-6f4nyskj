@@ -1,4 +1,3 @@
-import { get, put } from "@vercel/blob";
 import { createHash } from "node:crypto";
 import { registerIndependentForecasts } from "../lib/forecast-journal.js";
 import { buildCachedForecastInputs } from "../lib/cached-forecast-inputs.js";
@@ -6,11 +5,10 @@ import { chooseScoutSport } from "../lib/scout-priority.js";
 import { fetchLatestOpenMatchdaySnapshot, linkCachedQuotesToOpenMatchdayEvents } from "../lib/open-matchday.js";
 import { exportLedgerPage, isAuthorizedLedgerExport } from "../lib/forecast-export.js";
 import { isAuthorizedGitHubActionsOidc } from "../lib/github-actions-oidc.js";
-import { readQbaAgentState, writeQbaAgentState, createQbaForecastStorage } from "../lib/qba-primary-storage.js";
+import { readQbaAgentState, writeQbaAgentState, createQbaForecastStorage, readQbaCacheText, writeQbaCache } from "../lib/qba-primary-storage.js";
 import { analyzeH2H } from "./quant.js";
 import { buildHistoricalSample } from "./historical-sample.js";
 import { runTipsAuditBenchmark } from "./external-benchmark.js";
-const PATH="quantum-betting-analytics/agents-state.json";
 const RUNNER_REPORT_URL="https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/runner-results/latest.json";
 const BASE="https://api.the-odds-api.com/v4";
 const DAILY_CAP=12;
@@ -26,15 +24,13 @@ const OPEN_MATCHDAY_TTL=6*60*60*1000;
 const OPEN_MATCHDAY_MAX_STALE=36*60*60*1000;
 const day=()=>new Date().toISOString().slice(0,10);
 const fresh=()=>({version:2,catalog:null,cursor:0,priorityCursor:0,priorityBurst:0,daily:{day:day(),calls:0},runs:[],candidates:[],rejected:[],results:{},scoreChecks:{},lastRun:null,lastError:null,scrapers:{},forecastJournalSummary:null});
-const token=()=>process.env.BLOB_READ_WRITE_TOKEN;
 async function read(){
   const stored=await readQbaAgentState();
   if(stored?.state&&typeof stored.state==="object")return {...fresh(),...stored.state,_qbaRevision:Number(stored.revision||0),daily:stored.state.daily||{day:day(),calls:0},results:stored.state.results||{},scoreChecks:stored.state.scoreChecks||{},scrapers:stored.state.scrapers||{}};
-  // One-time recovery path: if the primary database has no state yet, try the legacy Blob.
-  try{const b=await get(PATH,{access:"private",token:token()});if(!b)return fresh();const x=JSON.parse(await new Response(b.stream).text());return {...fresh(),...x,daily:x.daily||{day:day(),calls:0},results:x.results||{},scoreChecks:x.scoreChecks||{},scrapers:x.scrapers||{}}}
-  catch(e){console.warn("QBA legacy Blob recovery unavailable; primary PostgreSQL remains authoritative:",String(e?.message||e));return fresh()}
+  return fresh();
 }
 async function write(s){s.updatedAt=new Date().toISOString();const saved=await writeQbaAgentState(s,Number(s._qbaRevision||0));if(!saved?.ok)throw new Error("QBA_PRIMARY_STATE_WRITE_FAILED");s._qbaRevision=Number(saved.revision||1)}
+
 function reset(s){if(s.daily.day!==day()){s.daily={day:day(),calls:0};s.quotaStop=false}}
 async function api(s,url,kind="scout"){
   reset(s);
@@ -165,11 +161,10 @@ async function collectOneResultSet(s,run){
   run.agents.ResultCollector={status:"completed",sport,eventsReturned:(q.data||[]).length,finalResultsSaved:saved,pendingEvents,checkedAt,source:"The Odds API Scores",nextCheckAt:new Date(Date.parse(checkedAt)+2*60*60*1000).toISOString()};
 }
 async function readBlobText(path){
-  try{const b=await get(path,{access:"private",token:token()});return b?await new Response(b.stream).text():null}
-  catch(e){if(/not found|does not exist|404/i.test(String(e?.message||e)))return null;throw e}
+  return readQbaCacheText(path);
 }
 async function saveBlob(path,content,contentType){
-  await put(path,content,{access:"private",token:token(),addRandomSuffix:false,allowOverwrite:true,contentType});
+  await writeQbaCache(path,content);
 }
 const sha256=value=>createHash("sha256").update(value).digest("hex");
 
