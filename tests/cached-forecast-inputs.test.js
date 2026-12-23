@@ -52,3 +52,18 @@ test("reuses the newest quote snapshot and preserves capture time", () => {
 test("rejects a cache timestamp without an explicit timezone", () => {
   assert.throws(() => buildCachedForecastInputs([base], "2026-12-22T20:10:00"), /explicit timezone/);
 });
+
+test("keeps unsupported and already-started fixtures for the all-matches registry", () => {
+  const result = buildCachedForecastInputs([
+    base,
+    { ...base, eventId: "basketball-1", sportKey: "basketball_nba", sportTitle: "NBA" },
+    { ...base, eventId: "started-1", commenceTime: "2026-12-22T19:00:00Z" },
+  ], "2026-12-23T00:00:00Z");
+
+  assert.equal(result.events.length, 3);
+  assert.equal(result.quoteRows.length, 1);
+  assert.ok(result.events.some(event => event.eventId === "basketball-1"));
+  assert.ok(result.events.some(event => event.eventId === "started-1"));
+  assert.equal(result.diagnostics.unsupportedCompetitionCandidates, 1);
+  assert.equal(result.diagnostics.expiredEvents, 1);
+});
