@@ -152,13 +152,23 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
     for agent_id, agent in team_agents.items():
         channel = AGENT_CHANNELS.get(agent_id, ("agent_input", "agent_result"))
         output = agent.get("output")
+        agent_dependencies = ["run:shared_dataset"]
+        agent_benchmark = output.get("separateBenchmark", {}) if isinstance(output, dict) else {}
+        independent_verified_benchmark = (
+            agent_id == "multi_sport_odds"
+            and isinstance(agent_benchmark, dict)
+            and agent_benchmark.get("sourceChecksumVerified") is True
+            and output.get("sourceActorExecuted") is False
+        )
+        if agent_id in source_ids and not independent_verified_benchmark:
+            agent_dependencies.append("source:" + agent_id)
         register(
             "agent:" + agent_id, agent.get("agentName", agent_id),
             agent.get("singleResponsibility") or channel[1], output,
             agent.get("status", "unavailable"), agent.get("sourceCommit"),
             "top_level_agent",
             output.get("independentForecasts", 0) if isinstance(output, dict) else 0,
-            ["run:shared_dataset"] + (["source:" + agent_id] if agent_id in source_ids else []),
+            agent_dependencies,
             agent.get("limitations", []),
         )
 
