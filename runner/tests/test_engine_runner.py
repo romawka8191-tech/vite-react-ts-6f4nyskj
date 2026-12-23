@@ -8,6 +8,40 @@ mod=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
 class RunnerTests(unittest.TestCase):
+    def test_point_in_time_snapshot_stage_reads_first_appearance_audit_field(self):
+        stage = mod.build_point_in_time_snapshot_stage({
+            "csvRows": 9663,
+            "csvRowsWithVerifiedPreKickoffFirstAppearance": 4065,
+        })
+        self.assertEqual(stage["status"], "partial")
+        self.assertTrue(stage["partialResultUsable"])
+        self.assertEqual(stage["csvRowsWithVerifiedPreKickoffAppearance"], 4065)
+        self.assertIn("4065 из 9663", stage["partialResultNote"])
+
+    def test_point_in_time_snapshot_stage_blocks_empty_or_inconsistent_evidence(self):
+        empty = mod.build_point_in_time_snapshot_stage({
+            "csvRows": 9663,
+            "csvRowsWithVerifiedPreKickoffFirstAppearance": 0,
+        })
+        self.assertEqual(empty["status"], "unavailable")
+        self.assertFalse(empty["partialResultUsable"])
+        inconsistent = mod.build_point_in_time_snapshot_stage({
+            "csvRows": 100,
+            "csvRowsWithVerifiedPreKickoffFirstAppearance": 101,
+        })
+        self.assertEqual(inconsistent["status"], "unavailable")
+        self.assertFalse(inconsistent["partialResultUsable"])
+
+    def test_point_in_time_snapshot_stage_accepts_full_verification(self):
+        stage = mod.build_point_in_time_snapshot_stage({
+            "csvRows": 10,
+            "csvRowsWithVerifiedPreKickoffFirstAppearance": 10,
+        })
+        self.assertEqual(stage["status"], "verified")
+        self.assertFalse(stage["partialResultUsable"])
+
+
+
     def test_master_model_only_blends_matching_independent_forecasts(self):
         from datetime import datetime, timezone
         row={"home":"alpha","away":"beta","kickoff":datetime(2026,1,1,tzinfo=timezone.utc),
