@@ -188,11 +188,24 @@ def build_agent_bus(agent_team, run_context=None, engine_results=None,
             )
 
     for specialist_id, output in specialist_results.items():
+        dependencies = ["run:shared_dataset"]
+        separate_benchmark = output.get("separateBenchmark", {}) if isinstance(output, dict) else {}
+        # Live2Sport is a separately pinned CC BY 4.0 data benchmark. It is
+        # deliberately not run through the docs-only Apify Actor source adapter.
+        independent_verified_benchmark = (
+            specialist_id == "multi_sport_odds"
+            and isinstance(separate_benchmark, dict)
+            and separate_benchmark.get("sourceChecksumVerified") is True
+            and output.get("sourceActorExecuted") is False
+        )
+        if specialist_id in source_ids and not independent_verified_benchmark:
+            dependencies.append("source:" + specialist_id)
         register(
             "specialist:" + specialist_id, specialist_id,
             "specialist_quality_or_data_task", output, _status(output),
-            None, "specialist", 0,
-            ["run:shared_dataset"] + (["source:" + specialist_id] if specialist_id in source_ids else []),
+            None, "specialist", 0, dependencies,
+            ["Verified Live2Sport data is independent of the docs-only Apify Actor adapter."]
+            if independent_verified_benchmark else [],
         )
 
     for source in sources:
