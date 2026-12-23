@@ -1,1 +1,3 @@
 Initial PostgreSQL backup trigger. Keep this file unchanged after the first successful snapshot.
+
+Backup exporter corrected; run initial snapshot.
