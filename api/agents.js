@@ -368,7 +368,7 @@ async function execute(trigger){
    const quoteLinks=openMatchday?.events?.length
      ?linkCachedQuotesToOpenMatchdayEvents(cached.quoteRows,openMatchday.events)
      :{rows:cached.quoteRows,diagnostics:{inputQuoteRows:cached.quoteRows.length,linkedQuoteRows:0,unmatchedQuoteRows:0}};
-   const journal=await registerIndependentForecasts({
+   const journal=await registerIndependentForecasts({ storage:createQbaForecastStorage(),
     events:forecastEvents,candidates:s.candidates||[],historicalResults,
     scannedQuotes:quoteLinks.rows,now:journalAt
    });
