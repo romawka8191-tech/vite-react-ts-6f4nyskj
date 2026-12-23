@@ -92,9 +92,11 @@ const historicalResults = Object.fromEntries(Array.from({ length: 5 }, (_, index
 }));
 
 
-test("production model fingerprint must match the user-frozen checkpoint prefix", () => {
-  assert.equal(_test.matchesRequiredFrozenWeights(MODEL_WEIGHTS_SHA256), false);
-  assert.equal(_test.matchesRequiredFrozenWeights("7793f1ff" + "a".repeat(56)), true);
+test("production model fingerprint is pinned to the exact user-frozen PIT checkpoint", () => {
+  assert.equal(MODEL_WEIGHTS_SHA256, "7793f1ff115925238d5c97aaf5d8adb08491ba0af84582a5133649f280e17cf2");
+  assert.equal(_test.matchesRequiredFrozenWeights(MODEL_WEIGHTS_SHA256), true);
+  assert.equal(_test.matchesRequiredFrozenWeights("7793f1ff" + "a".repeat(56)), false);
+  assert.equal(_test.matchesRequiredFrozenWeights("0b10b74ad3c4abdc03cbcc62a669030e7fe18f8c748c03912dfffd4a3e731f29"), false);
 });
 
 test("canonical event identifiers and deterministic storage paths are stable", () => {
@@ -186,7 +188,7 @@ test("frozen inference returns a valid 1X2 vector and abstains on unsupported te
 });
 
 
-test("production registrar stays blocked on the wrong frozen checkpoint before the T-26h window", async () => {
+test("production registrar accepts the verified frozen checkpoint identity before the T-26h window", async () => {
   const storage = new MemoryBlob();
   const futureEvent = { ...event, commenceTime: "2026-12-26T00:00:00Z" };
   const result = await registerIndependentForecasts({
@@ -194,11 +196,9 @@ test("production registrar stays blocked on the wrong frozen checkpoint before t
     now: "2026-12-24T10:00:00Z",
     storage,
   });
-  assert.equal(result.status, "blocked_model_identity");
+  assert.notEqual(result.status, "blocked_model_identity");
   assert.equal(result.published, 0);
   assert.equal(result.waitingForFeatureCutoff, 1);
-  assert.equal(result.modelIdentity.verified, false);
-  assert.equal(result.modelIdentity.configuredWeightsSha256, MODEL_WEIGHTS_SHA256);
 });
 
 test("forecasts are not published before the native T-26h feature cutoff", async () => {

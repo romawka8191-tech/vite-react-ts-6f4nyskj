@@ -1,0 +1,150 @@
+name: Import verified frozen QuantBet PIT checkpoint
+
+on:
+  push:
+    branches:
+      - fix/restore-frozen-quantbet-pit-20261223
+    paths:
+      - ".github/workflows/import-frozen-quantbet-pit.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  import-and-export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout integration branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install CPU-only PyTorch
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.9.1+cpu"
+
+      - name: Download the restored, checksum-pinned PIT archive
+        env:
+          PIT_ARCHIVE_URL: https://sb-3yu5o6kwuthf.vercel.run/QBA_QuantBet_PIT_Stage3_ForwardHoldout.zip
+          PIT_CHECKSUM_URL: https://sb-3yu5o6kwuthf.vercel.run/QBA_QuantBet_PIT_Stage3_ForwardHoldout.zip.sha256
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --silent --show-error "$PIT_ARCHIVE_URL" -o "$RUNNER_TEMP/QBA_QuantBet_PIT_Stage3_ForwardHoldout.zip"
+          curl --fail --location --retry 3 --silent --show-error "$PIT_CHECKSUM_URL" -o "$RUNNER_TEMP/QBA_QuantBet_PIT_Stage3_ForwardHoldout.zip.sha256"
+          cd "$RUNNER_TEMP"
+          sha256sum --check QBA_QuantBet_PIT_Stage3_ForwardHoldout.zip.sha256
+          mkdir -p qba-pit-stage3
+          unzip -p QBA_QuantBet_PIT_Stage3_ForwardHoldout.zip 'QBA_QuantBet_PIT_Stage3_ForwardHoldout/model/weights.pth' > qba-pit-stage3/weights.pth
+          unzip -p QBA_QuantBet_PIT_Stage3_ForwardHoldout.zip 'QBA_QuantBet_PIT_Stage3_ForwardHoldout/model/mappings.json' > qba-pit-stage3/mappings.json
+          test -s qba-pit-stage3/weights.pth
+          test -s qba-pit-stage3/mappings.json
+
+      - name: Export the exact checkpoint to the production JSON runtime format
+        env:
+          PIT_DIR: ${{ runner.temp }}/qba-pit-stage3
+          OUTPUT_DIR: ${{ github.workspace }}/vendor/upstream/quantbet/models
+          TRAINING_CSV_URL: https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/e88528ccb39e273983158df9d2e8eeae228b6c61/vendor/upstream/quantbet/data/soccer_data_full.csv
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import gzip, hashlib, json, os, subprocess
+          from pathlib import Path
+          import torch
+
+          src = Path(os.environ["PIT_DIR"])
+          out = Path(os.environ["OUTPUT_DIR"])
+          out.mkdir(parents=True, exist_ok=True)
+          weights_path = src / "weights.pth"
+          mappings_path = src / "mappings.json"
+          expected_weights = "7793f1ff115925238d5c97aaf5d8adb08491ba0af84582a5133649f280e17cf2"
+          expected_mappings = "21586c513b1916b90718364fde86d8e88ba4f1c9f0dfb86c253302207c62650b"
+          expected_csv = "946a85765810f8cb4ac0dbe312ff56ab793df9b0a9e3acaa5d161ed0bc3a5b11"
+
+          sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
+          weights_sha = sha(weights_path)
+          mappings_sha = sha(mappings_path)
+          if weights_sha != expected_weights or mappings_sha != expected_mappings:
+              raise SystemExit("STOP: PIT checkpoint identity mismatch")
+
+          csv_path = Path(os.environ["RUNNER_TEMP"]) / "soccer_data_full.csv"
+          subprocess.run(["curl", "--fail", "--location", "--retry", "3", "--silent", "--show-error",
+                          os.environ["TRAINING_CSV_URL"], "-o", str(csv_path)], check=True)
+          csv_sha = sha(csv_path)
+          if csv_sha != expected_csv:
+              raise SystemExit("STOP: pinned QuantBet training CSV identity mismatch")
+
+          mappings = json.loads(mappings_path.read_text(encoding="utf-8"))
+          state = torch.load(weights_path, map_location="cpu", weights_only=True)
+          tensors = {
+              key: value.detach().cpu().tolist()
+              for key, value in state.items()
+              if not key.endswith(".num_batches_tracked")
+          }
+          runtime = {
+              "schema": 1,
+              "weights_sha256": weights_sha,
+              "mappings_sha256": mappings_sha,
+              "maps": {key: mappings[key] for key in
+                       ("teams", "leagues", "scaler_mean", "scaler_scale", "temperature")},
+              "weights": tensors,
+          }
+          runtime_raw = json.dumps(runtime, ensure_ascii=False, separators=(",", ":"),
+                                   allow_nan=False).encode("utf-8")
+          runtime_gzip = gzip.compress(runtime_raw, compresslevel=9, mtime=0)
+          (out / "frozen-v2-runtime.json.gz").write_bytes(runtime_gzip)
+          runtime_sha = hashlib.sha256(runtime_gzip).hexdigest()
+
+          support = {
+              "csv_sha256": csv_sha,
+              "mappings": mappings_sha,
+              "runtime": runtime_sha,
+              "teams": mappings["support"],
+              "weights": weights_sha,
+          }
+          support_raw = json.dumps(support, ensure_ascii=False, separators=(",", ":"),
+                                   allow_nan=False).encode("utf-8")
+          (out / "frozen-support.json").write_bytes(support_raw)
+
+          (out / "mappings.json").write_bytes(mappings_path.read_bytes())
+          (out / "weights.pth").write_bytes(weights_path.read_bytes())
+          manifest = {
+              "schema": 1,
+              "paper_only": True,
+              "weights_sha256": weights_sha,
+              "mappings_sha256": mappings_sha,
+              "training_csv_sha256": csv_sha,
+              "runtime_sha256": runtime_sha,
+              "support_sha256": hashlib.sha256(support_raw).hexdigest(),
+              "training_rows": 4519,
+              "training_seed": 42,
+              "source_quantbet_commit": "a0c232493f9946d1795cca8af1bf8eff89180172",
+              "source_qba_commit": "e05195321837e56263464b17cc7b573d3a0f9a39",
+              "checkpoint_origin": "restored QBA_QuantBet_PIT_Stage3_ForwardHoldout snapshot",
+              "tensors_exported": len(tensors),
+          }
+          (out / "frozen-pit-manifest.json").write_text(
+              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          if runtime_sha != "66670cc960762490171a2332cdd743bc941c739a5f286ed65e961144f76c3fcb":
+              raise SystemExit("STOP: exported runtime hash differs from the verified export")
+          print(json.dumps(manifest, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Commit verified model artifacts to this feature branch
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vendor/upstream/quantbet/models/frozen-v2-runtime.json.gz \
+                  vendor/upstream/quantbet/models/frozen-support.json \
+                  vendor/upstream/quantbet/models/mappings.json \
+                  vendor/upstream/quantbet/models/weights.pth \
+                  vendor/upstream/quantbet/models/frozen-pit-manifest.json
+          git commit -m "Restore verified frozen QuantBet PIT runtime artifacts"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
