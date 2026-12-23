@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "paper_only": true,
+  "weights_sha256": "7793f1ff115925238d5c97aaf5d8adb08491ba0af84582a5133649f280e17cf2",
+  "mappings_sha256": "21586c513b1916b90718364fde86d8e88ba4f1c9f0dfb86c253302207c62650b",
+  "training_csv_sha256": "946a85765810f8cb4ac0dbe312ff56ab793df9b0a9e3acaa5d161ed0bc3a5b11",
+  "runtime_sha256": "66670cc960762490171a2332cdd743bc941c739a5f286ed65e961144f76c3fcb",
+  "support_sha256": "812733b49214b0a71ba43518db3a310e80c2f3d2aa7b4026a52829df2d1a2d0a",
+  "training_rows": 4519,
+  "training_seed": 42,
+  "source_quantbet_commit": "a0c232493f9946d1795cca8af1bf8eff89180172",
+  "source_qba_commit": "e05195321837e56263464b17cc7b573d3a0f9a39",
+  "checkpoint_origin": "restored QBA_QuantBet_PIT_Stage3_ForwardHoldout snapshot",
+  "tensors_exported": 20
+}
