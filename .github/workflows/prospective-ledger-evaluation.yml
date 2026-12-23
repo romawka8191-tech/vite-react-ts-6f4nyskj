@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - "api/agents.js"
+      - "lib/qba-primary-storage.js"
       - "lib/github-actions-oidc.js"
       - "lib/open-matchday.js"
       - "runner/export_prospective_forecasts.py"
@@ -39,7 +40,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Check whether the private Blob journal is available
+      - name: Check whether the primary PostgreSQL journal is available
         id: storage
         run: |
           set -euo pipefail
@@ -48,7 +49,7 @@ jobs:
             -o /tmp/qba-storage-check.json -w '%{http_code}' "$APP_URL" || true)"
           if [ "$HTTP_STATUS" = "200" ]; then
             echo "available=true" >> "$GITHUB_OUTPUT"
-            echo "reason=Storage read check passed." >> "$GITHUB_OUTPUT"
+            echo "reason=Primary PostgreSQL state endpoint is reachable." >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
             if grep -q "Vercel Blob: Failed to fetch blob: 403 Forbidden" /tmp/qba-storage-check.json 2>/dev/null; then
