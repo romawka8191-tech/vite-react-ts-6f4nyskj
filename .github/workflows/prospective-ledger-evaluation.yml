@@ -100,7 +100,7 @@ jobs:
         run: |
           set -euo pipefail
           BASE_URL="${QBA_FORECAST_EXPORT_URL:-https://quantum-betting-analytics.vercel.app/api/agents}"
-          python runner/export_prospective_forecasts.py --base-url "$BASE_URL" --limit 50 --out runner/prospective_forecast_evaluation.json
+          python runner/export_prospective_forecasts.py --base-url "$BASE_URL" --limit 1000 --out runner/prospective_forecast_evaluation.json
 
       - name: Record unavailable prospective evaluation without failing the workflow
         if: steps.storage.outputs.available != 'true'
