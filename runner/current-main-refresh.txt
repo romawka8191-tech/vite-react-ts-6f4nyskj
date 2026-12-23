@@ -1,0 +1,2 @@
+Trigger a full paper-only upstream engine replay against the current main revision after the PostgreSQL storage migration.
+No model weights or evaluation thresholds are modified.
