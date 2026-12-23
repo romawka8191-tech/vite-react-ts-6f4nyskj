@@ -41,7 +41,7 @@ def sha(path: Path) -> str:
     return digest.hexdigest()
 
 def main() -> None:
-    base = os.environ.get("QBA_FORECAST_EXPORT_URL", DEFAULT_BASE_URL)
+    base = os.environ.get("QBA_FORECAST_EXPORT_URL") or DEFAULT_BASE_URL
     out = Path(os.environ.get("QBA_BACKUP_DIR", "/tmp/qba-primary-backup"))
     out.mkdir(parents=True, exist_ok=True)
     state = fetch_state(base)
