@@ -137,10 +137,11 @@ jobs:
           git push origin HEAD:runner-results --force
 
   evaluate-prospective-ledger:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    needs: run-engines
+    needs: [run-engines, publish-report]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    permissions:
+      contents: write
     steps:
       - name: Checkout QBA
         uses: actions/checkout@v4
@@ -155,12 +156,58 @@ jobs:
         run: |
           set -euo pipefail
           BASE_URL="${QBA_FORECAST_EXPORT_URL:-https://quantum-betting-analytics.vercel.app/api/agents}"
-          python runner/export_prospective_forecasts.py --base-url "$BASE_URL" --out runner/prospective_forecast_evaluation.json
-      - name: Upload prospective ledger evaluation separately
+          if [ -n "${QBA_FORECAST_EXPORT_TOKEN:-}" ]; then
+            python runner/export_prospective_forecasts.py --base-url "$BASE_URL" --out runner/prospective_forecast_evaluation.json
+          else
+            python - <<'PY'
+          import json
+          from pathlib import Path
+          Path("runner/prospective_forecast_evaluation.json").write_text(
+              json.dumps({
+                  "status": "unavailable",
+                  "reason": "QBA_FORECAST_EXPORT_TOKEN is not configured; no prospective ledger data was read.",
+                  "forecastRecords": 0,
+                  "validProspectiveForecasts": 0,
+                  "settledForecasts": 0,
+                  "pendingForecasts": 0,
+                  "brier": None,
+                  "logLoss": None,
+                  "roi": None,
+                  "roiBets": 0,
+                  "paperOnly": True,
+                  "realMoneyExecution": False,
+              }, ensure_ascii=False, indent=2) + "\\n",
+              encoding="utf-8",
+          )
+          print("Prospective ledger explicitly marked unavailable: export token is not configured.")
+          PY
+          fi
+      - name: Upload separate prospective ledger evaluation
         uses: actions/upload-artifact@v4
         with:
           name: qba-prospective-forecast-evaluation
-          path: |
-            runner/prospective_forecast_evaluation.json
+          path: runner/prospective_forecast_evaluation.json
           if-no-files-found: error
           retention-days: 90
+      - name: Retrieve the just-published immutable Runner report
+        run: |
+          set -euo pipefail
+          git fetch origin runner-results
+          git show FETCH_HEAD:latest.json > /tmp/qba-runner-latest.json
+          test -s /tmp/qba-runner-latest.json
+      - name: Attach prospective evaluation and rebuild coordinator inventory
+        run: |
+          set -euo pipefail
+          python runner/attach_prospective_evaluation.py \
+            --report /tmp/qba-runner-latest.json \
+            --evaluation runner/prospective_forecast_evaluation.json
+      - name: Publish the integrated report without changing model weights
+        run: |
+          set -euo pipefail
+          git checkout -B runner-results FETCH_HEAD
+          cp /tmp/qba-runner-latest.json latest.json
+          git add latest.json
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "Attach prospective evaluation to QBA Runner report"
+          git push origin HEAD:runner-results
