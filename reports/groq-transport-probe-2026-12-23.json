@@ -1,0 +1,47 @@
+{
+  "created_utc": "2026-12-23T12:43:02Z",
+  "repo": "romawka8191-tech/vite-react-ts-6f4nyskj",
+  "branch": "groq-http-control-probe",
+  "workflow_run_id": 51335029079,
+  "runner_region": "westus (GitHub-hosted Azure runner)",
+  "endpoint": "https://api.groq.com/openai/v1/models",
+  "authentication": "No valid API key used. Groq SDK received only a deliberately invalid placeholder.",
+  "results": [
+    {
+      "client": "curl",
+      "http_status": 401,
+      "classification": "REACHED_GROQ_AUTH_LAYER",
+      "cloudflare_ray_id": "a6e7731c1aea4d21-SJC",
+      "body_excerpt": "Invalid API Key"
+    },
+    {
+      "client": "urllib_default",
+      "http_status": 403,
+      "classification": "CLOUDFLARE_1010_BLOCK",
+      "cloudflare_ray_id": "a6e7731c7ea989cc-SJC",
+      "body_excerpt": "error code: 1010"
+    },
+    {
+      "client": "httpx_default",
+      "http_status": 401,
+      "classification": "REACHED_GROQ_AUTH_LAYER",
+      "cloudflare_ray_id": "a6e7731cbbd67e0e-SJC",
+      "body_excerpt": "Invalid API Key"
+    },
+    {
+      "client": "official_groq_sdk",
+      "http_status": 401,
+      "classification": "REACHED_GROQ_AUTH_LAYER",
+      "cloudflare_ray_id": "a6e7731d3dd6fa7e-SJC",
+      "body_excerpt": "Invalid API Key",
+      "exception_type": "AuthenticationError"
+    }
+  ],
+  "interpretation": {
+    "supported_transport_passed": "curl, httpx and Groq SDK reached Groq's authentication layer",
+    "urllib": "Default Python urllib was blocked by Cloudflare 1010 in the same hosted runner.",
+    "limitation": "This proves a client-signature-specific block in the GitHub-hosted runner region; it does not yet prove that Vercel lhr1 or the user's local network behaves identically."
+  },
+  "artifact_id": 17663717431,
+  "artifact_sha256": "434251345500358e488a96e1d6935f8f77603642198b57760d4cb7aae5050b65"
+}
