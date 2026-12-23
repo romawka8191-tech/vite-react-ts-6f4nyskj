@@ -6,6 +6,8 @@ import {
   parseOpenMatchdayKickoff,
   normalizeSourceTeam,
   linkCachedQuotesToOpenMatchdayEvents,
+  mergeForecastEvents,
+  linkCachedQuotesToForecastEvents,
   LEAGUE_SOURCES,
 } from "../lib/open-matchday.js";
 
@@ -137,4 +139,34 @@ test("source metadata records hashes for every competition CSV", () => {
   });
   assert.equal(Object.keys(snapshot.fileSha256).length, 10);
   assert.ok(Object.values(snapshot.fileSha256).every((value) => /^[a-f0-9]{64}$/.test(value)));
+});
+
+
+test("merges exact OpenMatchday fixtures with unmatched live Scout events without duplicates", () => {
+  const open = { eventId: "omd-001", providerEventId: "omd-001", provider: "open-matchday", providerSourceCommit: COMMIT, providerSourceCheckedAt: COMMIT_AT, sportKey: "soccer_epl", home: "Manchester City", away: "Tottenham", commenceTime: "2026-12-26T20:00:00.000Z" };
+  const scoutMatched = { eventId: "odds-001", sportKey: "soccer_epl", home: "Man City", away: "Spurs", commenceTime: "2026-12-26T20:00:00.000Z" };
+  const scoutEarlier = { eventId: "odds-002", sportKey: "soccer_epl", home: "Arsenal", away: "Chelsea", commenceTime: "2026-12-24T19:00:00.000Z", checkedAt: "2026-12-23T08:00:00.000Z" };
+  const merged = mergeForecastEvents([open], [scoutMatched, scoutEarlier]);
+  assert.equal(merged.events.length, 2);
+  assert.equal(merged.diagnostics.exactScoutMatches, 1);
+  assert.equal(merged.diagnostics.addedScoutEvents, 1);
+  assert.equal(merged.events[0].eventId, "odds-002");
+  assert.equal(merged.events[0].provider, "the-odds-api");
+  assert.equal(merged.events[0].providerSourceCheckedAt, scoutEarlier.checkedAt);
+  assert.equal(merged.events[1].eventId, "omd-001");
+  assert.equal(merged.events[1].provider, "open-matchday");
+});
+
+test("cached quotes link to both independent OpenMatchday and live Scout fixtures", () => {
+  const events = mergeForecastEvents([{ eventId: "omd-001", provider: "open-matchday", providerSourceCommit: COMMIT, sportKey: "soccer_epl", home: "Manchester City", away: "Tottenham", commenceTime: "2026-12-26T20:00:00.000Z" }], [{ eventId: "odds-002", sportKey: "soccer_epl", home: "Arsenal", away: "Chelsea", commenceTime: "2026-12-24T19:00:00.000Z" }]).events;
+  const result = linkCachedQuotesToForecastEvents([
+    { eventId: "odds-001", sportKey: "soccer_epl", home: "Man City", away: "Spurs", commenceTime: "2026-12-26T20:00:00.000Z", selection: "Man City", checkedAt: "2026-12-25T11:00:00Z", quoteSet: [{ book: "Book A", odds: 1.8, updatedAt: "2026-12-25T10:59:00Z" }] },
+    { eventId: "odds-002", sportKey: "soccer_epl", home: "Arsenal", away: "Chelsea", commenceTime: "2026-12-24T19:00:00.000Z", selection: "Arsenal", checkedAt: "2026-12-23T08:00:00Z", quoteSet: [{ book: "Book B", odds: 2.0, updatedAt: "2026-12-23T07:59:00Z" }] },
+  ], events);
+  assert.equal(result.rows.length, 2);
+  assert.deepEqual(result.rows.map(x => x.provider), ["the-odds-api", "open-matchday"]);
+  assert.equal(result.rows[0].eventId, "odds-002");
+  assert.equal(result.rows[1].eventId, "omd-001");
+  assert.equal(result.diagnostics.linkedQuoteRows, 2);
+  assert.equal(result.diagnostics.unmatchedQuoteRows, 0);
 });
