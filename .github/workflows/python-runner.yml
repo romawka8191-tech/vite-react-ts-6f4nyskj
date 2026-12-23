@@ -166,8 +166,10 @@ jobs:
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
             if grep -q "Vercel Blob: Failed to fetch blob: 403 Forbidden" /tmp/qba-storage-check.json 2>/dev/null; then
+              echo "storage_status=limits-exceeded-suspended" >> "$GITHUB_OUTPUT"
               echo "reason=Vercel Blob store is suspended after the Hobby usage quota was exceeded; journal data is temporarily inaccessible." >> "$GITHUB_OUTPUT"
             else
+              echo "storage_status=unavailable" >> "$GITHUB_OUTPUT"
               echo "reason=QBA private journal status endpoint returned HTTP $HTTP_STATUS; journal data is unavailable." >> "$GITHUB_OUTPUT"
             fi
           fi
@@ -209,6 +211,7 @@ jobs:
         if: steps.storage.outputs.available != 'true'
         env:
           STORAGE_REASON: ${{ steps.storage.outputs.reason }}
+          STORAGE_STATUS: ${{ steps.storage.outputs.storage_status }}
         run: |
           python - <<'PY'
           import json, os
@@ -216,7 +219,7 @@ jobs:
           report = {
               "status": "unavailable",
               "reason": os.environ.get("STORAGE_REASON", "QBA private journal is unavailable."),
-              "storageStatus": "limits-exceeded-suspended",
+              "storageStatus": os.environ.get("STORAGE_STATUS", "unavailable"),
               "forecastRecords": None,
               "validProspectiveForecasts": None,
               "settledForecasts": None,
@@ -231,6 +234,8 @@ jobs:
               "paperOnly": True,
               "realMoneyExecution": False,
               "lastSuccessfulExportSummary": {
+                  "runId": 51270229996,
+                  "completedAt": "2026-12-23T06:59:48Z",
                   "records": {"forecasts": 0, "odds": 2456, "settlements": 0}
               }
           }
