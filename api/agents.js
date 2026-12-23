@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { registerIndependentForecasts } from "../lib/forecast-journal.js";
 import { buildCachedForecastInputs } from "../lib/cached-forecast-inputs.js";
 import { chooseScoutSport } from "../lib/scout-priority.js";
-import { fetchLatestOpenMatchdaySnapshot, linkCachedQuotesToOpenMatchdayEvents } from "../lib/open-matchday.js";
+import { fetchLatestOpenMatchdaySnapshot, mergeForecastEvents, linkCachedQuotesToForecastEvents } from "../lib/open-matchday.js";
 import { exportLedgerPage, isAuthorizedLedgerExport } from "../lib/forecast-export.js";
 import { isAuthorizedGitHubActionsOidc } from "../lib/github-actions-oidc.js";
 import { readQbaAgentState, writeQbaAgentState, createQbaForecastStorage, readQbaCacheText, writeQbaCache, readQbaCachePage } from "../lib/qba-primary-storage.js";
@@ -268,11 +268,11 @@ async function execute(trigger){
   const journalAt=new Date().toISOString();
   const cached=buildCachedForecastInputs(s.candidates||[],journalAt);
   const openMatchday=await loadOpenMatchdaySnapshot(s,run,journalAt);
-  const forecastEvents=openMatchday?.events?.length?openMatchday.events:cached.events;
+  const eventMerge=mergeForecastEvents(openMatchday?.events||[],cached.events);
+  const forecastEvents=eventMerge.events;
+  const fixtureSource=eventMerge.diagnostics.addedScoutEvents&&openMatchday?.events?.length?"open-matchday+cached-scout":openMatchday?.events?.length?"open-matchday":"cached-scout";
   const historicalResults={...(openMatchday?.historicalResults||{}),...(s.results||{})};
-  const quoteLinks=openMatchday?.events?.length
-    ?linkCachedQuotesToOpenMatchdayEvents(cached.quoteRows,openMatchday.events)
-    :{rows:cached.quoteRows,diagnostics:{inputQuoteRows:cached.quoteRows.length,linkedQuoteRows:0,unmatchedQuoteRows:0}};
+  const quoteLinks=linkCachedQuotesToForecastEvents(cached.quoteRows,forecastEvents);
   try{
    const journal=await registerIndependentForecasts({ storage:createQbaForecastStorage(),
     events:forecastEvents,
@@ -284,17 +284,18 @@ async function execute(trigger){
    run.agents.ForecastRegistrar={
     ...journal,
     cacheDiagnostics:cached.diagnostics,
+    eventMergeDiagnostics:eventMerge.diagnostics,
     quoteLinkDiagnostics:quoteLinks.diagnostics,
-    fixtureSource:openMatchday?.sourceCommit?"open-matchday":"cached-scout",
+    fixtureSource,
     fixtureSourceCommit:openMatchday?.sourceCommit||null,
     status:journal.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",
     mode:openMatchday?.events?.length?"open_matchday_quota_pause":"cached_fixture_quota_pause"
    };
-   s.forecastJournalSummary={checkedAt:journalAt,cacheDiagnostics:cached.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,fixtureSource:openMatchday?.sourceCommit?"open-matchday":"cached-scout",fixtureSourceCommit:openMatchday?.sourceCommit||null,...journal};
+   s.forecastJournalSummary={checkedAt:journalAt,cacheDiagnostics:cached.diagnostics,eventMergeDiagnostics:eventMerge.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,fixtureSource,fixtureSourceCommit:openMatchday?.sourceCommit||null,...journal};
   }catch(error){
    run.agents.ForecastRegistrar={
     status:"error",mode:"quota_pause",cacheDiagnostics:cached.diagnostics,
-    fixtureSource:openMatchday?.sourceCommit?"open-matchday":"cached-scout",
+    fixtureSource,
     error:String(error?.message||error)
    };
   }
@@ -389,23 +390,23 @@ async function execute(trigger){
    const journalAt=new Date().toISOString();
    const cached=buildCachedForecastInputs(s.candidates||[],journalAt);
    const openMatchday=await loadOpenMatchdaySnapshot(s,run,journalAt);
-   const forecastEvents=openMatchday?.events?.length?openMatchday.events:cached.events;
+   const eventMerge=mergeForecastEvents(openMatchday?.events||[],cached.events);
+  const forecastEvents=eventMerge.events;
+  const fixtureSource=eventMerge.diagnostics.addedScoutEvents&&openMatchday?.events?.length?"open-matchday+cached-scout":openMatchday?.events?.length?"open-matchday":"cached-scout";
    const historicalResults={...(openMatchday?.historicalResults||{}),...(s.results||{})};
-   const quoteLinks=openMatchday?.events?.length
-     ?linkCachedQuotesToOpenMatchdayEvents(cached.quoteRows,openMatchday.events)
-     :{rows:cached.quoteRows,diagnostics:{inputQuoteRows:cached.quoteRows.length,linkedQuoteRows:0,unmatchedQuoteRows:0}};
+   const quoteLinks=linkCachedQuotesToForecastEvents(cached.quoteRows,forecastEvents);
    const journal=await registerIndependentForecasts({ storage:createQbaForecastStorage(),
     events:forecastEvents,candidates:s.candidates||[],historicalResults,
     scannedQuotes:quoteLinks.rows,now:journalAt
    });
    run.agents.ForecastRegistrar={
-    ...journal,cacheDiagnostics:cached.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,
-    fixtureSource:openMatchday?.sourceCommit?"open-matchday":"cached-scout",
+    ...journal,cacheDiagnostics:cached.diagnostics,eventMergeDiagnostics:eventMerge.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,
+    fixtureSource,
     fixtureSourceCommit:openMatchday?.sourceCommit||null,
     status:journal.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",
     mode:openMatchday?.events?.length?"open_matchday_and_cached_quotes":"current_and_cached_fixtures"
    };
-   s.forecastJournalSummary={checkedAt:journalAt,cacheDiagnostics:cached.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,fixtureSource:openMatchday?.sourceCommit?"open-matchday":"cached-scout",fixtureSourceCommit:openMatchday?.sourceCommit||null,...journal};
+   s.forecastJournalSummary={checkedAt:journalAt,cacheDiagnostics:cached.diagnostics,eventMergeDiagnostics:eventMerge.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,fixtureSource,fixtureSourceCommit:openMatchday?.sourceCommit||null,...journal};
   }catch(error){run.agents.ForecastRegistrar={status:"error",error:String(error?.message||error)}}
   run.agents.Lab={...labReport(s),status:"data_collection",note:"Сбор и сверка результатов выполняются автоматически. Показатели описательные; решение о стратегии и допуске не принимается."};
   run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","Analyst","ResultCollector","ForecastRegistrar","Lab","Shield","Journal"],note:"Независимые прогнозы публикуются в отдельный неизменяемый журнал; рыночные котировки хранятся отдельно; Shield остаётся заблокированным."};
