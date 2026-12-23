@@ -755,6 +755,43 @@ def build_quantum_master_model(forecast_rows, split, engine_results):
         "executionEnabled":False,"realMoneyExecution":False
     }
 
+def build_point_in_time_snapshot_stage(snapshot_audit):
+    """Expose verified first-appearance rows as an explicitly usable partial subset."""
+    audit = snapshot_audit if isinstance(snapshot_audit, dict) else {}
+    total = int(audit.get("csvRows", 0) or 0)
+    # The audit's canonical field includes "FirstAppearance". Retain the shorter
+    # legacy spelling only as a backwards-compatible read fallback.
+    verified = int(audit.get(
+        "csvRowsWithVerifiedPreKickoffFirstAppearance",
+        audit.get("csvRowsWithVerifiedPreKickoffAppearance", 0),
+    ) or 0)
+    valid_subset = total > 0 and 0 < verified <= total
+    if total > 0 and verified == total:
+        status = "verified"
+        note = None
+    elif valid_subset:
+        status = "partial"
+        note = (
+            f"Только {verified} из {total} строк прошли point-in-time проверку; "
+            "дальше разрешено передавать только подтверждённое подмножество."
+        )
+    else:
+        status = "unavailable"
+        note = (
+            f"Недостаточно согласованных point-in-time данных: подтверждено {verified} "
+            f"из {total} строк."
+        )
+    return {
+        **audit,
+        "status": status,
+        "dependsOn": ["pipeline:source_checkout_and_license_probe"],
+        "partialResultUsable": status == "partial" and valid_subset,
+        "partialResultNote": note,
+        # Stable alias for consumers that still use the old field spelling.
+        "csvRowsWithVerifiedPreKickoffAppearance": verified,
+    }
+
+
 def main():
     report={"schemaVersion":"1.0","runnerVersion":MANIFEST["runnerVersion"],"runAt":dt.datetime.now(dt.timezone.utc).isoformat(),
             "pythonVersion":platform.python_version(),"mode":"paper_research_only","executionEnabled":False,"realMoneyExecution":False,
@@ -956,28 +993,7 @@ def main():
                 "sourceCount": source_count,
                 "sourceReadyCount": source_ready_count,
             },
-            "point_in_time_snapshot_verification": {
-                "dependsOn": ["pipeline:source_checkout_and_license_probe"],
-                "status": (
-                    "verified" if (
-                        (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRows", 0)
-                        and (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRowsWithVerifiedPreKickoffAppearance", 0)
-                        == (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRows", 0)
-                    )
-                    else "partial" if (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRowsWithVerifiedPreKickoffAppearance", 0)
-                    else "unavailable"
-                ),
-                "partialResultUsable": bool((report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRowsWithVerifiedPreKickoffAppearance", 0)),
-                "partialResultNote": (
-                    f"Только {(report.get('data', {}).get('tipsSnapshotVerification') or {}).get('csvRowsWithVerifiedPreKickoffAppearance', 0)} из "
-                    f"{(report.get('data', {}).get('tipsSnapshotVerification') or {}).get('csvRows', 0)} строк прошли point-in-time проверку; ниже по графу разрешено использовать только эту подтверждённую часть."
-                    if (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRowsWithVerifiedPreKickoffAppearance", 0)
-                    < (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRows", 0)
-                    and (report.get("data", {}).get("tipsSnapshotVerification") or {}).get("csvRowsWithVerifiedPreKickoffAppearance", 0)
-                    else None
-                ),
-                **(report.get("data", {}).get("tipsSnapshotVerification") or {}),
-            },
+            "point_in_time_snapshot_verification": build_point_in_time_snapshot_stage(report.get("data", {}).get("tipsSnapshotVerification") or {}),
             "quote_timestamp_validation": {
                 "dependsOn": ["pipeline:point_in_time_snapshot_verification"],
                 "status": (
