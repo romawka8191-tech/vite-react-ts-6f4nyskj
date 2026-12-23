@@ -1,5 +1,5 @@
-import { get, put } from "@vercel/blob";
 import { runStrategyLab } from "./quant.js";
+import { readQbaAgentState, readQbaCacheText, readQbaCacheJson, writeQbaCache } from "../lib/qba-primary-storage.js";
 import { buildHistoricalSample, parseCSV } from "./historical-sample.js";
 import { compareTipsAuditPredictions } from "../lib/prediction-comparison.js";
 import { runTipsAuditBenchmark } from "./external-benchmark.js";
@@ -21,45 +21,35 @@ const PYTHON_RUNNER_URL="https://raw.githubusercontent.com/romawka8191-tech/vite
 const MULTISPORT_REPORT_URL="https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/multisport-results/multisport.json";
 const MULTISPORT_MODEL_URL="https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/multisport-model-results/multisport-model.json";
 async function read(){
-  const b=await get(PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});
-  if(!b)return {candidates:[],results:{}};
-  return JSON.parse(await new Response(b.stream).text());
+  const stored=await readQbaAgentState();
+  if(stored?.state&&typeof stored.state==="object")return stored.state;
+  return {candidates:[],results:{}};
 }
 async function loadHistorical(){
-  try{
-    const b=await get(HIST_PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});
-    if(b)return JSON.parse(await new Response(b.stream).text());
-  }catch(e){
-    if(!/not found|does not exist|404/i.test(String(e?.message||e)))throw e;
-  }
+  const cached=await readQbaCacheJson(HIST_PATH);
+  if(cached)return cached;
   const response=await fetch(HIST_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"}});
   if(!response.ok)throw Error("Не удалось получить лицензированный архив SharpAPI: HTTP "+response.status);
   const sample=buildHistoricalSample(await response.text());
   if(!sample.events.length)throw Error("В архиве не найдены полные подтверждаемые рынки для тестового набора.");
-  await put(HIST_PATH,JSON.stringify(sample),{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN,addRandomSuffix:false,allowOverwrite:true,contentType:"application/json"});
+  await writeQbaCache(HIST_PATH,sample);
   return sample;
 }
 async function loadTipsAudit(refresh=false){
   let csv="";
-  if(!refresh){
-    const stored=await get(TIPS_CSV_PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});
-    if(stored)csv=await new Response(stored.stream).text();
-  }
+  if(!refresh)csv=await readQbaCacheText(TIPS_CSV_PATH)||"";
   if(!csv||refresh){
     const response=await fetch(TIPS_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"}});
     if(!response.ok)throw Error("Не удалось получить архив TipsAudit: HTTP "+response.status);
     csv=await response.text();
-    await put(TIPS_CSV_PATH,csv,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN,addRandomSuffix:false,allowOverwrite:true,contentType:"text/csv"});
+    await writeQbaCache(TIPS_CSV_PATH,csv);
   }
   const report=runTipsAuditBenchmark(csv);
-  await put(TIPS_REPORT_PATH,JSON.stringify(report),{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN,addRandomSuffix:false,allowOverwrite:true,contentType:"application/json"});
+  await writeQbaCache(TIPS_REPORT_PATH,report);
   return {report,csv};
 }
 async function loadOlympusJournal(refresh=false){
- let cache=null;
- if(!refresh){
-  try{const b=await get(OLYMPUS_PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});if(b)cache=JSON.parse(await new Response(b.stream).text());}catch(e){if(!/not found|does not exist|404/i.test(String(e?.message||e)))throw e;}
- }
+ let cache=refresh?null:await readQbaCacheJson(OLYMPUS_PATH);
  const fresh=cache?.csv&&Date.now()-Date.parse(cache.fetchedAt||"")<12*60*60*1000;
  let csv=fresh?cache.csv:"";
  if(!csv){
@@ -68,18 +58,15 @@ async function loadOlympusJournal(refresh=false){
   else{
    csv=await response.text();
    const required=["date","league","market","matchup","model_prob","result","units_won"];
-   const header=csv.split(/\\r?\\n/,1)[0]||"";
+   const header=csv.split(/\r?\n/,1)[0]||"";
    if(required.some(k=>!header.split(",").includes(k)))throw Error("Формат Olympus CSV не совпал с опубликованной схемой; импорт остановлен.");
-   await put(OLYMPUS_PATH,JSON.stringify({fetchedAt:new Date().toISOString(),csv}),{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN,addRandomSuffix:false,allowOverwrite:true,contentType:"application/json"});
+   await writeQbaCache(OLYMPUS_PATH,{fetchedAt:new Date().toISOString(),csv});
   }
  }
  return runOlympusJournal(csv);
 }
 async function loadFootInsights(refresh=false){
- let cache=null;
- if(!refresh){
-  try{const b=await get(FOOTINSIGHTS_PATH,{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN});if(b)cache=JSON.parse(await new Response(b.stream).text());}catch(e){if(!/not found|does not exist|404/i.test(String(e?.message||e)))throw e;}
- }
+ let cache=refresh?null:await readQbaCacheJson(FOOTINSIGHTS_PATH);
  const fresh=cache?.csv&&Date.now()-Date.parse(cache.fetchedAt||"")<12*60*60*1000;
  let csv=fresh?cache.csv:"",error=null;
  if(!csv){
@@ -87,10 +74,10 @@ async function loadFootInsights(refresh=false){
    const response=await fetch(FOOTINSIGHTS_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"}});
    if(!response.ok)throw Error("FootInsights CSV HTTP "+response.status);
    csv=await response.text();
-   const header=csv.split(/\\r?\\n/,1)[0]||"";
+   const header=csv.split(/\r?\n/,1)[0]||"";
    const required=["kickoff_utc","home_team","away_team","market","predicted","actual","p_home","p_draw","p_away","correct"];
    if(required.some(k=>!header.split(",").includes(k)))throw Error("FootInsights CSV schema mismatch");
-   await put(FOOTINSIGHTS_PATH,JSON.stringify({fetchedAt:new Date().toISOString(),csv}),{access:"private",token:process.env.BLOB_READ_WRITE_TOKEN,addRandomSuffix:false,allowOverwrite:true,contentType:"application/json"});
+   await writeQbaCache(FOOTINSIGHTS_PATH,{fetchedAt:new Date().toISOString(),csv});
   }catch(e){error=String(e?.message||e);csv=cache?.csv||"";}
  }
  return {csv,error,sourceUrl:FOOTINSIGHTS_URL};
