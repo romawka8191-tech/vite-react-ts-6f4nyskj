@@ -1,3 +1,3 @@
 Trigger a full paper-only upstream engine replay against the current main revision after the PostgreSQL storage migration.
 No model weights or evaluation thresholds are modified.
-\nCurrent-main replay after QBA PostgreSQL and multi-sport coordinator readiness fixes; model weights unchanged.\n
+\nCurrent-main replay after QBA PostgreSQL and multi-sport coordinator readiness fixes; model weights unchanged.\n\nCurrent-main validation after PostgreSQL workflow diagnostics update.\n
