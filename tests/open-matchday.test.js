@@ -164,9 +164,9 @@ test("cached quotes link to both independent OpenMatchday and live Scout fixture
     { eventId: "odds-002", sportKey: "soccer_epl", home: "Arsenal", away: "Chelsea", commenceTime: "2026-12-24T19:00:00.000Z", selection: "Arsenal", checkedAt: "2026-12-23T08:00:00Z", quoteSet: [{ book: "Book B", odds: 2.0, updatedAt: "2026-12-23T07:59:00Z" }] },
   ], events);
   assert.equal(result.rows.length, 2);
-  assert.deepEqual(result.rows.map(x => x.provider), ["the-odds-api", "open-matchday"]);
-  assert.equal(result.rows[0].eventId, "odds-002");
-  assert.equal(result.rows[1].eventId, "omd-001");
+  assert.deepEqual(result.rows.map(x => x.provider), ["open-matchday", "the-odds-api"]);
+  assert.equal(result.rows[0].eventId, "omd-001");
+  assert.equal(result.rows[1].eventId, "odds-002");
   assert.equal(result.diagnostics.linkedQuoteRows, 2);
   assert.equal(result.diagnostics.unmatchedQuoteRows, 0);
 });
