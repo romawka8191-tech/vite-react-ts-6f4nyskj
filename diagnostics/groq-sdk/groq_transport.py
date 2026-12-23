@@ -4,7 +4,8 @@ from __future__ import annotations
 import time
 from groq import Groq, APIConnectionError, APIStatusError
 
-BASE_URL = "https://api.groq.com/openai/v1"
+# The official Groq SDK appends /openai/v1 to this host root automatically.
+BASE_URL = "https://api.groq.com"
 MODEL = "qwen/qwen3.8-27b"
 
 
@@ -16,7 +17,7 @@ def call_groq(api_key: str, messages: list[dict], timeout: int, seed: int, base_
     """
     client = Groq(
         api_key=api_key,
-        base_url=base_url.rstrip("/") + "/",
+        base_url=base_url.rstrip("/"),
         timeout=timeout,
         max_retries=0,
     )
@@ -59,9 +60,6 @@ def call_groq(api_key: str, messages: list[dict], timeout: int, seed: int, base_
                         body_text = ""
                 if not body_text:
                     body_text = str(exc)[:1200]
-
-                # Retry only transient API statuses. In particular, do not retry
-                # 401/403 (including Cloudflare 1010), 404, or model validation errors.
                 if status_code in (429, 500, 502, 503, 504) and attempt < max_retries:
                     retry_after = headers.get("retry-after") or headers.get("Retry-After")
                     delay = float(retry_after) if retry_after and retry_after.replace(".", "", 1).isdigit() else min(60, 2 ** (attempt + 1))
