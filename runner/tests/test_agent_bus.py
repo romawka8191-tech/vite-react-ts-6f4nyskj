@@ -273,7 +273,12 @@ class AgentBusTests(unittest.TestCase):
             "independentForecasts": 0,
         }
         bus = build_agent_bus(
-            {"agents": {}},
+            {"agents": {"multi_sport_odds": {
+                "agentName": "Multi-Sport Data Agent",
+                "status": "executed",
+                "singleResponsibility": "multi-sport market calibration",
+                "output": specialist,
+            }}},
             {"runId": "multisport-separate-benchmark"},
             specialist_results={"multi_sport_odds": specialist},
             sources=sources,
@@ -281,6 +286,8 @@ class AgentBusTests(unittest.TestCase):
         nodes = {node["nodeId"]: node for node in bus["nodes"]}
         self.assertEqual(nodes["specialist:multi_sport_odds"]["readinessMode"], "ready")
         self.assertEqual(nodes["specialist:multi_sport_odds"]["dependsOn"], ["run:shared_dataset"])
+        self.assertEqual(nodes["agent:multi_sport_odds"]["readinessMode"], "ready")
+        self.assertEqual(nodes["agent:multi_sport_odds"]["dependsOn"], ["run:shared_dataset"])
         self.assertEqual(nodes["source:multi_sport_odds"]["readinessMode"], "blocked")
         self.assertTrue(nodes["specialist:multi_sport_odds"]["resultAvailable"])
         self.assertFalse(nodes["specialist:multi_sport_odds"]["output"]["sourceActorExecuted"])
