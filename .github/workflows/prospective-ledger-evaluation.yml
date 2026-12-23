@@ -3,7 +3,7 @@ name: QBA Prospective Ledger Evaluation
 on:
   workflow_dispatch:
   schedule:
-    - cron: "43 */6 * * *"
+    - cron: "0 10,22 * * *"
   push:
     branches: [main]
     paths:
