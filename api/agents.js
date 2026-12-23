@@ -32,9 +32,9 @@ async function read(){
   if(stored?.state&&typeof stored.state==="object")return {...fresh(),...stored.state,daily:stored.state.daily||{day:day(),calls:0},results:stored.state.results||{},scoreChecks:stored.state.scoreChecks||{},scrapers:stored.state.scrapers||{}};
   // One-time recovery path: if the primary database has no state yet, try the legacy Blob.
   try{const b=await get(PATH,{access:"private",token:token()});if(!b)return fresh();const x=JSON.parse(await new Response(b.stream).text());return {...fresh(),...x,daily:x.daily||{day:day(),calls:0},results:x.results||{},scoreChecks:x.scoreChecks||{},scrapers:x.scrapers||{}}}
-  catch(e){if(/not found|does not exist|404|quota|suspend|limit/i.test(String(e?.message||e)))return fresh();throw e}
+  catch(e){console.warn("QBA legacy Blob recovery unavailable; primary PostgreSQL remains authoritative:",String(e?.message||e));return fresh()}
 }
-async function write(s){s.updatedAt=new Date().toISOString();const saved=await writeQbaAgentState(s,0);if(!saved?.ok)throw new Error("QBA_PRIMARY_STATE_WRITE_FAILED")}
+async function write(s){s.updatedAt=new Date().toISOString();const saved=await writeQbaAgentState(s,Number(s._qbaRevision||0));if(!saved?.ok)throw new Error("QBA_PRIMARY_STATE_WRITE_FAILED");s._qbaRevision=Number(saved.revision||1)}
 function reset(s){if(s.daily.day!==day()){s.daily={day:day(),calls:0};s.quotaStop=false}}
 async function api(s,url,kind="scout"){
   reset(s);
@@ -389,7 +389,7 @@ async function execute(trigger){
 export default async function handler(req,res){
  res.setHeader("Cache-Control","no-store");
  try{
-  if(req.method==="GET"&&req.query?.status==="1"){const [s,runner]=await Promise.all([read(),loadRunnerTelemetry()]);const state=pub(s);state.pythonRunnerAt=runner?.runAt||null;state.engineAgentTeam=runner?.engineAgentTeam||null;state.quantumMasterModel=runner?.quantumMasterModel||null;state.agentBus=runner?.agentBus||null;state.researchRegistry=runner?.researchRegistry||null;return res.status(200).json({ok:true,state})}
+  if(req.method==="GET"&&req.query?.status==="1"){const [s,runner]=await Promise.all([read(),loadRunnerTelemetry()]);const state=pub(s);state.pythonRunnerAt=runner?.runAt||null;state.engineAgentTeam=runner?.engineAgentTeam||null;state.quantumMasterModel=runner?.quantumMasterModel||null;state.agentBus=runner?.agentBus||null;state.researchRegistry=runner?.researchRegistry||null;return res.status(200).json({ok:true,storageBackend:"supabase-postgres",state})}
   if(req.method==="GET"&&req.query?.ledgerKind){const secret=process.env.CRON_SECRET;const authorizedBySecret=isAuthorizedLedgerExport(req,secret);const authorizedByGitHubOidc=authorizedBySecret?false:await isAuthorizedGitHubActionsOidc(req);if(!authorizedBySecret&&!authorizedByGitHubOidc)return res.status(401).json({ok:false,error:"Unauthorized"});const page=await exportLedgerPage({kind:String(req.query.ledgerKind),cursor:typeof req.query.cursor==="string"?req.query.cursor:undefined,limit:req.query.limit,storage:createQbaForecastStorage()});return res.status(200).json({ok:true,...page})}
   const secret=process.env.CRON_SECRET;const cron=!!secret&&req.headers.authorization==="Bearer "+secret;
   const origin=req.headers.origin;const manual=req.method==="POST"&&(origin==="https://quantum-betting-analytics.vercel.app"||/^https?:\/\/localhost(?::\d+)?$/.test(origin||""));
