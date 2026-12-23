@@ -68,6 +68,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     steps:
       - name: Checkout QBA
         uses: actions/checkout@v4
@@ -156,7 +157,7 @@ jobs:
         run: |
           set -euo pipefail
           BASE_URL="${QBA_FORECAST_EXPORT_URL:-https://quantum-betting-analytics.vercel.app/api/agents}"
-          if [ -n "${QBA_FORECAST_EXPORT_TOKEN:-}" ]; then
+          if [ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] && [ -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ] || [ -n "${QBA_FORECAST_EXPORT_TOKEN:-}" ]; then
             python runner/export_prospective_forecasts.py --base-url "$BASE_URL" --out runner/prospective_forecast_evaluation.json
           else
             python - <<'PY'
@@ -165,7 +166,7 @@ jobs:
           Path("runner/prospective_forecast_evaluation.json").write_text(
               json.dumps({
                   "status": "unavailable",
-                  "reason": "QBA_FORECAST_EXPORT_TOKEN is not configured; no prospective ledger data was read.",
+                  "reason": "GitHub Actions OIDC and the legacy export token are unavailable; no prospective ledger data was read.",
                   "forecastRecords": 0,
                   "validProspectiveForecasts": 0,
                   "settledForecasts": 0,
@@ -179,7 +180,7 @@ jobs:
               }, ensure_ascii=False, indent=2) + "\n",
               encoding="utf-8",
           )
-          print("Prospective ledger explicitly marked unavailable: export token is not configured.")
+          print("Prospective ledger explicitly marked unavailable: no export authentication method is available.")
           PY
           fi
       - name: Upload separate prospective ledger evaluation
