@@ -7,6 +7,8 @@ on:
     paths:
       - "qba-backup-trigger.txt"
       - "runner/backup_primary_database.py"
+      - "api/agents.js"
+      - "lib/qba-primary-storage.js"
       - ".github/workflows/qba-primary-backup.yml"
   workflow_dispatch:
 permissions:
