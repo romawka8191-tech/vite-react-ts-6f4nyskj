@@ -235,7 +235,7 @@ jobs:
               }
           }
           Path("runner/prospective_forecast_evaluation.json").write_text(
-              json.dumps(report, ensure_ascii=False, indent=2) + "\\n",
+              json.dumps(report, ensure_ascii=False, indent=2) + "\n",
               encoding="utf-8",
           )
           print(json.dumps({"status": report["status"], "reason": report["reason"], "paperOnly": True}))
