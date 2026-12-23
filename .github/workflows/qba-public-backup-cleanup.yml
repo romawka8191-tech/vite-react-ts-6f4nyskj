@@ -1,0 +1,50 @@
+name: QBA Public Backup Cleanup
+on:
+  push:
+    branches: [main]
+    paths:
+      - "qba-backup-cleanup.txt"
+permissions:
+  actions: write
+  contents: write
+jobs:
+  remove-public-plaintext-backups:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cancel backup runs and remove public snapshots and artifacts
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
+              owner, repo, workflow_id: "qba-primary-backup.yml", per_page: 100
+            });
+            for (const run of runs) {
+              if (run.status !== "completed") {
+                try {
+                  await github.rest.actions.cancelWorkflowRun({ owner, repo, run_id: run.id });
+                  core.info(`Canceled backup run ${run.id}`);
+                } catch (error) {
+                  core.warning(`Could not cancel run ${run.id}: ${error.message}`);
+                }
+              }
+            }
+            try {
+              await github.rest.git.deleteRef({ owner, repo, ref: "heads/qba-backups" });
+              core.info("Deleted public qba-backups branch");
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              core.info("qba-backups branch already absent");
+            }
+            const artifacts = await github.paginate(github.rest.actions.listArtifactsForRepo, {
+              owner, repo, per_page: 100
+            });
+            let deleted = 0;
+            for (const artifact of artifacts) {
+              if (artifact.name.startsWith("qba-primary-database-backup-")) {
+                await github.rest.actions.deleteArtifact({ owner, repo, artifact_id: artifact.id });
+                deleted += 1;
+              }
+            }
+            core.info(`Deleted ${deleted} public plaintext backup artifact(s)`);
