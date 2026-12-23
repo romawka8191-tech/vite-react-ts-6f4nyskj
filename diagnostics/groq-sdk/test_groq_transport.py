@@ -41,7 +41,7 @@ class GroqTransportTests(unittest.TestCase):
         self.server = HTTPServer(("127.0.0.1", 0), Handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
-        self.base_url = f"http://127.0.0.1:{self.server.server_port}/v1"
+        self.base_url = f"http://127.0.0.1:{self.server.server_port}"
 
     def tearDown(self):
         self.server.shutdown()
@@ -49,16 +49,17 @@ class GroqTransportTests(unittest.TestCase):
         self.server.server_close()
 
     def test_sdk_success_and_request_shape(self):
-        result = call_groq("local-test-key", [{"role": "user", "content": "test"}], 5, 123,
-                           base_url=self.base_url, max_retries=0)
-        raw, usage, attempts, response_id = result
+        raw, usage, attempts, response_id = call_groq(
+            "local-test-key", [{"role": "user", "content": "test"}], 5, 123,
+            base_url=self.base_url, max_retries=0
+        )
         self.assertEqual(json.loads(raw), {"ok": True})
         self.assertEqual(usage["total_tokens"], 30)
         self.assertEqual(attempts, 1)
         self.assertEqual(response_id, "chatcmpl-test")
         self.assertEqual(Handler.seen[0]["auth"], "Bearer local-test-key")
         self.assertEqual(Handler.seen[0]["body"]["model"], MODEL)
-        self.assertEqual(Handler.seen[0]["path"], "/v1/chat/completions")
+        self.assertEqual(Handler.seen[0]["path"], "/openai/v1/chat/completions")
 
     def test_403_cloudflare_1010_is_reported_and_not_retried(self):
         Handler.status = 403
