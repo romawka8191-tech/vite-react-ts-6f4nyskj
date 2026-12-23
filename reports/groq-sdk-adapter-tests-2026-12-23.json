@@ -1,19 +1,35 @@
 {
   "date": "2026-12-23",
   "workflow": "Groq SDK adapter unit tests",
-  "run_id": 51336060364,
-  "commit": "d652c8068cd0d3ebc85c22eb67eb8480ceeb5064",
-  "conclusion": "success",
-  "sdk": "groq==1.7.0",
-  "tests": {
-    "passed": 2,
-    "failed": 0,
-    "total": 2,
-    "details": [
-      "Successful SDK call uses the official /openai/v1/chat/completions path and preserves authorization, model, usage, and response ID.",
-      "Cloudflare 403/1010 is reported with the cf-ray ID and is not retried."
-    ]
+  "latest_verified_run": {
+    "run_id": 51336763615,
+    "run_url": "https://github.com/romawka8191-tech/vite-react-ts-6f4nyskj/actions/runs/51336763615",
+    "commit": "ef5393d2b36a7ef4a6055b1eed7b61500c488e8b",
+    "conclusion": "success",
+    "runner": "GitHub-hosted Ubuntu 26.04, Azure eastus",
+    "python": "3.12.16",
+    "sdk": "groq==1.7.0",
+    "job_id": 158597538056,
+    "tests": {
+      "passed": 2,
+      "failed": 0,
+      "total": 2,
+      "details": [
+        "SDK success path: expected /openai/v1/chat/completions request, bearer authorization, model, usage, and response ID verified against a local mock server.",
+        "Cloudflare 403/error 1010: cf-ray surfaced and no retry performed."
+      ]
+    },
+    "log_verification": "Fetched raw GitHub Actions job log; both named tests passed; unittest reported Ran 2 tests ... OK."
+  },
+  "prior_run": {
+    "run_id": 51336060364,
+    "commit": "d652c8068cd0d3ebc85c22eb67eb8480ceeb5064",
+    "conclusion": "success"
   },
   "no_valid_api_key_used": true,
-  "scope_limit": "Adapter unit tests against a local mock HTTP server. No real user key, no inference call, and no A/B experiment."
+  "no_real_inference_request": true,
+  "experiment_status": "NOT RUN: 0 valid model responses; the 72-call A/B experiment has not been executed.",
+  "dry_run_status": "Previously passed locally with a temporary import stub for the SDK; it planned 72 requests, made 0 API requests, and did not test live inference.",
+  "scope_limit": "This CI workflow runs only the two Groq transport adapter unit tests. It does not execute the A/B runner, call the live Groq API, or validate the user's network/organization quota.",
+  "next_blocker": "A new Groq API key must be created and entered locally through the supplied PowerShell launcher; do not paste it into chat. A 72-request run additionally requires sufficient remaining organization quota."
 }
