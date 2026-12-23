@@ -6,6 +6,7 @@ import { chooseScoutSport } from "../lib/scout-priority.js";
 import { fetchLatestOpenMatchdaySnapshot, linkCachedQuotesToOpenMatchdayEvents } from "../lib/open-matchday.js";
 import { exportLedgerPage, isAuthorizedLedgerExport } from "../lib/forecast-export.js";
 import { isAuthorizedGitHubActionsOidc } from "../lib/github-actions-oidc.js";
+import { readQbaAgentState, writeQbaAgentState, createQbaForecastStorage } from "../lib/qba-primary-storage.js";
 import { analyzeH2H } from "./quant.js";
 import { buildHistoricalSample } from "./historical-sample.js";
 import { runTipsAuditBenchmark } from "./external-benchmark.js";
@@ -27,10 +28,13 @@ const day=()=>new Date().toISOString().slice(0,10);
 const fresh=()=>({version:2,catalog:null,cursor:0,priorityCursor:0,priorityBurst:0,daily:{day:day(),calls:0},runs:[],candidates:[],rejected:[],results:{},scoreChecks:{},lastRun:null,lastError:null,scrapers:{},forecastJournalSummary:null});
 const token=()=>process.env.BLOB_READ_WRITE_TOKEN;
 async function read(){
+  const stored=await readQbaAgentState();
+  if(stored?.state&&typeof stored.state==="object")return {...fresh(),...stored.state,daily:stored.state.daily||{day:day(),calls:0},results:stored.state.results||{},scoreChecks:stored.state.scoreChecks||{},scrapers:stored.state.scrapers||{}};
+  // One-time recovery path: if the primary database has no state yet, try the legacy Blob.
   try{const b=await get(PATH,{access:"private",token:token()});if(!b)return fresh();const x=JSON.parse(await new Response(b.stream).text());return {...fresh(),...x,daily:x.daily||{day:day(),calls:0},results:x.results||{},scoreChecks:x.scoreChecks||{},scrapers:x.scrapers||{}}}
-  catch(e){if(/not found|does not exist|404/i.test(String(e?.message||e)))return fresh();throw e}
+  catch(e){if(/not found|does not exist|404|quota|suspend|limit/i.test(String(e?.message||e)))return fresh();throw e}
 }
-async function write(s){s.updatedAt=new Date().toISOString();await put(PATH,JSON.stringify(s),{access:"private",token:token(),addRandomSuffix:false,allowOverwrite:true,contentType:"application/json"})}
+async function write(s){s.updatedAt=new Date().toISOString();const saved=await writeQbaAgentState(s,0);if(!saved?.ok)throw new Error("QBA_PRIMARY_STATE_WRITE_FAILED")}
 function reset(s){if(s.daily.day!==day()){s.daily={day:day(),calls:0};s.quotaStop=false}}
 async function api(s,url,kind="scout"){
   reset(s);
@@ -275,7 +279,7 @@ async function execute(trigger){
     ?linkCachedQuotesToOpenMatchdayEvents(cached.quoteRows,openMatchday.events)
     :{rows:cached.quoteRows,diagnostics:{inputQuoteRows:cached.quoteRows.length,linkedQuoteRows:0,unmatchedQuoteRows:0}};
   try{
-   const journal=await registerIndependentForecasts({
+   const journal=await registerIndependentForecasts({ storage:createQbaForecastStorage(),
     events:forecastEvents,
     candidates:s.candidates||[],
     historicalResults,
