@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install pinned official Groq SDK
-        run: python -m pip install --disable-pip-version-check -r requirements.txt
+        run: python -m pip install --disable-pip-version-check -r diagnostics/groq-sdk/requirements.txt
       - name: Run adapter tests
         working-directory: diagnostics/groq-sdk
         run: python -m unittest -v test_groq_transport.py
