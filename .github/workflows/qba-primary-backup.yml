@@ -49,7 +49,11 @@ jobs:
             --passphrase "$QBA_BACKUP_ENCRYPTION_KEY" \
             --output /tmp/qba-primary-backup.gpg /tmp/qba-primary-backup.tar.gz
           sha256sum /tmp/qba-primary-backup.gpg > /tmp/qba-primary-backup.gpg.sha256
-          rm -rf /tmp/qba-primary-backup /tmp/qba-primary-backup.tar.gz
+          gpg --batch --yes --pinentry-mode loopback --decrypt \\
+            --passphrase "$QBA_BACKUP_ENCRYPTION_KEY" \\
+            --output /tmp/qba-backup-verify.tar.gz /tmp/qba-primary-backup.gpg
+          tar -tzf /tmp/qba-backup-verify.tar.gz >/dev/null
+          rm -rf /tmp/qba-primary-backup /tmp/qba-primary-backup.tar.gz /tmp/qba-backup-verify.tar.gz
       - name: Upload encrypted independent backup artifact
         uses: actions/upload-artifact@v4
         with:
