@@ -290,7 +290,7 @@ class AgentBusTests(unittest.TestCase):
         self.assertEqual(nodes["agent:multi_sport_odds"]["dependsOn"], ["run:shared_dataset"])
         self.assertEqual(nodes["source:multi_sport_odds"]["readinessMode"], "blocked")
         self.assertTrue(nodes["specialist:multi_sport_odds"]["resultAvailable"])
-        self.assertFalse(nodes["specialist:multi_sport_odds"]["output"]["sourceActorExecuted"])
+        self.assertTrue(any("docs-only Apify Actor" in note for note in nodes["specialist:multi_sport_odds"]["notes"]))
         self.assertFalse(bus["executionEnabled"])
         self.assertFalse(bus["realMoneyExecution"])
 
