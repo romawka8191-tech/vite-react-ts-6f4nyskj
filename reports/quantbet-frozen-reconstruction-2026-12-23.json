@@ -1,0 +1,93 @@
+{
+  "date": "2026-12-23",
+  "scope": "Isolated diagnostic branch only; no production files changed.",
+  "benchmark": {
+    "upstreamRepository": "aykan2004/quantbet",
+    "upstreamCommit": "a0c232493f9946d1795cca8af1bf8eff89180172",
+    "qbaAuditCommit": "e05195321837e56263464b17cc7b573d3a0f9a39",
+    "trainingRows": 4519,
+    "trainingSeed": 42,
+    "trainingCsvSha256": "946a85765810f8cb4ac0dbe312ff6",
+    "expectedWeightsSha256": "7793f1ff115925238d5c97aaf5d8adb08491ba0af84582a5133649f280e17cf2",
+    "expectedMappingsSha256": "21586c513b1916b90718364fde86d8e88ba4f1c9f0dfb86c253302207c62650b"
+  },
+  "testedRebuilds": [
+    {
+      "runId": 51341724677,
+      "artifactId": 17666582395,
+      "commit": "0ee15e0513ce8c6e50ff931a39328962f9d33608",
+      "python": "3.11.18",
+      "torch": "2.16.0+cpu",
+      "numpy": "2.4.6",
+      "pandas": "3.1.2",
+      "weightsSha256": "8f5cbf1275b04febad1a59b33e6418526e62339ce12badb2a435f79c9fbd9cd4",
+      "mappingsSha256": "5b3cf911bef0466a5ff554fac01310edcc7cf1bd4ad3ff8b44fc63fca85eaf5c",
+      "matchesExpected": {
+        "weights": false,
+        "mappings": false
+      },
+      "result": "CI success; candidate generated and retained as diagnostic artifact."
+    },
+    {
+      "runId": 51342605046,
+      "artifactId": 17665887879,
+      "commit": "ea3164606ea15a4ea90673f20aa808034f275452",
+      "python": "3.11.18",
+      "torch": "2.10.0+cpu",
+      "numpy": "2.3.5",
+      "pandas": "2.2.3",
+      "weightsSha256": "52b556af1cb7d40d10a30cffc102b91869d9aef58a2b7c4ece84ecd64e2f4683",
+      "mappingsSha256": "6aa18c06ef94992c5749c6b7554155094d4435c8c90a47da666378f004aac858",
+      "matchesExpected": {
+        "weights": false,
+        "mappings": false
+      },
+      "result": "CI success; candidate generated and retained as diagnostic artifact."
+    },
+    {
+      "runId": 51342995357,
+      "artifactId": 17667470441,
+      "commit": "242638122ff378297d669a33464c66a2745bb842",
+      "python": "3.11.18",
+      "torch": "2.9.1+cpu",
+      "numpy": "1.26.4",
+      "pandas": "2.2.3",
+      "weightsSha256": "52b556af1cb7d40d10a30cffc102b91869d9aef58a2b7c4ece84ecd64e2f4683",
+      "mappingsSha256": "6aa18c06ef94992c5749c6b7554155094d4435c8c90a47da666378f004aac858",
+      "matchesExpected": {
+        "weights": false,
+        "mappings": false
+      },
+      "result": "CI success; same binary hashes as the PyTorch 2.10 run."
+    }
+  ],
+  "commonChecks": {
+    "trainingCsvHashMatchedAllRuns": true,
+    "trainValidationTestRows": [
+      2751,
+      318,
+      853
+    ],
+    "testAccuracy": 0.5017585158348083,
+    "rawLogLoss": 1.0213463306427002,
+    "calibratedLogLoss": 1.0213042497634888,
+    "rawBrier": 0.6137689352035522,
+    "calibratedBrier": 0.6137455701828003,
+    "interpretation": "Training metrics closely match the archived PIT audit, but byte-exact weights and mappings do not. Similar metrics are not proof of frozen model identity."
+  },
+  "production": {
+    "changed": false,
+    "latestDeploymentStatus": "READY",
+    "lastLiveReadAtUtc": "2026-12-23T12:00:53.244Z",
+    "forecastRegistrarStatus": "blocked_model_identity",
+    "configuredWeightsShaPrefix": "0b10b74a",
+    "requiredWeightsShaPrefix": "7793f1ff",
+    "publishedForecasts": 0,
+    "shield": "blocked",
+    "realMoneyExecution": false,
+    "runtimeErrorsLastHour": 0
+  },
+  "conclusion": "The original expected checkpoint has not been recovered. None of the tested retrains may replace the frozen model. The only verified exact binary source located so far is the prior Vercel Stage-3 sandbox snapshot, which is stopped and would require an explicitly approved restore if no independent archived artifact can be recovered.",
+  "nextStep": "Recover the exact original weights.pth and mappings.json from the prior Vercel sandbox/snapshot or another historical binary archive, verify both complete SHA-256 values, then regenerate and verify the runtime/support bundle. Do not relax the model identity guard.",
+  "noSecretsIncluded": true
+}
