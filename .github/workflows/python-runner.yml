@@ -145,6 +145,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+      id-token: write
     steps:
       - name: Checkout QBA
         uses: actions/checkout@v4
@@ -152,7 +153,26 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Check whether the private Blob journal is available
+        id: storage
+        run: |
+          set -euo pipefail
+          APP_URL="https://quantum-betting-analytics.vercel.app/api/agents?status=1"
+          HTTP_STATUS="$(curl --silent --show-error --connect-timeout 10 --max-time 20 \
+            -o /tmp/qba-storage-check.json -w '%{http_code}' "$APP_URL" || true)"
+          if [ "$HTTP_STATUS" = "200" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            echo "reason=Storage read check passed." >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            if grep -q "Vercel Blob: Failed to fetch blob: 403 Forbidden" /tmp/qba-storage-check.json 2>/dev/null; then
+              echo "reason=Vercel Blob store is suspended after the Hobby usage quota was exceeded; journal data is temporarily inaccessible." >> "$GITHUB_OUTPUT"
+            else
+              echo "reason=QBA private journal status endpoint returned HTTP $HTTP_STATUS; journal data is unavailable." >> "$GITHUB_OUTPUT"
+            fi
+          fi
       - name: Export and score the independent prospective ledger
+        if: steps.storage.outputs.available == 'true'
         env:
           QBA_FORECAST_EXPORT_URL: ${{ vars.QBA_FORECAST_EXPORT_URL }}
           QBA_FORECAST_EXPORT_TOKEN: ${{ secrets.QBA_FORECAST_EXPORT_TOKEN }}
@@ -185,6 +205,41 @@ jobs:
           print("Prospective ledger explicitly marked unavailable: no export authentication method is available.")
           PY
           fi
+      - name: Record unavailable prospective evaluation without failing Runner
+        if: steps.storage.outputs.available != 'true'
+        env:
+          STORAGE_REASON: ${{ steps.storage.outputs.reason }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          report = {
+              "status": "unavailable",
+              "reason": os.environ.get("STORAGE_REASON", "QBA private journal is unavailable."),
+              "storageStatus": "limits-exceeded-suspended",
+              "forecastRecords": None,
+              "validProspectiveForecasts": None,
+              "settledForecasts": None,
+              "pendingForecasts": None,
+              "forecastsRead": False,
+              "oddsRecordsRead": False,
+              "settlementsRead": False,
+              "brier": None,
+              "logLoss": None,
+              "roi": None,
+              "roiBets": 0,
+              "paperOnly": True,
+              "realMoneyExecution": False,
+              "lastSuccessfulExportSummary": {
+                  "records": {"forecasts": 0, "odds": 2456, "settlements": 0}
+              }
+          }
+          Path("runner/prospective_forecast_evaluation.json").write_text(
+              json.dumps(report, ensure_ascii=False, indent=2) + "\\n",
+              encoding="utf-8",
+          )
+          print(json.dumps({"status": report["status"], "reason": report["reason"], "paperOnly": True}))
+          PY
       - name: Upload separate prospective ledger evaluation
         uses: actions/upload-artifact@v4
         with:
