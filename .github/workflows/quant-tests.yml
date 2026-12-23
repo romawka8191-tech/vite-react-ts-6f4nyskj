@@ -23,3 +23,5 @@ jobs:
           python-version: "3.12"
       - name: Test runner and prospective evaluator
         run: python -m unittest discover -s runner/tests -v
+      - name: Verify the exact frozen QuantBet PIT checkpoint and runtime bundle
+        run: python runner/verify_quantbet_frozen_bundle.py
