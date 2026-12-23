@@ -2,11 +2,14 @@ name: QBA Prospective Ledger Evaluation
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "43 */6 * * *"
   push:
     branches: [main]
     paths:
       - "api/agents.js"
       - "lib/github-actions-oidc.js"
+      - "lib/open-matchday.js"
       - "runner/export_prospective_forecasts.py"
       - "runner/evaluate_prospective_forecasts.py"
       - "runner/attach_prospective_evaluation.py"
@@ -37,6 +40,7 @@ jobs:
           python-version: "3.12"
 
       - name: Refresh paper-only Scout and ForecastRegistrar
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -euo pipefail
           APP_URL="https://quantum-betting-analytics.vercel.app/api/agents"
@@ -74,7 +78,7 @@ jobs:
         run: |
           set -euo pipefail
           BASE_URL="${QBA_FORECAST_EXPORT_URL:-https://quantum-betting-analytics.vercel.app/api/agents}"
-          python runner/export_prospective_forecasts.py --base-url "$BASE_URL" --out runner/prospective_forecast_evaluation.json
+          python runner/export_prospective_forecasts.py --base-url "$BASE_URL" --limit 50 --out runner/prospective_forecast_evaluation.json
 
       - name: Upload prospective ledger evaluation
         uses: actions/upload-artifact@v4
