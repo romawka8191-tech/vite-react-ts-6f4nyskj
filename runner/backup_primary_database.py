@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -60,7 +61,7 @@ def main() -> None:
             files[path.name] = {"sha256": sha(path), "bytes": path.stat().st_size}
     manifest = {
         "schemaVersion": 1,
-        "createdAt": os.environ.get("GITHUB_RUN_STARTED_AT") or None,
+        "createdAt": datetime.now(timezone.utc).isoformat(),
         "source": "QBA primary PostgreSQL via authenticated API",
         "mode": "paper_research_only",
         "executionEnabled": False,
