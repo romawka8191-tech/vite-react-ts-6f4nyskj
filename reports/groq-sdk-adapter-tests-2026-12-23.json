@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-23",
+  "workflow": "Groq SDK adapter unit tests",
+  "run_id": 51336060364,
+  "commit": "d652c8068cd0d3ebc85c22eb67eb8480ceeb5064",
+  "conclusion": "success",
+  "sdk": "groq==1.7.0",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "details": [
+      "Successful SDK call uses the official /openai/v1/chat/completions path and preserves authorization, model, usage, and response ID.",
+      "Cloudflare 403/1010 is reported with the cf-ray ID and is not retried."
+    ]
+  },
+  "no_valid_api_key_used": true,
+  "scope_limit": "Adapter unit tests against a local mock HTTP server. No real user key, no inference call, and no A/B experiment."
+}
