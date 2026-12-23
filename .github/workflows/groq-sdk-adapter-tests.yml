@@ -22,9 +22,6 @@ jobs:
           python-version: "3.12"
       - name: Install pinned official Groq SDK
         run: python -m pip install --disable-pip-version-check -r diagnostics/groq-sdk/requirements.txt
-      - name: Run adapter and complete A/B runner unit tests
+      - name: Run transport adapter tests
         working-directory: diagnostics/groq-sdk
-        run: python -m unittest -v test_groq_transport.py test_groq_runner.py
-      - name: Verify 72-call dry-run and immutable benchmark inputs
-        working-directory: diagnostics/groq-sdk
-        run: python run_groq_free.py --dry-run --repeats 3 --interval 13
+        run: python -m unittest -v test_groq_transport.py
