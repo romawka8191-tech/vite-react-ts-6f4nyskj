@@ -61,6 +61,7 @@ jobs:
             fi
           fi
 
+      # Run on explicit dispatch, scheduled refresh, or the tagged paper refresh commit.
       - name: Refresh paper-only Scout and ForecastRegistrar
         if: steps.storage.outputs.available == 'true' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || contains(github.event.head_commit.message, '[qba-paper-refresh]'))
         run: |
