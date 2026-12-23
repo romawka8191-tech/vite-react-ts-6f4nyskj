@@ -288,7 +288,7 @@ async function execute(trigger){
     quoteLinkDiagnostics:quoteLinks.diagnostics,
     fixtureSource,
     fixtureSourceCommit:openMatchday?.sourceCommit||null,
-    status:journal.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",
+    status:journal.status==="blocked_model_identity"?"blocked_model_identity":journal.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",
     mode:openMatchday?.events?.length?"open_matchday_quota_pause":"cached_fixture_quota_pause"
    };
    s.forecastJournalSummary={checkedAt:journalAt,cacheDiagnostics:cached.diagnostics,eventMergeDiagnostics:eventMerge.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,fixtureSource,fixtureSourceCommit:openMatchday?.sourceCommit||null,...journal};
@@ -403,7 +403,7 @@ async function execute(trigger){
     ...journal,cacheDiagnostics:cached.diagnostics,eventMergeDiagnostics:eventMerge.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,
     fixtureSource,
     fixtureSourceCommit:openMatchday?.sourceCommit||null,
-    status:journal.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",
+    status:journal.status==="blocked_model_identity"?"blocked_model_identity":journal.failed||journal.quotes.failed||journal.settlements.failed?"partial":"completed",
     mode:openMatchday?.events?.length?"open_matchday_and_cached_quotes":"current_and_cached_fixtures"
    };
    s.forecastJournalSummary={checkedAt:journalAt,cacheDiagnostics:cached.diagnostics,eventMergeDiagnostics:eventMerge.diagnostics,quoteLinkDiagnostics:quoteLinks.diagnostics,fixtureSource,fixtureSourceCommit:openMatchday?.sourceCommit||null,...journal};
