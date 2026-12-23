@@ -6,9 +6,6 @@
   "engines": {
     "node": ">=22"
   },
-  "dependencies": {
-    "@vercel/blob": "^2.3.0"
-  },
   "scripts": {
     "test": "node --test"
   }
