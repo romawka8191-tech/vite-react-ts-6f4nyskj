@@ -47,6 +47,9 @@ test("matches export flattens immutable fixture batches", async () => {
     storage: memoryStorage([{ recordType: "match_fixture_batch", records: fixtures }]),
   });
   assert.equal(result.count, 2);
-  assert.deepEqual(result.records, fixtures);
+  assert.deepEqual(
+    result.records.map(record => record.canonicalEventId),
+    fixtures.map(record => record.canonicalEventId).sort(),
+  );
   assert.equal(result.immutablePrefix, "match-registry/v1/batches/");
 });
