@@ -17,7 +17,7 @@ const base = {
   }],
 };
 
-test("reuses only future fixtures from model-supported competitions", () => {
+test("keeps every discovered fixture while restricting model quote inputs", () => {
   const result = buildCachedForecastInputs([
     base,
     { ...base, selection: "Chelsea" },
@@ -26,9 +26,10 @@ test("reuses only future fixtures from model-supported competitions", () => {
     { ...base, eventId: "unknown-league", sportKey: "soccer_unknown" },
   ], "2026-12-22T20:10:00Z");
 
-  assert.equal(result.events.length, 1);
-  assert.equal(result.events[0].eventId, "epl-001");
+  assert.equal(result.events.length, 4);
+  assert.deepEqual(new Set(result.events.map(event => event.eventId)), new Set(["epl-001", "finished", "other-sport", "unknown-league"]));
   assert.equal(result.quoteRows.length, 2);
+  assert.equal(result.diagnostics.uniqueEvents, 4);
   assert.equal(result.diagnostics.uniqueSupportedFutureEvents, 1);
   assert.equal(result.diagnostics.expiredEvents, 1);
   assert.equal(result.diagnostics.unsupportedCompetitionCandidates, 2);
