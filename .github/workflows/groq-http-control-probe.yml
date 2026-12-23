@@ -1,0 +1,161 @@
+name: Groq HTTP transport control probe
+
+on:
+  push:
+    branches:
+      - groq-http-control-probe
+    paths:
+      - .github/workflows/groq-http-control-probe.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Compare unauthenticated Groq API transports
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install official Groq SDK
+        run: python -m pip install --disable-pip-version-check groq
+
+      - name: Run transport control tests (no real API key)
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import subprocess
+          import time
+          import urllib.request
+          import urllib.error
+          import httpx
+          from groq import Groq
+
+          URL = "https://api.groq.com/openai/v1/models"
+          results = []
+
+          def selected_headers(headers):
+              names = ("server", "content-type", "cf-ray", "cf-cache-status", "cf-mitigated")
+              return {n: headers.get(n) for n in names if headers and headers.get(n)}
+
+          def classify(status, body):
+              body_l = (body or "").lower()
+              if status == 401:
+                  return "REACHED_GROQ_AUTH_LAYER"
+              if status == 403 and ("1010" in body_l or "cloudflare" in body_l):
+                  return "CLOUDFLARE_1010_BLOCK"
+              if status == 403:
+                  return "HTTP_403_OTHER"
+              if status and status < 500:
+                  return "HTTP_RESPONSE_RECEIVED"
+              return "NETWORK_OR_SERVER_FAILURE"
+
+          def save(label, status, headers, body, error=None):
+              item = {
+                  "client": label,
+                  "status": status,
+                  "classification": classify(status, body),
+                  "headers": selected_headers(headers),
+                  "body_excerpt": (body or "")[:300],
+              }
+              if error:
+                  item["error_type"] = error
+              results.append(item)
+              print(json.dumps(item, ensure_ascii=False))
+
+          # curl: no Authorization header
+          try:
+              p = subprocess.run(
+                  ["curl", "-sS", "-D", "-", "-o", "/tmp/groq-curl-body",
+                   "-w", "\\n__HTTP_STATUS__:%{http_code}",
+                   "--connect-timeout", "8", "--max-time", "18", URL],
+                  capture_output=True, text=True, timeout=22
+              )
+              raw = p.stdout
+              head = raw.split("__HTTP_STATUS__:", 1)[0]
+              status_text = raw.split("__HTTP_STATUS__:", 1)[-1].strip() if "__HTTP_STATUS__:" in raw else "000"
+              hdrs = {}
+              for line in head.splitlines():
+                  if ":" in line and not line.startswith("HTTP/"):
+                      k, v = line.split(":", 1)
+                      hdrs[k.strip().lower()] = v.strip()
+              try:
+                  status = int(status_text)
+              except ValueError:
+                  status = 0
+              try:
+                  with open("/tmp/groq-curl-body", encoding="utf-8", errors="replace") as f:
+                      body = f.read(300)
+              except OSError:
+                  body = p.stderr[:300]
+              save("curl", status, hdrs, body, None if status else "curl_exit_" + str(p.returncode))
+          except Exception as e:
+              save("curl", 0, {}, "", type(e).__name__)
+
+          # Python standard-library urllib: default Python-urllib User-Agent
+          try:
+              req = urllib.request.Request(URL)
+              try:
+                  with urllib.request.urlopen(req, timeout=18) as r:
+                      save("urllib_default", r.status, r.headers, r.read(300).decode("utf-8", "replace"))
+              except urllib.error.HTTPError as e:
+                  save("urllib_default", e.code, e.headers, e.read(300).decode("utf-8", "replace"))
+          except Exception as e:
+              save("urllib_default", 0, {}, "", type(e).__name__)
+
+          # httpx: default python-httpx User-Agent; no auth
+          try:
+              r = httpx.get(URL, timeout=18)
+              save("httpx_default", r.status_code, r.headers, r.text[:300])
+          except Exception as e:
+              save("httpx_default", 0, {}, "", type(e).__name__)
+
+          # Official Groq SDK: deliberately invalid placeholder key, never a real secret
+          try:
+              client = Groq(api_key="diagnostic-invalid-key-not-a-secret", max_retries=0, timeout=18.0)
+              try:
+                  r = client.models.list()
+                  save("official_groq_sdk", 200, {}, str(r)[:300])
+              except Exception as e:
+                  response = getattr(e, "response", None)
+                  status = getattr(e, "status_code", None) or getattr(response, "status_code", 0)
+                  headers = getattr(response, "headers", {}) if response is not None else {}
+                  body = ""
+                  if response is not None:
+                      try:
+                          body = response.text[:300]
+                      except Exception:
+                          pass
+                  save("official_groq_sdk", status or 0, headers, body, type(e).__name__)
+          except Exception as e:
+              save("official_groq_sdk", 0, {}, "", type(e).__name__)
+
+          report = {
+              "created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+              "endpoint": URL,
+              "authentication": "No real API key used; only a deliberately invalid placeholder in the SDK probe.",
+              "results": results,
+              "interpretation": {
+                  "401": "Request reached an authentication layer; transport is not blocked at Cloudflare.",
+                  "403_cloudflare_1010": "Request was blocked at the edge before normal API authentication.",
+                  "scope": "This is a GitHub-hosted runner control test, not the original Vercel lhr1 sandbox or the user's local network."
+              }
+          }
+          with open("groq-transport-probe.json", "w", encoding="utf-8") as f:
+              json.dump(report, f, ensure_ascii=False, indent=2)
+          PY
+
+      - name: Upload diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: groq-transport-probe
+          path: groq-transport-probe.json
+          if-no-files-found: warn
+          retention-days: 7
