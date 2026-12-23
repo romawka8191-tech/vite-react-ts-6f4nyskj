@@ -186,6 +186,21 @@ test("frozen inference returns a valid 1X2 vector and abstains on unsupported te
 });
 
 
+test("production registrar stays blocked on the wrong frozen checkpoint before the T-26h window", async () => {
+  const storage = new MemoryBlob();
+  const futureEvent = { ...event, commenceTime: "2026-12-26T00:00:00Z" };
+  const result = await registerIndependentForecasts({
+    events: [futureEvent],
+    now: "2026-12-24T10:00:00Z",
+    storage,
+  });
+  assert.equal(result.status, "blocked_model_identity");
+  assert.equal(result.published, 0);
+  assert.equal(result.waitingForFeatureCutoff, 1);
+  assert.equal(result.modelIdentity.verified, false);
+  assert.equal(result.modelIdentity.configuredWeightsSha256, MODEL_WEIGHTS_SHA256);
+});
+
 test("forecasts are not published before the native T-26h feature cutoff", async () => {
   const storage = new MemoryBlob();
   let modelLoaded = false;
