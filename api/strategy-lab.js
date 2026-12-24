@@ -124,8 +124,8 @@ async function readHistoricalJob(){return await readQbaCacheJson(HIST_JOB_PATH)|
 async function saveHistoricalJob(job){job.updatedAt=new Date().toISOString();await writeQbaCache(HIST_JOB_PATH,job);return job;}
 async function buildHistoricalReport(job){
  const [s,historical,tipsAudit,olympusJournal,footInsights,pythonRunner,multiSportMarketCalibration,multiSportModelTraining]=await Promise.all([
-  read(),loadHistorical(),loadTipsAudit(false),Promise.resolve(job.outputs?.olympusJournal||{status:"unavailable"}),
-  Promise.resolve(job.outputs?.footInsights||{csv:"",error:"Not imported"}),
+  read(),loadHistorical(),loadTipsAudit(false),loadOlympusJournal(false),
+  loadFootInsights(false),
   loadPythonRunner(),loadMultiSportBenchmark(),loadMultiSportModel()
  ]);
  const externalBenchmark=tipsAudit.report;
@@ -185,8 +185,8 @@ export default async function handler(req,res){
    try{
     if(stage==="historical"){const value=await loadHistorical();job.outputs.historical={source:value.source,sourceRows:value.sourceRows,eligibleRows:value.eligibleRows,eventCount:value.events?.length||0,candidateRows:value.candidates?.length||0};}
     if(stage==="tipsAudit"){const value=await loadTipsAudit(false);job.outputs.tipsAudit={status:"completed",rows:value.report?.rows??null};}
-    if(stage==="olympus"){job.outputs.olympusJournal=await loadOlympusJournal(false);}
-    if(stage==="footInsights"){const value=await loadFootInsights(false);job.outputs.footInsights={csv:value.csv||"",error:value.error||null,sourceUrl:value.sourceUrl};}
+    if(stage==="olympus"){const value=await loadOlympusJournal(false);job.outputs.olympus={status:value?.status||"loaded"};}
+    if(stage==="footInsights"){const value=await loadFootInsights(false);job.outputs.footInsights={csvAvailable:Boolean(value.csv),error:value.error||null,sourceUrl:value.sourceUrl};}
     if(stage==="final"){const report=await buildHistoricalReport(job);await writeQbaCache(HIST_REPORT_PATH,report);}
     job.stages[stage]={status:"completed",completedAt:new Date().toISOString()};
     job.stageIndex+=1;
