@@ -192,7 +192,8 @@ document.getElementById("agentDetails").onclick=e=>{const b=e.target.closest("[d
 
 const agentMeta={
  Scout:{title:"Scout",desc:"Сканирует доступные спортивные рынки и сохраняет котировки."},
- Analyst:{title:"Analyst",desc:"Сравнивает лучшие цены с рыночным консенсусом."},
+ Learning:{title:"Learning Registry",desc:"Принимает каждый обнаруженный матч, копит котировки и помечает неполные данные без исключения события."},
+ Analyst:{title:"Analyst",desc:"Сравнивает лучшие цены с рыночным консенсусом, включая частичные линии."},
  Lab:{title:"Lab",desc:"Проверяет историю, исходы и качество вероятностей."},
  Shield:{title:"Shield",desc:"Контролирует допуск. Не пропускает непроверенную стратегию."},
  Journal:{title:"Journal",desc:"Сохраняет кандидатов, решения и причины отказа."},
@@ -212,7 +213,7 @@ function statusTone(v){
 function renderLiveAgents(s){
  const run=s.lastRun||{},a=run.agents||{},root=document.getElementById("agentLiveGrid");
  if(!root)return;
- const keys=["Scout","ScraperHub","Analyst","Lab","Shield","Journal","ResultCollector","Coordinator"];
+ const keys=["Scout","ScraperHub","Learning","Analyst","Lab","Shield","Journal","ResultCollector","Coordinator"];
  root.innerHTML="";
  keys.forEach(key=>{
   const meta=agentMeta[key],item=a[key]||{},status=item.status||(key==="Lab"?s.lab?.status:null)||"not_run";
@@ -224,6 +225,7 @@ function renderLiveAgents(s){
   const desc=document.createElement("div");desc.className="desc";desc.textContent=meta.desc;
   const detail=document.createElement("div");detail.className="detail";
   if(key==="Scout")detail.textContent=(item.sport||"Рынок не сканировался")+" · событий: "+(item.events??"—");
+  else if(key==="Learning")detail.textContent="Матчей в реестре: "+(item.fixtures??s.totalLearningEvents??0)+" · с котировками: "+(item.withOdds??s.learningWithQuotes??0)+" · неполные линии: "+(item.partialMarkets??s.learningPartialMarkets??0);
   else if(key==="Analyst")detail.textContent="Кандидатов в последнем цикле: "+(item.candidates??run.candidateCount??0);
   else if(key==="Lab")detail.textContent="Матчей: "+(item.uniqueEvents??s.lab?.uniqueEvents??0)+" · результатов: "+(item.completedEvents??s.lab?.completedEvents??0)+" · калибровка: "+(item.calibratedEvents??s.lab?.calibratedEvents??0);
   else if(key==="Shield")detail.textContent="Допущено: "+(item.approved??0)+" · отклонено: "+(item.rejected??0);
@@ -299,7 +301,8 @@ async function refreshAgentStatus(){
  "Последнее обновление: "+(s.updatedAt?msk(s.updatedAt)+" МСК":"ещё не запускались"),
  "Сканирований API сегодня (UTC): "+(s.daily?.calls??0)+" / 12",
  "Активных рынков в каталоге: "+(s.catalogCount??0),
- "Кандидатов сохранено: "+(s.totalCandidates??0)+" · отклонено: "+(s.totalRejected??0),
+ "Матчей в обучающем реестре: "+(s.totalLearningEvents??0)+" · с котировками: "+(s.learningWithQuotes??0)+" · неполные линии: "+(s.learningPartialMarkets??0),
+  "Кандидатов с котировками: "+(s.totalCandidates??0)+" · фактически отклонено: "+(s.totalRejected??0),
  "ScraperHub: "+(run.agents?.ScraperHub?.status||"ещё не запускался"),
  "SharpAPI CC BY 4.0: "+(s.scrapers?.sharpapi?.status||"нет данных")+" · матчей: "+(s.scrapers?.sharpapi?.events??0)+" · SHA-256: "+(s.scrapers?.sharpapi?.sha256||"нет"),
  "TipsAudit CC BY 4.0: "+(s.scrapers?.tipsaudit?.status||"нет данных")+" · проверенных строк: "+(s.scrapers?.tipsaudit?.eligibleRows??0)+" · используется только как внешний benchmark",

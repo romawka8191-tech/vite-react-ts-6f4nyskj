@@ -7,7 +7,7 @@ import { fetchLatestOpenMatchdaySnapshot, mergeForecastEvents, linkCachedQuotesT
 import { exportLedgerPage, isAuthorizedLedgerExport } from "../lib/forecast-export.js";
 import { isAuthorizedGitHubActionsOidc } from "../lib/github-actions-oidc.js";
 import { readQbaAgentState, writeQbaAgentState, createQbaForecastStorage, readQbaCacheText, writeQbaCache, readQbaCachePage } from "../lib/qba-primary-storage.js";
-import { analyzeH2H, buildExperimentalSixLegCoupon } from "./quant.js";
+import { analyzeH2H, buildExperimentalSixLegCoupon, mergeLearningEvents } from "./quant.js";
 import { buildHistoricalSample } from "./historical-sample.js";
 import { runTipsAuditBenchmark } from "./external-benchmark.js";
 const RUNNER_REPORT_URL="https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/runner-results/latest.json";
@@ -24,10 +24,10 @@ const OPEN_MATCHDAY_CACHE_PATH="quantum-betting-analytics/open-matchday-snapshot
 const OPEN_MATCHDAY_TTL=6*60*60*1000;
 const OPEN_MATCHDAY_MAX_STALE=36*60*60*1000;
 const day=()=>new Date().toISOString().slice(0,10);
-const fresh=()=>({version:2,catalog:null,cursor:0,priorityCursor:0,priorityBurst:0,daily:{day:day(),calls:0},runs:[],candidates:[],matchFixtures:[],rejected:[],results:{},scoreChecks:{},lastRun:null,lastError:null,scrapers:{},forecastJournalSummary:null});
+const fresh=()=>({version:2,catalog:null,cursor:0,priorityCursor:0,priorityBurst:0,daily:{day:day(),calls:0},runs:[],candidates:[],learningEvents:[],matchFixtures:[],rejected:[],results:{},scoreChecks:{},lastRun:null,lastError:null,scrapers:{},forecastJournalSummary:null});
 async function read(){
   const stored=await readQbaAgentState();
-  if(stored?.state&&typeof stored.state==="object")return {...fresh(),...stored.state,_qbaRevision:Number(stored.revision||0),daily:stored.state.daily||{day:day(),calls:0},results:stored.state.results||{},paperCoupons:Array.isArray(stored.state.paperCoupons)?stored.state.paperCoupons:[],scoreChecks:stored.state.scoreChecks||{},scrapers:stored.state.scrapers||{},matchFixtures:Array.isArray(stored.state.matchFixtures)?stored.state.matchFixtures:[]};
+  if(stored?.state&&typeof stored.state==="object")return {...fresh(),...stored.state,_qbaRevision:Number(stored.revision||0),daily:stored.state.daily||{day:day(),calls:0},results:stored.state.results||{},paperCoupons:Array.isArray(stored.state.paperCoupons)?stored.state.paperCoupons:[],scoreChecks:stored.state.scoreChecks||{},scrapers:stored.state.scrapers||{},matchFixtures:Array.isArray(stored.state.matchFixtures)?stored.state.matchFixtures:[],learningEvents:Array.isArray(stored.state.learningEvents)?stored.state.learningEvents:[]};
   return fresh();
 }
 async function write(s){s.updatedAt=new Date().toISOString();const saved=await writeQbaAgentState(s,Number(s._qbaRevision||0));if(!saved?.ok)throw new Error("QBA_PRIMARY_STATE_WRITE_FAILED");s._qbaRevision=Number(saved.revision||1)}
@@ -133,10 +133,12 @@ async function loadRunnerTelemetry(){
   };
  }catch(_e){return null}
 }
-function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,forecastJournal:s.forecastJournalSummary||null,daily:s.daily,scrapers:s.scrapers||{},catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalRejected:s.rejected?.length||0,paperCoupons:(s.paperCoupons||[]).slice(-20),lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentRejected:(s.rejected||[]).slice(0,30)}}
+function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,forecastJournal:s.forecastJournalSummary||null,daily:s.daily,scrapers:s.scrapers||{},catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalLearningEvents:s.learningEvents?.length||0,learningWithQuotes:(s.learningEvents||[]).filter(x=>(x.observations||[]).length>0).length,learningPartialMarkets:(s.learningEvents||[]).filter(x=>x.learningStatus==="market_observed_partial").length,totalRejected:s.rejected?.length||0,paperCoupons:(s.paperCoupons||[]).slice(-20),lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentLearning:(s.learningEvents||[]).slice(0,30).map(c=>{const r=s.results?.[c.eventId];return r?.completed?{...c,resultStatus:"completed",finalScore:r.homeScore+":"+r.awayScore,observedOutcome:r.homeScore===r.awayScore?"draw":r.homeScore>r.awayScore?"home_win":"away_win",resultSource:r.source,resultCheckedAt:r.checkedAt}:c}),recentRejected:(s.rejected||[]).slice(0,30)}}
 async function collectOneResultSet(s,run){
   const now=Date.now(),graceMs=3*60*60*1000;
-  const unresolved=(s.candidates||[]).filter(c=>Number.isFinite(Date.parse(c.commenceTime))&&Date.parse(c.commenceTime)<=now&&!s.results?.[c.eventId]);
+  const resultUniverse=[...(s.learningEvents||[]),...(s.candidates||[])];
+  const uniqueResultEvents=[...new Map(resultUniverse.filter(c=>c?.eventId).map(c=>[String(c.eventId),c])).values()];
+  const unresolved=uniqueResultEvents.filter(c=>Number.isFinite(Date.parse(c.commenceTime))&&Date.parse(c.commenceTime)<=now&&!s.results?.[c.eventId]);
   const ready=unresolved.filter(c=>now-Date.parse(c.commenceTime)>=graceMs);
   const recent=unresolved.filter(c=>now-Date.parse(c.commenceTime)<graceMs);
   const sports=[...new Set(ready.map(c=>c.sportKey).filter(Boolean))].sort((a,b)=>(Date.parse(s.scoreChecks?.[a]||"1970-01-01")-Date.parse(s.scoreChecks?.[b]||"1970-01-01")));
@@ -144,7 +146,7 @@ async function collectOneResultSet(s,run){
   const sport=dueSports[0];
   const pendingEvents=new Set(unresolved.map(c=>c.eventId)).size;
   if(!sport){
-    const future=(s.candidates||[]).filter(c=>Number.isFinite(Date.parse(c.commenceTime))&&Date.parse(c.commenceTime)>now);
+    const future=uniqueResultEvents.filter(c=>Number.isFinite(Date.parse(c.commenceTime))&&Date.parse(c.commenceTime)>now);
     const nextKickoff=future.length?new Date(Math.min(...future.map(c=>Date.parse(c.commenceTime)))).toISOString():null;
     const nextCheckAt=sports.length?new Date(Math.min(...sports.map(k=>Date.parse(s.scoreChecks[k])+2*60*60*1000))).toISOString():null;
     const status=dueSports.length===0&&sports.length>0?"waiting_cooldown":recent.length?"waiting_completion_window":"waiting_events";
@@ -375,7 +377,11 @@ async function execute(trigger){
   const matchFixtureMap=new Map((s.matchFixtures||[]).map(item=>[["the-odds-api",item.sportKey,item.eventId].join("|"),item]));
   for(const fixture of scannedFixtures)matchFixtureMap.set(["the-odds-api",fixture.sportKey,fixture.eventId].join("|"),fixture);
   s.matchFixtures=[...matchFixtureMap.values()].slice(-10000);
+  s.learningEvents=mergeLearningEvents(s.learningEvents||[],scannedFixtures,scanned,at);
   run.matchFixturesDiscovered=scannedFixtures.length;
+  run.learningEventsTotal=s.learningEvents.length;
+  run.learningEventsWithOdds=s.learningEvents.filter(x=>(x.observations||[]).length>0).length;
+  run.learningPartialMarkets=s.learningEvents.filter(x=>x.learningStatus==="market_observed_partial").length;
   const candidates=[];
   for(const item of scanned){
     const key=item.eventId+"|"+item.market+"|"+item.selection;
@@ -389,16 +395,19 @@ async function execute(trigger){
     }
   }
   run.candidateCount=scanned.length;run.newUniqueCandidates=candidates.length;run.updatedExistingCandidates=scanned.length-candidates.length;
-  run.agents.Analyst={status:"completed",candidates:candidates.length,note:"Лучшие цены сопоставлены с нормализованным консенсусом букмекеров; собственная вероятность не заявляется."};
-  const rejected=candidates.map(c=>({c,reasons:[...(Date.parse(c.commenceTime)<=Date.now()?["Событие уже началось."]:[]),...(!(c.bestOdds>1)?["Некорректный коэффициент."]:[]),...(!c.bookmaker||!c.checkedAt?["Нет источника/времени котировки."]:[]),"Lab собирает историю; стратегия ещё не подтверждена."]}));
+  run.agents.Analyst={status:"completed",candidates:candidates.length,note:"Анализирует все полученные котировки, включая неполные рынки; неполнота помечается, а не исключает матч. Консенсус не называется независимым прогнозом."};
+  run.agents.Learning={status:"completed",fixtures:s.learningEvents.length,withOdds:run.learningEventsWithOdds,partialMarkets:run.learningPartialMarkets,withoutOdds:s.learningEvents.length-run.learningEventsWithOdds,note:"Все обнаруженные будущие матчи передаются в обучающий реестр. Неполные линии и отсутствие истории не блокируют наблюдение, накопление признаков и последующее обучение."};
+  const rejected=[]; // Insufficient history or an incomplete market is a learning label, never an event rejection.
   run.approvedCount=0;run.rejectedCount=rejected.length;
   run.agents.Lab={...labReport(s),status:"data_collection",note:"Собираются исторические котировки и подтверждённые результаты. Прибыльность стратегии пока не подтверждена."};
   run.agents.Shield={status:"completed",mode:"paper_only",approved:0,rejected:rejected.length,note:"Shield допускает отдельный экспериментальный PAPER ONLY купон: шесть разных будущих событий, полная H2H-линия, свежие зафиксированные коэффициенты, источник и timestamp. Рыночный фаворит не считается независимым прогнозом; совместная вероятность и корреляции не валидированы. Реальные ставки и операции отключены."};
   const newKeys=new Set(candidates.map(c=>c.candidateKey));
-  s.candidates=[...candidates.map(c=>({...c,decision:"watching",runId:run.id,rejectionReasons:["Lab собирает историю; Shield закрыт до проверки стратегии."]})),...(s.candidates||[])].slice(0,3000);
-  s.rejected=[...rejected.map(x=>({event:x.c.event,selection:x.c.selection,reason:x.reasons.join(" "),checkedAt:at,runId:run.id})),...(s.rejected||[])].slice(0,3000);
-  run.agents.Journal={status:"completed",newUniqueCandidates:candidates.length,updatedQuoteSeries:run.updatedExistingCandidates,rejectedLogged:rejected.length};
+  s.candidates=[...candidates.map(c=>({...c,decision:"learning",runId:run.id,learningLabel:c.completeMarket===true?"complete_market":"partial_market_or_limited_quotes",rejectionReasons:[]})),...(s.candidates||[])].slice(0,10000);
+  s.rejected=(s.rejected||[]).slice(0,3000);
+  run.agents.Journal={status:"completed",newUniqueCandidates:candidates.length,updatedQuoteSeries:run.updatedExistingCandidates,learningEvents:s.learningEvents.length,rejectedLogged:0,note:"Неполные данные хранятся как обучающие наблюдения; причина недостаточности не считается отказом матча."};
   await collectOneResultSet(s,run);
+  const learnedSettled=(s.learningEvents||[]).filter(x=>s.results?.[x.eventId]?.completed).length;
+  run.agents.Learning={...(run.agents.Learning||{}),settledFixtures:learnedSettled,awaitingResults:(s.learningEvents||[]).filter(x=>Date.parse(x.commenceTime)<=Date.now()&&!s.results?.[x.eventId]).length,note:"Все обнаруженные матчи остаются в обучающем реестре. Результаты подтягиваются по всем матчам, даже если у них не было полной линии или ставки."};
   // Settle previously registered experimental paper coupons only from verified final scores.
   for(const coupon of (s.paperCoupons||[]).filter(x=>x.status==="pending")){
     for(const leg of coupon.legs){
@@ -472,7 +481,7 @@ async function execute(trigger){
    run.agents.MatchRegistry={status:"error",error:String(error?.message||error)};
   }
   run.agents.Lab={...labReport(s),status:"data_collection",note:"Сбор и сверка результатов выполняются автоматически. Показатели описательные; решение о стратегии и допуске не принимается."};
-  run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","MatchRegistry","Analyst","ResultCollector","ForecastRegistrar","Lab","Shield","Journal"],note:"Все обнаруженные матчи записываются отдельно; Shield автоматически регистрирует только экспериментальные бумажные купоны из шести свежих событий; реальные ставки отключены."};
+  run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","MatchRegistry","Learning","Analyst","ResultCollector","ForecastRegistrar","Lab","Shield","Journal"],note:"Все обнаруженные матчи передаются в обучающий реестр независимо от полноты линии и готовности стратегии; Shield отдельно контролирует экспериментальные бумажные купоны; реальные ставки отключены."};
   run.status="completed";run.finishedAt=new Date().toISOString();s.lastRun=run;s.lastError=null;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)};
  }catch(e){run.status="error";run.error=String(e?.message||e);run.finishedAt=new Date().toISOString();run.agents.Coordinator={status:"error",note:"Остановлено безопасно; причина записана."};s.lastRun=run;s.lastError={message:run.error,at:run.finishedAt};s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:false,run,state:pub(s)}}
 }

@@ -1,5 +1,39 @@
 // QBA quantitative utilities. Market-derived probabilities are never labelled independent model forecasts.
 import { calibrationSummary, sequentialRiskMetrics, oddsStressTest, closingValueSummary } from "../lib/research-toolkit.js";
+
+/**
+ * Learning registry: every discovered fixture is retained even when odds,
+ * market completeness, or model history are missing. Missing data is labelled,
+ * never converted into a rejected event or a prediction.
+ */
+export function mergeLearningEvents(existing=[],fixtures=[],observations=[],observedAt=new Date().toISOString()){
+  const map=new Map((existing||[]).map(x=>[[String(x.sportKey||""),String(x.eventId||"")].join("|"),x]));
+  for(const f of fixtures||[]){
+    if(!f?.eventId)continue;
+    const key=[String(f.sportKey||""),String(f.eventId)].join("|");
+    const old=map.get(key)||{};
+    map.set(key,{...old,...f,firstSeenAt:old.firstSeenAt||f.firstObservedAt||observedAt,lastSeenAt:observedAt,
+      observations:Array.isArray(old.observations)?old.observations:[],learningStatus:"discovered"});
+  }
+  for(const o of observations||[]){
+    if(!o?.eventId)continue;
+    const key=[String(o.sportKey||""),String(o.eventId)].join("|");
+    const old=map.get(key)||{eventId:String(o.eventId),sportKey:o.sportKey,sportTitle:o.sportTitle,
+      event:o.event,home:o.home,away:o.away,commenceTime:o.commenceTime,firstSeenAt:observedAt,
+      observations:[],learningStatus:"odds_observed"};
+    const snap={selection:o.selection,odds:Number(o.bestOdds)||null,bookmaker:o.bookmaker||null,
+      quoteUpdatedAt:o.quoteUpdatedAt||null,checkedAt:o.checkedAt||observedAt,
+      consensusProbability:Number.isFinite(Number(o.consensusProbability))?Number(o.consensusProbability):null,
+      completeMarket:o.completeMarket===true,booksCompared:Number(o.booksCompared)||0};
+    const last=old.observations?.[old.observations.length-1];
+    const duplicate=last&&last.selection===snap.selection&&last.odds===snap.odds&&last.bookmaker===snap.bookmaker&&last.quoteUpdatedAt===snap.quoteUpdatedAt;
+    map.set(key,{...old,...o,firstSeenAt:old.firstSeenAt||observedAt,lastSeenAt:observedAt,
+      observations:duplicate?(old.observations||[]):[...(old.observations||[]),snap].slice(-60),
+      learningStatus:o.completeMarket===true?"market_observed_complete":"market_observed_partial"});
+  }
+  return [...map.values()].sort((a,b)=>Date.parse(b.lastSeenAt||0)-Date.parse(a.lastSeenAt||0)).slice(0,10000);
+}
+
 export function median(values){
   const a=(values||[]).filter(Number.isFinite).sort((x,y)=>x-y);
   if(!a.length)return null;
