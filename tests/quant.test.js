@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deVig, analyzeH2H, clv, resolveFixture, chronologicalSplit, fitFootballModel, evaluateSixLegCoupon, buildExperimentalSixLegCoupon, mergeLearningEvents, runStrategyLab } from "../api/quant.js";
+import { deVig, analyzeH2H, clv, resolveFixture, chronologicalSplit, fitFootballModel, evaluateSixLegCoupon, buildExperimentalSixLegCoupon, buildLearningBackfill, mergeLearningEvents, runStrategyLab } from "../api/quant.js";
 
 
 test("learning registry keeps discovered fixtures with no odds and labels partial markets",()=>{
@@ -24,6 +24,28 @@ test("learning registry appends quote history without duplicate snapshots",()=>{
   assert.equal(second[0].learningStatus,"market_observed_complete");
 });
 
+
+test("learning backfill migrates legacy fixtures and quote histories into one event registry",()=>{
+  const legacyFixtures=[{eventId:"old-no-odds",sportKey:"soccer_test",home:"A",away:"B",commenceTime:"2030-01-01T00:00:00Z"}];
+  const legacyCandidates=[{eventId:"old-with-quotes",sportKey:"soccer_test",home:"C",away:"D",commenceTime:"2030-01-02T00:00:00Z",selection:"C",
+    bookmaker:"Book",firstCheckedAt:"2026-12-24T11:00:00Z",quoteHistory:[{odds:2.1,bookmaker:"Book",checkedAt:"2026-12-24T11:00:00Z",quoteUpdatedAt:"2026-12-24T10:59:00Z",consensusProbability:.52,completeMarket:false}]}];
+  const batch=buildLearningBackfill(legacyFixtures,legacyCandidates);
+  const rows=mergeLearningEvents([],batch.fixtures,batch.observations,"2026-12-24T12:00:00Z");
+  assert.equal(rows.length,2);
+  assert.equal(rows.find(x=>x.eventId==="old-no-odds").learningStatus,"discovered");
+  const quoted=rows.find(x=>x.eventId==="old-with-quotes");
+  assert.equal(quoted.learningStatus,"market_observed_partial");
+  assert.equal(quoted.observations.length,1);
+  assert.equal(quoted.observations[0].odds,2.1);
+});
+test("learning registry does not downgrade a previously observed market when fixture metadata refreshes",()=>{
+ const fixture={eventId:"keep-observed",sportKey:"soccer_test",home:"A",away:"B",commenceTime:"2030-01-01T00:00:00Z"};
+ const observation={eventId:"keep-observed",sportKey:"soccer_test",selection:"A",bestOdds:2,bookmaker:"Book",completeMarket:true};
+ const first=mergeLearningEvents([], [fixture], [observation], "2026-12-24T12:00:00Z");
+ const second=mergeLearningEvents(first,[fixture],[],"2026-12-24T12:01:00Z");
+ assert.equal(second[0].learningStatus,"market_observed_complete");
+ assert.equal(second[0].observations.length,1);
+});
 test("de-vig probabilities normalize to one",()=>{
   const p=deVig([{name:"A",price:2.1},{name:"B",price:1.9}]);
   assert.ok(p);

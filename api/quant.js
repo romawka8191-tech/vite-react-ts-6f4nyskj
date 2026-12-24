@@ -13,7 +13,7 @@ export function mergeLearningEvents(existing=[],fixtures=[],observations=[],obse
     const key=[String(f.sportKey||""),String(f.eventId)].join("|");
     const old=map.get(key)||{};
     map.set(key,{...old,...f,firstSeenAt:old.firstSeenAt||f.firstObservedAt||observedAt,lastSeenAt:observedAt,
-      observations:Array.isArray(old.observations)?old.observations:[],learningStatus:"discovered"});
+      observations:Array.isArray(old.observations)?old.observations:[],learningStatus:old.learningStatus||"discovered"});
   }
   for(const o of observations||[]){
     if(!o?.eventId)continue;
@@ -32,6 +32,31 @@ export function mergeLearningEvents(existing=[],fixtures=[],observations=[],obse
       learningStatus:o.completeMarket===true?"market_observed_complete":"market_observed_partial"});
   }
   return [...map.values()].sort((a,b)=>Date.parse(b.lastSeenAt||0)-Date.parse(a.lastSeenAt||0)).slice(0,10000);
+}
+
+
+
+/** Build a one-time migration batch from the pre-learning fixture and quote stores. */
+export function buildLearningBackfill(matchFixtures=[],candidates=[]){
+  const fixtures=[...(matchFixtures||[])];
+  const observations=[];
+  for(const c of candidates||[]){
+    if(!c?.eventId)continue;
+    fixtures.push({eventId:String(c.eventId),sportKey:c.sportKey,sportTitle:c.sportTitle,home:c.home,away:c.away,
+      commenceTime:c.commenceTime,provider:c.provider||"the-odds-api",providerEventId:c.providerEventId||c.eventId,
+      firstObservedAt:c.firstCheckedAt||c.checkedAt||null});
+    const history=Array.isArray(c.quoteHistory)&&c.quoteHistory.length?c.quoteHistory:[c];
+    for(const q of history){
+      observations.push({...c,...q,eventId:String(c.eventId),sportKey:c.sportKey,sportTitle:c.sportTitle,
+        home:c.home,away:c.away,commenceTime:c.commenceTime,selection:q.selection||c.selection,
+        bestOdds:q.odds??q.bestOdds??c.bestOdds,bookmaker:q.bookmaker||c.bookmaker,
+        checkedAt:q.checkedAt||c.firstCheckedAt||c.checkedAt,
+        quoteUpdatedAt:q.quoteUpdatedAt||c.quoteUpdatedAt,
+        consensusProbability:q.consensusProbability??c.consensusProbability,
+        completeMarket:q.completeMarket??c.completeMarket,booksCompared:q.booksCompared??c.booksCompared});
+    }
+  }
+  return {fixtures,observations};
 }
 
 export function median(values){
