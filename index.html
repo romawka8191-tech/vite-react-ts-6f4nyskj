@@ -202,11 +202,11 @@ const agentMeta={
  Coordinator:{title:"Coordinator",desc:"Контролирует последовательность и завершение цикла."}
 };
 function statusLabel(v){
- return ({completed:"Выполнен",running:"Работает",blocked:"Заблокирован",paused_quota:"Пауза: квота",data_collection:"Сбор данных",waiting_quota:"Ждёт квоту",waiting_events:"Ждёт событий",partial:"Частично выполнен",blocked_by_terms:"Запрещён условиями источника",error:"Ошибка"})[v]||v||"Нет данных";
+ return ({completed:"Выполнен",checked_no_results:"Проверил: итогов пока нет",running:"Работает",blocked:"Заблокирован",paused_quota:"Пауза: квота",data_collection:"Сбор данных",waiting_quota:"Ждёт квоту",waiting_events:"Ждёт начала матчей",waiting_completion_window:"Ждёт окончания матчей",waiting_cooldown:"Ждёт следующей проверки",partial:"Частично выполнен",blocked_by_terms:"Запрещён условиями источника",error:"Ошибка"})[v]||v||"Нет данных";
 }
 function statusTone(v){
  if(["completed","running"].includes(v))return "good";
- if(["blocked","paused_quota","data_collection","waiting_quota","waiting_events"].includes(v))return "warn";
+ if(["blocked","paused_quota","data_collection","waiting_quota","waiting_events","waiting_completion_window","waiting_cooldown","checked_no_results"].includes(v))return "warn";
  if(v==="error")return "bad";
  return "";
 }
@@ -230,11 +230,11 @@ function renderLiveAgents(s){
   else if(key==="Lab")detail.textContent="Матчей: "+(item.uniqueEvents??s.lab?.uniqueEvents??0)+" · результатов: "+(item.completedEvents??s.lab?.completedEvents??0)+" · калибровка: "+(item.calibratedEvents??s.lab?.calibratedEvents??0);
   else if(key==="Shield")detail.textContent="Допущено: "+(item.approved??0)+" · отклонено: "+(item.rejected??0);
   else if(key==="Journal")detail.textContent="Новых кандидатов: "+(item.newUniqueCandidates??0)+" · причин отказа: "+(item.rejectedLogged??0);
-  else if(key==="ResultCollector")detail.textContent=(item.sport||"Нет выбранной лиги")+" · результатов сохранено: "+(item.finalResultsSaved??0)+" · ожидание: "+(item.pendingEvents??0);
+  else if(key==="ResultCollector"){const counts="Матчей ждут: "+(item.pendingEvents??0)+" · готовы к запросу: "+(item.eligibleEvents??0)+" · недавно начались: "+(item.recentlyStartedEvents??0)+" · впереди: "+(item.upcomingEvents??0);const next=item.nextCheckAt?" · следующая проверка: "+new Date(item.nextCheckAt).toLocaleString("ru-RU"):"";detail.textContent=(item.sport||"Результаты ещё не запрашивались")+" · сохранено: "+(item.finalResultsSaved??0)+" · "+counts+next;}
   else if(key==="ScraperHub"){const src=item.sources||{};detail.textContent=Object.entries(src).map(([k,v])=>k+": "+(v.status||"—")+(v.events?" · событий "+v.events:"")+(v.eligibleRows?" · строк "+v.eligibleRows:"")).join(" | ")||"Ожидает первого цикла";}
   else detail.textContent=item.note||"Последовательность: Scout → ScraperHub → Analyst → Lab → Shield → Journal";
   const stamp=document.createElement("div");stamp.className="stamp";stamp.textContent=item.note||"Цикл: "+(run.status||"не запускался");
-  card.append(top,desc,detail,stamp);root.append(card);
+  if(key==="ResultCollector"&&(item.reason||item.note)){stamp.textContent=item.reason||item.note;if(item.checkedAt)stamp.textContent+=" · проверено: "+new Date(item.checkedAt).toLocaleString("ru-RU");}card.append(top,desc,detail,stamp);root.append(card);
  });
  const mini=document.getElementById("agentMini");
  if(mini){

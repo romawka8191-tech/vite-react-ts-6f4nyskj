@@ -8,6 +8,7 @@ import { exportLedgerPage, isAuthorizedLedgerExport } from "../lib/forecast-expo
 import { isAuthorizedGitHubActionsOidc } from "../lib/github-actions-oidc.js";
 import { readQbaAgentState, writeQbaAgentState, createQbaForecastStorage, readQbaCacheText, writeQbaCache, readQbaCachePage } from "../lib/qba-primary-storage.js";
 import { analyzeH2H, buildExperimentalSixLegCoupon, buildLearningBackfill, mergeLearningEvents } from "./quant.js";
+import { buildResultCollectorWaitState } from "../lib/result-collector-status.js";
 import { buildHistoricalSample } from "./historical-sample.js";
 import { runTipsAuditBenchmark } from "./external-benchmark.js";
 const RUNNER_REPORT_URL="https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/runner-results/latest.json";
@@ -139,21 +140,19 @@ async function collectOneResultSet(s,run){
   const resultUniverse=[...(s.learningEvents||[]),...(s.candidates||[])];
   const uniqueResultEvents=[...new Map(resultUniverse.filter(c=>c?.eventId).map(c=>[String(c.eventId),c])).values()];
   const unresolved=uniqueResultEvents.filter(c=>Number.isFinite(Date.parse(c.commenceTime))&&Date.parse(c.commenceTime)<=now&&!s.results?.[c.eventId]);
-  const ready=unresolved.filter(c=>now-Date.parse(c.commenceTime)>=graceMs);
-  const recent=unresolved.filter(c=>now-Date.parse(c.commenceTime)<graceMs);
-  const sports=[...new Set(ready.map(c=>c.sportKey).filter(Boolean))].sort((a,b)=>(Date.parse(s.scoreChecks?.[a]||"1970-01-01")-Date.parse(s.scoreChecks?.[b]||"1970-01-01")));
-  const dueSports=sports.filter(k=>!s.scoreChecks?.[k]||now-Date.parse(s.scoreChecks[k])>=2*60*60*1000);
-  const sport=dueSports[0];
-  const pendingEvents=new Set(unresolved.map(c=>c.eventId)).size;
+  const future=uniqueResultEvents.filter(c=>Number.isFinite(Date.parse(c.commenceTime))&&Date.parse(c.commenceTime)>now);
+  const waitState=buildResultCollectorWaitState({unresolved,future,scoreChecks:s.scoreChecks||{},nowMs:now,graceMs,cooldownMs:2*60*60*1000});
+  const {ready,sports,dueSports,sport}=waitState;
+  const pendingEvents=waitState.pendingEvents;
   if(!sport){
-    const future=uniqueResultEvents.filter(c=>Number.isFinite(Date.parse(c.commenceTime))&&Date.parse(c.commenceTime)>now);
-    const nextKickoff=future.length?new Date(Math.min(...future.map(c=>Date.parse(c.commenceTime)))).toISOString():null;
-    const nextCheckAt=sports.length?new Date(Math.min(...sports.map(k=>Date.parse(s.scoreChecks[k])+2*60*60*1000))).toISOString():null;
-    const status=dueSports.length===0&&sports.length>0?"waiting_cooldown":recent.length?"waiting_completion_window":"waiting_events";
-    run.agents.ResultCollector={status,pendingEvents,recentlyStartedEvents:new Set(recent.map(c=>c.eventId)).size,upcomingEvents:new Set(future.map(c=>c.eventId)).size,nextKickoff,nextCheckAt,note:status==="waiting_cooldown"?"Результаты уже запрашивались; следующая проверка после защитного интервала.":status==="waiting_completion_window"?"Матчи начались недавно; сборщик ждёт вероятного завершения, чтобы не тратить запросы впустую.":"Нет матчей, готовых к проверке результата."};
+    run.agents.ResultCollector={...waitState,note:waitState.reason};
     return;
   }
-  if(!canCollectResults(s)){run.agents.ResultCollector={status:"waiting_quota",pendingEvents,note:"Достигнут общий дневной лимит The Odds API; проверка продолжится после UTC-сброса."};return}
+  if(!canCollectResults(s)){
+    const resetAt=new Date(Date.UTC(new Date(now).getUTCFullYear(),new Date(now).getUTCMonth(),new Date(now).getUTCDate()+1)).toISOString();
+    run.agents.ResultCollector={status:"waiting_quota",reasonCode:"daily_quota_reached",reason:"Достигнут дневной лимит запросов. Повторная попытка после UTC-сброса.",pendingEvents,eligibleEvents:ready.length,upcomingEvents:future.length,nextCheckAt:resetAt,checkedAt:new Date(now).toISOString(),note:"Ожидание квоты API."};
+    return;
+  }
   const q=await api(s,BASE+"/sports/"+encodeURIComponent(sport)+"/scores/?daysFrom=3&dateFormat=iso","results");
   const checkedAt=new Date().toISOString();s.scoreChecks[sport]=checkedAt;
   let saved=0;
@@ -161,7 +160,7 @@ async function collectOneResultSet(s,run){
     if(e.completed&&Array.isArray(e.scores)&&e.id){const vals=e.scores.map(x=>({name:String(x.name||"").trim(),score:Number(x.score)}));const h=vals.find(x=>x.name.toLowerCase()===String(e.home_team||"").trim().toLowerCase());const a=vals.find(x=>x.name.toLowerCase()===String(e.away_team||"").trim().toLowerCase());if(h&&a&&Number.isFinite(h.score)&&Number.isFinite(a.score)){s.results[e.id]={eventId:e.id,sportKey:sport,home:e.home_team,away:e.away_team,commenceTime:e.commence_time,completed:true,scores:e.scores,homeScore:h.score,awayScore:a.score,source:"The Odds API Scores",checkedAt};saved++}}
   }
   run.apiRemainingAfterScores=q.remaining;
-  run.agents.ResultCollector={status:"completed",sport,eventsReturned:(q.data||[]).length,finalResultsSaved:saved,pendingEvents,checkedAt,source:"The Odds API Scores",nextCheckAt:new Date(Date.parse(checkedAt)+2*60*60*1000).toISOString()};
+  run.agents.ResultCollector={status:saved>0?"completed":"checked_no_results",reasonCode:saved>0?"results_saved":"no_final_scores_returned",reason:saved>0?"Получены и сохранены подтверждённые финальные результаты.":"Источник проверен, но подтверждённых финальных счетов для этой лиги пока не вернул.",sport,eventsReturned:(q.data||[]).length,finalResultsSaved:saved,pendingEvents,eligibleEvents:ready.length,checkedAt,source:"The Odds API Scores",nextCheckAt:new Date(Date.parse(checkedAt)+2*60*60*1000).toISOString(),note:saved>0?"Результаты сохранены.":"Проверка выполнена; следующая попытка через 2 часа."};
 }
 async function readBlobText(path){
   return readQbaCacheText(path);
