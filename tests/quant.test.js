@@ -58,7 +58,7 @@ test("experimental six-leg gate accepts fresh complete markets without independe
 });
 test("experimental coupon builder selects six distinct fresh future fixtures and labels them",()=>{
   const now=Date.parse("2026-12-24T12:00:00Z");
-  const candidates=Array.from({length:8},(_,i)=>({eventId:"event-"+Math.floor(i/2),home:"Home "+Math.floor(i/2),away:"Away "+Math.floor(i/2),
+  const candidates=Array.from({length:12},(_,i)=>({eventId:"event-"+Math.floor(i/2),home:"Home "+Math.floor(i/2),away:"Away "+Math.floor(i/2),
     event:"Home — Away",sportKey:"soccer_test",commenceTime:new Date(now+3600000+Math.floor(i/2)*60000).toISOString(),
     market:"h2h",selection:"Home",bestOdds:1.8+i*.01,bookmaker:"Book",checkedAt:new Date(now-60000).toISOString(),
     quoteUpdatedAt:new Date(now-60000).toISOString(),consensusProbability:.55+i*.005,completeMarket:true}));
