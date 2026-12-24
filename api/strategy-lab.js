@@ -71,7 +71,7 @@ async function loadFootInsights(refresh=false){
  let csv=fresh?cache.csv:"",error=null;
  if(!csv){
   try{
-   const response=await fetch(FOOTINSIGHTS_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"},signal:AbortSignal.timeout(7000)});
+   const response=await fetch(FOOTINSIGHTS_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"},signal:AbortSignal.timeout(2500)});
    if(!response.ok)throw Error("FootInsights CSV HTTP "+response.status);
    csv=await response.text();
    const header=csv.split(/\r?\n/,1)[0]||"";
@@ -84,7 +84,7 @@ async function loadFootInsights(refresh=false){
 }
 async function loadMultiSportBenchmark(){
  try{
-  const response=await fetch(MULTISPORT_REPORT_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"},signal:AbortSignal.timeout(7000)});
+  const response=await fetch(MULTISPORT_REPORT_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"},signal:AbortSignal.timeout(2500)});
   if(!response.ok)return {status:"waiting_for_first_import",httpStatus:response.status,sourceUrl:"https://huggingface.co/datasets/live2sport/global_sports_matches_2026"};
   const report=await response.json();
   if(report.status!=="evaluated"||report.sourceChecksumVerified!==true||report.executionEnabled!==false||report.realMoneyExecution!==false)throw Error("Live2Sport report failed checksum or paper-only contract validation.");
@@ -93,7 +93,7 @@ async function loadMultiSportBenchmark(){
 }
 async function loadMultiSportModel(){
  try{
-  const response=await fetch(MULTISPORT_MODEL_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"},signal:AbortSignal.timeout(7000)});
+  const response=await fetch(MULTISPORT_MODEL_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"},signal:AbortSignal.timeout(2500)});
   if(!response.ok)return {status:"waiting_for_training",httpStatus:response.status,executionEnabled:false,realMoneyExecution:false};
   const model=await response.json();
   if(model.status!=="trained"||model.checksumVerified!==true||model.executionEnabled!==false||model.realMoneyExecution!==false)throw Error("Live2Sport model report failed checksum or paper-only contract validation.");
@@ -108,7 +108,7 @@ function runnerVersionSupported(value){
 }
 async function loadPythonRunner(){
  try{
-  const response=await fetch(PYTHON_RUNNER_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"},signal:AbortSignal.timeout(7000)});
+  const response=await fetch(PYTHON_RUNNER_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"},signal:AbortSignal.timeout(2500)});
   if(!response.ok)return {available:false,status:"waiting_for_first_run",httpStatus:response.status};
   const report=await response.json();
   if(report.schemaVersion!=="1.0"||!runnerVersionSupported(report.runnerVersion)||report.mode!=="paper_research_only"||report.realMoneyExecution!==false||report.executionEnabled!==false)throw Error("Python Runner report is stale or failed safety contract validation.");
