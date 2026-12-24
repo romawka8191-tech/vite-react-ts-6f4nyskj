@@ -28,7 +28,7 @@ async function read(){
 async function loadHistorical(){
   const cached=await readQbaCacheJson(HIST_PATH);
   if(cached)return cached;
-  const response=await fetch(HIST_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"}});
+  const response=await fetch(HIST_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"},signal:AbortSignal.timeout(7000)});
   if(!response.ok)throw Error("Не удалось получить лицензированный архив SharpAPI: HTTP "+response.status);
   const sample=buildHistoricalSample(await response.text());
   if(!sample.events.length)throw Error("В архиве не найдены полные подтверждаемые рынки для тестового набора.");
@@ -39,7 +39,7 @@ async function loadTipsAudit(refresh=false){
   let csv="";
   if(!refresh)csv=await readQbaCacheText(TIPS_CSV_PATH)||"";
   if(!csv||refresh){
-    const response=await fetch(TIPS_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"}});
+    const response=await fetch(TIPS_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"},signal:AbortSignal.timeout(7000)});
     if(!response.ok)throw Error("Не удалось получить архив TipsAudit: HTTP "+response.status);
     csv=await response.text();
     await writeQbaCache(TIPS_CSV_PATH,csv);
@@ -53,7 +53,7 @@ async function loadOlympusJournal(refresh=false){
  const fresh=cache?.csv&&Date.now()-Date.parse(cache.fetchedAt||"")<12*60*60*1000;
  let csv=fresh?cache.csv:"";
  if(!csv){
-  const response=await fetch(OLYMPUS_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"}});
+  const response=await fetch(OLYMPUS_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"},signal:AbortSignal.timeout(7000)});
   if(!response.ok){if(cache?.csv)csv=cache.csv;else throw Error("Не удалось получить Olympus track_record.csv: HTTP "+response.status);}
   else{
    csv=await response.text();
@@ -71,7 +71,7 @@ async function loadFootInsights(refresh=false){
  let csv=fresh?cache.csv:"",error=null;
  if(!csv){
   try{
-   const response=await fetch(FOOTINSIGHTS_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"}});
+   const response=await fetch(FOOTINSIGHTS_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0"},signal:AbortSignal.timeout(7000)});
    if(!response.ok)throw Error("FootInsights CSV HTTP "+response.status);
    csv=await response.text();
    const header=csv.split(/\r?\n/,1)[0]||"";
@@ -84,7 +84,7 @@ async function loadFootInsights(refresh=false){
 }
 async function loadMultiSportBenchmark(){
  try{
-  const response=await fetch(MULTISPORT_REPORT_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"}});
+  const response=await fetch(MULTISPORT_REPORT_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"},signal:AbortSignal.timeout(7000)});
   if(!response.ok)return {status:"waiting_for_first_import",httpStatus:response.status,sourceUrl:"https://huggingface.co/datasets/live2sport/global_sports_matches_2026"};
   const report=await response.json();
   if(report.status!=="evaluated"||report.sourceChecksumVerified!==true||report.executionEnabled!==false||report.realMoneyExecution!==false)throw Error("Live2Sport report failed checksum or paper-only contract validation.");
@@ -93,7 +93,7 @@ async function loadMultiSportBenchmark(){
 }
 async function loadMultiSportModel(){
  try{
-  const response=await fetch(MULTISPORT_MODEL_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"}});
+  const response=await fetch(MULTISPORT_MODEL_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"},signal:AbortSignal.timeout(7000)});
   if(!response.ok)return {status:"waiting_for_training",httpStatus:response.status,executionEnabled:false,realMoneyExecution:false};
   const model=await response.json();
   if(model.status!=="trained"||model.checksumVerified!==true||model.executionEnabled!==false||model.realMoneyExecution!==false)throw Error("Live2Sport model report failed checksum or paper-only contract validation.");
@@ -108,7 +108,7 @@ function runnerVersionSupported(value){
 }
 async function loadPythonRunner(){
  try{
-  const response=await fetch(PYTHON_RUNNER_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"}});
+  const response=await fetch(PYTHON_RUNNER_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"},signal:AbortSignal.timeout(7000)});
   if(!response.ok)return {available:false,status:"waiting_for_first_run",httpStatus:response.status};
   const report=await response.json();
   if(report.schemaVersion!=="1.0"||!runnerVersionSupported(report.runnerVersion)||report.mode!=="paper_research_only"||report.realMoneyExecution!==false||report.executionEnabled!==false)throw Error("Python Runner report is stale or failed safety contract validation.");
@@ -124,7 +124,7 @@ async function readHistoricalJob(){return await readQbaCacheJson(HIST_JOB_PATH)|
 async function saveHistoricalJob(job){job.updatedAt=new Date().toISOString();await writeQbaCache(HIST_JOB_PATH,job);return job;}
 async function buildHistoricalReport(job){
  const [s,historical,tipsCsv,externalBenchmark,olympusJournal,footInsights,pythonRunner,multiSportMarketCalibration,multiSportModelTraining]=await Promise.all([
-  read(),loadHistorical(),readQbaCacheText(TIPS_CSV_PATH),readQbaCacheJson(TIPS_REPORT_PATH),loadOlympusJournal(false),
+  read(),loadHistorical(),readQbaCacheText(TIPS_CSV_PATH),readQbaCacheJson(TIPS_REPORT_PATH),loadOlympusJournal(false).catch(error=>({status:"unavailable",error:String(error?.message||error)})),
   loadFootInsights(false),loadPythonRunner(),loadMultiSportBenchmark(),loadMultiSportModel()
  ]);
  if(typeof tipsCsv!=="string"||!externalBenchmark)throw new Error("Historical benchmark cache is incomplete; rerun the TipsAudit stage.");
@@ -172,7 +172,14 @@ export default async function handler(req,res){
   try{
    if(action==="start"){
     const jobId=String(req.query?.jobId||"").trim();if(!/^[0-9]{5,20}$/.test(jobId))return res.status(400).json({ok:false,error:"Invalid jobId."});
-    const previous=await readHistoricalJob();if(previous.status==="running")return res.status(409).json({ok:false,error:"A historical reconciliation is already running.",job:previous});
+    let previous=await readHistoricalJob();
+    if(previous.status==="running"){
+     const lastUpdate=Date.parse(previous.updatedAt||previous.startedAt||"");
+     const stale=!Number.isFinite(lastUpdate)||Date.now()-lastUpdate>120000;
+     if(!stale)return res.status(409).json({ok:false,error:"A historical reconciliation is already running.",job:previous});
+     previous={...previous,status:"failed",errors:[...(previous.errors||[]),{stage:previous.currentStage||"unknown",message:"Previous invocation stopped updating; resuming from the last persisted stage.",at:new Date().toISOString()}]};
+     await saveHistoricalJob(previous);
+    }
     const canResume=previous.status==="failed"&&Number.isInteger(previous.stageIndex)&&previous.stageIndex>=0&&previous.stageIndex<HIST_STAGES.length;
     const stageIndex=canResume?previous.stageIndex:0;
     const job={...(canResume?previous:{}),jobId,status:"running",startedAt:canResume?(previous.startedAt||new Date().toISOString()):new Date().toISOString(),resumedAt:canResume?new Date().toISOString():null,updatedAt:new Date().toISOString(),currentStage:HIST_STAGES[stageIndex],stageIndex,stages:canResume?(previous.stages||{}):{},outputs:canResume?(previous.outputs||{}):{},errors:canResume?(previous.errors||[]):[],paperOnly:true,realMoneyExecution:false};
@@ -186,7 +193,7 @@ export default async function handler(req,res){
    try{
     if(stage==="historical"){const value=await loadHistorical();job.outputs.historical={source:value.source,sourceRows:value.sourceRows,eligibleRows:value.eligibleRows,eventCount:value.events?.length||0,candidateRows:value.candidates?.length||0};}
     if(stage==="tipsAudit"){const value=await loadTipsAudit(false);job.outputs.tipsAudit={status:"completed",rows:value.report?.rows??null};}
-    if(stage==="olympus"){const value=await loadOlympusJournal(false);job.outputs.olympus={status:value?.status||"loaded"};}
+    if(stage==="olympus"){try{const value=await loadOlympusJournal(false);job.outputs.olympus={status:value?.status||"loaded"};}catch(error){job.outputs.olympus={status:"unavailable",error:String(error?.message||error)};job.errors.push({stage:"olympus",severity:"warning",message:String(error?.message||error),at:new Date().toISOString()});}}
     if(stage==="footInsights"){const value=await loadFootInsights(false);job.outputs.footInsights={csvAvailable:Boolean(value.csv),error:value.error||null,sourceUrl:value.sourceUrl};}
     if(stage==="final"){const report=await buildHistoricalReport(job);await writeQbaCache(HIST_REPORT_PATH,report);}
     job.stages[stage]={status:"completed",completedAt:new Date().toISOString()};
