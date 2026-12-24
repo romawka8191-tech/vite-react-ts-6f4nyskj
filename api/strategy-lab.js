@@ -194,7 +194,9 @@ export default async function handler(req,res){
     job.stageIndex+=1;
     if(job.stageIndex>=HIST_STAGES.length){job.status="completed";job.currentStage=null;job.completedAt=new Date().toISOString();}
     else job.currentStage=HIST_STAGES[job.stageIndex];
-    await saveHistoricalJob(job);return res.status(200).json({ok:true,job});
+    await saveHistoricalJob(job);
+   if(job.status==="completed"){const report=await readQbaCacheJson(HIST_REPORT_PATH);if(report?.historicalReconciliation){report.historicalReconciliation.completedAt=job.completedAt;report.historicalReconciliation.stages=job.stages;await writeQbaCache(HIST_REPORT_PATH,report);}}
+   return res.status(200).json({ok:true,job});
    }catch(error){
     job.errors.push({stage,message:String(error?.message||error),at:new Date().toISOString()});job.status="failed";job.currentStage=null;await saveHistoricalJob(job);
     return res.status(503).json({ok:false,error:String(error?.message||error),job});
