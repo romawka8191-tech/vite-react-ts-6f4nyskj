@@ -133,10 +133,12 @@ async function loadRunnerTelemetry(){
   };
  }catch(_e){return null}
 }
-function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,forecastJournal:s.forecastJournalSummary||null,daily:s.daily,scrapers:s.scrapers||{},catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalLearningEvents:s.learningEvents?.length||0,learningWithQuotes:(s.learningEvents||[]).filter(x=>(x.observations||[]).length>0).length,learningPartialMarkets:(s.learningEvents||[]).filter(x=>x.learningStatus==="market_observed_partial").length,totalRejected:s.rejected?.length||0,paperCoupons:(s.paperCoupons||[]).slice(-20),lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentLearning:(s.learningEvents||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentRejected:(s.rejected||[]).slice(0,30)}}
+function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,forecastJournal:s.forecastJournalSummary||null,daily:s.daily,scrapers:s.scrapers||{},catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalLearningEvents:s.learningEvents?.length||0,learningWithQuotes:(s.learningEvents||[]).filter(x=>(x.observations||[]).length>0).length,learningPartialMarkets:(s.learningEvents||[]).filter(x=>x.learningStatus==="market_observed_partial").length,totalRejected:s.rejected?.length||0,paperCoupons:(s.paperCoupons||[]).slice(-20),lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentLearning:(s.learningEvents||[]).slice(0,30).map(c=>{const r=s.results?.[c.eventId];return r?.completed?{...c,resultStatus:"completed",finalScore:r.homeScore+":"+r.awayScore,observedOutcome:r.homeScore===r.awayScore?"draw":r.homeScore>r.awayScore?"home_win":"away_win",resultSource:r.source,resultCheckedAt:r.checkedAt}:c}),recentRejected:(s.rejected||[]).slice(0,30)}}
 async function collectOneResultSet(s,run){
   const now=Date.now(),graceMs=3*60*60*1000;
-  const unresolved=(s.candidates||[]).filter(c=>Number.isFinite(Date.parse(c.commenceTime))&&Date.parse(c.commenceTime)<=now&&!s.results?.[c.eventId]);
+  const resultUniverse=[...(s.learningEvents||[]),...(s.candidates||[])];
+  const uniqueResultEvents=[...new Map(resultUniverse.filter(c=>c?.eventId).map(c=>[String(c.eventId),c])).values()];
+  const unresolved=uniqueResultEvents.filter(c=>Number.isFinite(Date.parse(c.commenceTime))&&Date.parse(c.commenceTime)<=now&&!s.results?.[c.eventId]);
   const ready=unresolved.filter(c=>now-Date.parse(c.commenceTime)>=graceMs);
   const recent=unresolved.filter(c=>now-Date.parse(c.commenceTime)<graceMs);
   const sports=[...new Set(ready.map(c=>c.sportKey).filter(Boolean))].sort((a,b)=>(Date.parse(s.scoreChecks?.[a]||"1970-01-01")-Date.parse(s.scoreChecks?.[b]||"1970-01-01")));
@@ -144,7 +146,7 @@ async function collectOneResultSet(s,run){
   const sport=dueSports[0];
   const pendingEvents=new Set(unresolved.map(c=>c.eventId)).size;
   if(!sport){
-    const future=(s.candidates||[]).filter(c=>Number.isFinite(Date.parse(c.commenceTime))&&Date.parse(c.commenceTime)>now);
+    const future=uniqueResultEvents.filter(c=>Number.isFinite(Date.parse(c.commenceTime))&&Date.parse(c.commenceTime)>now);
     const nextKickoff=future.length?new Date(Math.min(...future.map(c=>Date.parse(c.commenceTime)))).toISOString():null;
     const nextCheckAt=sports.length?new Date(Math.min(...sports.map(k=>Date.parse(s.scoreChecks[k])+2*60*60*1000))).toISOString():null;
     const status=dueSports.length===0&&sports.length>0?"waiting_cooldown":recent.length?"waiting_completion_window":"waiting_events";
@@ -404,6 +406,8 @@ async function execute(trigger){
   s.rejected=(s.rejected||[]).slice(0,3000);
   run.agents.Journal={status:"completed",newUniqueCandidates:candidates.length,updatedQuoteSeries:run.updatedExistingCandidates,learningEvents:s.learningEvents.length,rejectedLogged:0,note:"Неполные данные хранятся как обучающие наблюдения; причина недостаточности не считается отказом матча."};
   await collectOneResultSet(s,run);
+  const learnedSettled=(s.learningEvents||[]).filter(x=>s.results?.[x.eventId]?.completed).length;
+  run.agents.Learning={...(run.agents.Learning||{}),settledFixtures:learnedSettled,awaitingResults:(s.learningEvents||[]).filter(x=>Date.parse(x.commenceTime)<=Date.now()&&!s.results?.[x.eventId]).length,note:"Все обнаруженные матчи остаются в обучающем реестре. Результаты подтягиваются по всем матчам, даже если у них не было полной линии или ставки."};
   // Settle previously registered experimental paper coupons only from verified final scores.
   for(const coupon of (s.paperCoupons||[]).filter(x=>x.status==="pending")){
     for(const leg of coupon.legs){
