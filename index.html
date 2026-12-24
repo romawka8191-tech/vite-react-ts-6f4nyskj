@@ -97,7 +97,7 @@ a{color:#b4a4ff}
 <section id="dashboard">
 <div class="card" style="margin-bottom:15px;background:linear-gradient(115deg,#171d39,#111b2e 58%,#172b39);border-color:#41466c;padding:22px 23px">
 <div class="row"><div><div style="font-size:9px;letter-spacing:.2em;color:#b5a5ff;font-weight:800">COMMAND CENTER / OVERVIEW</div><h2 style="font-size:25px;letter-spacing:-.05em;margin:8px 0 4px">Контрольная панель</h2><div class="note">Спортивные рынки · аналитика · лаборатория · виртуальный журнал</div></div><div class="controls"><button class="tab active" data-goto="agents">Состояние агентов</button><button class="primary" data-goto="scanner">Открыть сканер</button></div></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px"><span class="pill">● PAPER ONLY</span><span class="pill" style="color:#c0b1ff;border-color:#6756a4;background:#a78bfa12">5 модулей</span><span class="pill" style="color:#f3c878;border-color:#8a6935;background:#f5c46b10">Shield: допуск закрыт до проверки</span></div></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px"><span class="pill">● PAPER ONLY</span><span class="pill" style="color:#c0b1ff;border-color:#6756a4;background:#a78bfa12">5 модулей</span><span class="pill" style="color:#f3c878;border-color:#8a6935;background:#f5c46b10">Shield: PAPER ONLY</span></div></div>
 <div class="grid">
 <div class="kpi"><small>Банк по закрытым ставкам</small><strong id="bank">99,00 €</strong></div><div class="kpi"><small>Свободно (минус ожидающие)</small><strong id="free">98,00 €</strong></div><div class="kpi"><small>ROI закрытых</small><strong id="roi" class="bad">−100%</strong></div><div class="kpi"><small>Макс. просадка</small><strong id="dd">1,00%</strong></div>
 </div>
@@ -313,7 +313,7 @@ async function refreshAgentStatus(){
  "Расчётных исходов: "+(s.lab?.settledSelections??0)+" · победы/поражения: "+(s.lab?.wins??0)+"/"+(s.lab?.losses??0),
  "Brier: "+(s.lab?.brierScore==null?"недостаточно данных":s.lab.brierScore.toFixed(4))+" · Log loss: "+(s.lab?.logLoss==null?"недостаточно данных":s.lab.logLoss.toFixed(4)),
  "Калибровка рыночных вероятностей — не ROI и не доказательство прибыльности.",
- "Бэктест: "+(s.lab?.backtestStatus||"не готов")+" — Shield закрыт до проверки стратегии.",
+ "Бэктест: "+(s.lab?.backtestStatus||"не готов")+" — Shield: ручная регистрация только бумажных купонов по строгим условиям; реальные ставки отключены.",
  "Ожидают результатов: "+(s.lab?.unsettledEvents??0)+" матчей · API сегодня: "+(s.daily?.calls??0)+" / 12"
  ];
  if(run.agents)for(const [name,a] of Object.entries(run.agents))lines.push(name+": "+a.status+(a.note?" — "+a.note:""));
@@ -321,7 +321,7 @@ async function refreshAgentStatus(){
 lines.push("Модель футбола: "+(q.modelResearch?.readyFixtures??0)+" / "+(q.modelResearch?.fixturesChecked??0)+" матчей имеют минимальную историю; это экспериментальная Poisson/DC, не допуск.");
 lines.push("Сравнение стратегий (исторические исходы): "+(q.strategyBacktests||[]).map(x=>x.strategy+": n="+x.n+", ROI="+(x.roi==null?"—":(x.roi*100).toFixed(1)+"%")+", test="+x.walkForward.test).join(" | "));
 lines.push("CLV: подтверждённых снимков за 30 минут до начала — "+(q.clv?.verifiedNearKickoffSnapshots??0)+"; без них CLV не публикуется.");
-lines.push("Экспресс 6 событий: "+(q.couponRisk?.gate?.reason||"Shield закрыт; корреляции не проверены."));
+lines.push("Экспресс 6 событий: "+(q.couponRisk?.gate?.reason||"Shield допускает только бумажную регистрацию; корреляции не проверены."));
 lines.push(...q.blockers.map(x=>"Lab gate: "+x));}}catch(_e){lines.push("Исследовательский отчёт пока недоступен.")}
  (s.recentRejected||[]).slice(0,5).forEach(x=>lines.push("Отклонено: "+x.event+" / "+x.selection+" — "+x.reason));
  box.textContent=lines.join("\n");
