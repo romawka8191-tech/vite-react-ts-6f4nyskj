@@ -4,7 +4,7 @@ function check(name,fn){try{const result=fn();if(result!==true)throw Error("asse
 export default async function handler(req,res){
   res.setHeader("Cache-Control","no-store");
   if(req.method!=="GET")return res.status(405).json({ok:false});
-  const now="2026-12-21T12:00:00.000Z";
+  const now=Date.parse("2026-12-21T12:00:00.000Z");
   const checks=[
     check("de-vig sums to one",()=>Math.abs(deVig([{name:"A",price:2.1},{name:"B",price:1.9}]).reduce((s,x)=>s+x.proportionalProbability,0)-1)<1e-10),
     check("fresh complete two-way market",()=>analyzeH2H({id:"e",sport_key:"basketball_nba",home_team:"H",away_team:"A",bookmakers:[{title:"B",last_update:"2026-12-21T11:59:00Z",markets:[{key:"h2h",outcomes:[{name:"H",price:1.8},{name:"A",price:2.1}]}]}]},now).every(x=>x.completeMarket)),
