@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { registerIndependentForecasts } from "../lib/forecast-journal.js";
 import { buildCachedForecastInputs } from "../lib/cached-forecast-inputs.js";
 import { chooseScoutSport } from "../lib/scout-priority.js";
+import { canScout, canCollectResults } from "../lib/scout-quota.js";
 import { fetchLatestOpenMatchdaySnapshot, mergeForecastEvents, linkCachedQuotesToForecastEvents } from "../lib/open-matchday.js";
 import { exportLedgerPage, isAuthorizedLedgerExport } from "../lib/forecast-export.js";
 import { isAuthorizedGitHubActionsOidc } from "../lib/github-actions-oidc.js";
@@ -35,7 +36,7 @@ function reset(s){if(s.daily.day!==day()){s.daily={day:day(),calls:0};s.quotaSto
 async function api(s,url,kind="scout"){
   reset(s);
   if(s.daily.calls>=DAILY_CAP)throw Error("Защитный лимит The Odds API: 12 запросов за UTC-день.");
-  if(kind==="scout"&&s.daily.calls>=8)throw Error("Дневной резерв сохранён для получения результатов: новые сканы приостановлены после 8 запросов.");
+  if(kind==="scout"&&!canScout(s))throw Error("Дневной резерв сохранён для получения результатов: новые сканы приостановлены.");
   const key=process.env.ODDS_API_KEY;if(!key)throw Error("ODDS_API_KEY не настроен.");
   const u=new URL(url);u.searchParams.set("apiKey",key);
   const r=await fetch(u);s.daily.calls++;
@@ -150,7 +151,7 @@ async function collectOneResultSet(s,run){
     run.agents.ResultCollector={status,pendingEvents,recentlyStartedEvents:new Set(recent.map(c=>c.eventId)).size,upcomingEvents:new Set(future.map(c=>c.eventId)).size,nextKickoff,nextCheckAt,note:status==="waiting_cooldown"?"Результаты уже запрашивались; следующая проверка после защитного интервала.":status==="waiting_completion_window"?"Матчи начались недавно; сборщик ждёт вероятного завершения, чтобы не тратить запросы впустую.":"Нет матчей, готовых к проверке результата."};
     return;
   }
-  if(s.daily.calls>=DAILY_CAP||s.quotaStop){run.agents.ResultCollector={status:"waiting_quota",pendingEvents,note:"Ожидает свободной API-квоты."};return}
+  if(!canCollectResults(s)){run.agents.ResultCollector={status:"waiting_quota",pendingEvents,note:"Достигнут общий дневной лимит The Odds API; проверка продолжится после UTC-сброса."};return}
   const q=await api(s,BASE+"/sports/"+encodeURIComponent(sport)+"/scores/?daysFrom=3&dateFormat=iso","results");
   const checkedAt=new Date().toISOString();s.scoreChecks[sport]=checkedAt;
   let saved=0;
@@ -263,7 +264,7 @@ async function runScraperHub(s,run){
 }
 async function execute(trigger){
  const s=await read();reset(s);const run={id:"run_"+Date.now(),trigger,startedAt:new Date().toISOString(),status:"running",agents:{},eventCount:0,candidateCount:0,approvedCount:0,rejectedCount:0};
- if(s.daily.calls>=DAILY_CAP||s.quotaStop){
+ if(!canCollectResults(s)){
   await runScraperHub(s,run);
   const journalAt=new Date().toISOString();
   const cached=buildCachedForecastInputs([...(s.candidates||[]),...(s.matchFixtures||[])],journalAt);
@@ -317,7 +318,7 @@ async function execute(trigger){
   await runScraperHub(s,run);
   let scanned=[];
   let scannedFixtures=[];
-  if(s.daily.calls<8&&!s.quotaStop){
+  if(canScout(s)){
    if(!s.catalog||Date.now()-Date.parse(s.catalog.checkedAt)>86400000){
     const catalogResponse=await api(s,BASE+"/sports/","scout");s.catalog={checkedAt:new Date().toISOString(),sports:(catalogResponse.data||[]).filter(x=>x.active&&!x.has_outrights).map(x=>({key:x.key,title:x.title,group:x.group}))};run.catalogRefreshed=true;run.apiRemaining=catalogResponse.remaining;
    }
@@ -326,7 +327,7 @@ async function execute(trigger){
     const scoutErrors=[];
     let totalUpcomingEvents=0;
     const maxScansPerRun=4;
-    for(let scan=0;scan<maxScansPerRun&&s.daily.calls<8&&!s.quotaStop;scan++){
+    for(let scan=0;scan<maxScansPerRun&&canScout(s);scan++){
      const chosen=chooseScoutSport(s.catalog.sports,s);
      s.cursor=chosen.state.cursor;
      s.priorityCursor=chosen.state.priorityCursor;
@@ -368,7 +369,7 @@ async function execute(trigger){
      note:"До четырёх разных видов спорта проверяются за один цикл; дневной лимит запросов и резерв на получение результатов сохраняются."
     };
   }else{
-   run.agents.Scout={status:"paused_quota",catalogCount:s.catalog?.sports?.length||0,note:"Сканирование приостановлено, чтобы сохранить дневной резерв для получения результатов."};
+   run.agents.Scout={status:"paused_quota",catalogCount:s.catalog?.sports?.length||0,note:"Scout остановлен на защитном пороге; ResultCollector продолжает использовать резерв запросов до общего лимита."};
   }
   if(!run.agents.Scout.status)run.agents.Scout={status:"paused_quota",note:"Сканирование временно приостановлено."};
   const matchFixtureMap=new Map((s.matchFixtures||[]).map(item=>[["the-odds-api",item.sportKey,item.eventId].join("|"),item]));
