@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { registerIndependentForecasts } from "../lib/forecast-journal.js";
 import { buildCachedForecastInputs } from "../lib/cached-forecast-inputs.js";
 import { chooseScoutSport } from "../lib/scout-priority.js";
-import { canScout, canCollectResults } from "../lib/scout-quota.js";
+import { canScout, canCollectResults, MAX_SCOUT_SPORTS_PER_RUN } from "../lib/scout-quota.js";
 import { fetchLatestOpenMatchdaySnapshot, mergeForecastEvents, linkCachedQuotesToForecastEvents } from "../lib/open-matchday.js";
 import { exportLedgerPage, isAuthorizedLedgerExport } from "../lib/forecast-export.js";
 import { isAuthorizedGitHubActionsOidc } from "../lib/github-actions-oidc.js";
@@ -326,7 +326,7 @@ async function execute(trigger){
    const scannedSports=[];
     const scoutErrors=[];
     let totalUpcomingEvents=0;
-    const maxScansPerRun=4;
+    const maxScansPerRun=MAX_SCOUT_SPORTS_PER_RUN;
     for(let scan=0;scan<maxScansPerRun&&canScout(s);scan++){
      const chosen=chooseScoutSport(s.catalog.sports,s);
      s.cursor=chosen.state.cursor;
@@ -366,7 +366,7 @@ async function execute(trigger){
      errors:scoutErrors,
      source:"The Odds API",
      checkedAt:at,
-     note:"До четырёх разных видов спорта проверяются за один цикл; дневной лимит запросов и резерв на получение результатов сохраняются."
+     note:"Один вид спорта проверяется за цикл; дневной лимит сканирования распределён по расписанию, четыре запроса зарезервированы для получения результатов."
     };
   }else{
    run.agents.Scout={status:"paused_quota",catalogCount:s.catalog?.sports?.length||0,note:"Scout остановлен на защитном пороге; ResultCollector продолжает использовать резерв запросов до общего лимита."};
