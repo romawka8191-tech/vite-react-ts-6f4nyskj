@@ -408,7 +408,9 @@ async function execute(trigger){
       const away=result.scores.find(x=>String(x.name||"").trim().toLowerCase()===String(result.away||"").trim().toLowerCase());
       if(!home||!away||!Number.isFinite(Number(home.score))||!Number.isFinite(Number(away.score)))continue;
       const actual=Number(home.score)===Number(away.score)?"Draw":Number(home.score)>Number(away.score)?result.home:result.away;
-      leg.result=String(leg.selection).toLowerCase()===String(actual).toLowerCase()?"win":"loss";
+      const selected=String(leg.selection).trim().toLowerCase();
+      const won=selected===String(actual).trim().toLowerCase()||(actual==="Draw"&&["draw","the draw","tie"].includes(selected));
+      leg.result=won?"win":"loss";
       leg.finalScore=Number(home.score)+":"+Number(away.score);leg.resultCheckedAt=result.checkedAt;leg.resultSource=result.source;
     }
     const states=coupon.legs.map(x=>x.result);
