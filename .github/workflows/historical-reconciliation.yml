@@ -131,13 +131,5 @@ jobs:
               -H "Authorization: Bearer $QBA_OIDC_TOKEN" \
               "https://quantum-betting-analytics.vercel.app/api/strategy-lab?historicalJob=1&action=stage&jobId=$QBA_JOB_ID&stage=final" \
               -o /tmp/qba-history-final.json
-            python - <<'PY'
-            import json
-            p=json.load(open("/tmp/qba-history-final.json",encoding="utf-8"))
-            assert p.get("ok") is True, p
-            job=p.get("job") or {}
-            assert job.get("status") == "completed", job
-            assert job.get("paperOnly") is True and job.get("realMoneyExecution") is False
-            print(json.dumps({"jobId":job.get("jobId"),"status":job.get("status"),"stages":job.get("stages"),"paperOnly":True,"realMoneyExecution":False},ensure_ascii=False))
-            PY
+            python -c 'import json; p=json.load(open("/tmp/qba-history-final.json",encoding="utf-8")); job=p.get("job") or {}; assert p.get("ok") is True and job.get("status") == "completed" and job.get("paperOnly") is True and job.get("realMoneyExecution") is False, p; print(json.dumps({"jobId":job.get("jobId"),"status":job.get("status"),"stages":job.get("stages"),"paperOnly":True,"realMoneyExecution":False},ensure_ascii=False))'
           fi
