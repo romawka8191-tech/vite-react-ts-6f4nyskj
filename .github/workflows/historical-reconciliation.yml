@@ -39,6 +39,12 @@ jobs:
           echo "The separated historical-job API did not become ready in 10 minutes."
           exit 1
 
+      - name: Read previous reconciliation checkpoint and diagnostics
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --connect-timeout 3 --max-time 8 "https://quantum-betting-analytics.vercel.app/api/strategy-lab?historicalJob=1&action=status" -o /tmp/qba-history-before.json
+          python -c 'import json; j=json.load(open("/tmp/qba-history-before.json",encoding="utf-8")).get("job",{}); print(json.dumps({"status":j.get("status"),"stageIndex":j.get("stageIndex"),"currentStage":j.get("currentStage"),"errors":j.get("errors"),"updatedAt":j.get("updatedAt")},ensure_ascii=False))'
+
       - name: Obtain short-lived GitHub OIDC token
         id: oidc
         shell: bash
