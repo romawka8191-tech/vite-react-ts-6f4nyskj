@@ -194,14 +194,47 @@ export function runStrategyLab(candidates,results,options={}){
   });
   return {status:"research_only",method:"chronological_70_30_match_level_walk_forward",source:"verified pre-match odds snapshots matched to verified final scores",options:opts,eligibleSettledEvents:eventGroups.length,split:{train:split.train.length,test:split.test.length,cutoff:split.cutoff,leakageSafe:split.leakageSafe},strategies,minimumTestEvents:30,readyForApproval:false,blockers:["Используются только полные рынки и подтверждённые результаты; выборка может быть мала.","Вероятность взята из рыночного консенсуса, а не независимой модели.","Нет проверенной истории closing odds для полноценного CLV.","Пока тестируется только H2H; возвраты и специальные рынки не включены.","Корреляции плеч экспрессов не моделируются; тестер не регистрирует ставки."]};
 }
-export function evaluateSixLegCoupon(legs){
+export function buildExperimentalSixLegCoupon(candidates,{now=Date.now(),maxQuoteAgeMinutes=20}={}){
+  const byEvent=new Map();
+  for(const c of candidates||[]){
+    const kickoff=Date.parse(c.commenceTime||""),checked=Date.parse(c.checkedAt||""),quoted=Date.parse(c.quoteUpdatedAt||"");
+    const odds=Number(c.bestOdds),p=Number(c.consensusProbability);
+    if(!c.eventId||c.market!=="h2h"||c.completeMarket!==true||!(kickoff>now+5*60*1000)||
+       !(odds>1)||!(p>0&&p<1)||!c.bookmaker||!Number.isFinite(checked)||
+       now-checked>maxQuoteAgeMinutes*60000||checked>now+60000||
+       !Number.isFinite(quoted)||now-quoted>maxQuoteAgeMinutes*60000||quoted>now+60000)continue;
+    const row={eventId:String(c.eventId),sportKey:c.sportKey,sportTitle:c.sportTitle,
+      event:c.event||String(c.home||"")+" — "+String(c.away||""),home:c.home,away:c.away,
+      commenceTime:c.commenceTime,market:"h2h",selection:c.selection,odds,
+      source:"The Odds API",bookmaker:c.bookmaker,checkedAt:c.checkedAt,quoteUpdatedAt:c.quoteUpdatedAt,
+      marketConsensusProbability:p,completeMarket:true,classification:"EXPERIMENTAL — PAPER ONLY"};
+    const previous=byEvent.get(row.eventId);
+    if(!previous||row.marketConsensusProbability>previous.marketConsensusProbability)byEvent.set(row.eventId,row);
+  }
+  const legs=[...byEvent.values()].sort((a,b)=>b.marketConsensusProbability-a.marketConsensusProbability||
+    Date.parse(a.commenceTime)-Date.parse(b.commenceTime)).slice(0,6);
+  if(legs.length!==6)return {eligible:false,reason:"Недостаточно шести разных будущих событий с полной H2H-линией и свежими зафиксированными котировками.",qualifyingEvents:legs.length};
+  const gate=evaluateSixLegCoupon(legs,{now,maxQuoteAgeMinutes});
+  if(!gate.eligible)return {...gate,qualifyingEvents:legs.length};
+  const totalOdds=legs.reduce((n,x)=>n*x.odds,1);
+  const fingerprint=legs.map(x=>x.eventId).sort().join("|");
+  return {eligible:true,mode:"paper_only",classification:"EXPERIMENTAL — PAPER ONLY",
+    strategy:"market_favourite_consensus",strategyDescription:"На каждом матче выбран исход с наибольшей нормализованной рыночной вероятностью; это не независимый прогноз.",
+    legs,totalOdds:Number(totalOdds.toFixed(8)),jointProbability:null,correlationValidated:false,
+    fingerprint,createdAt:new Date(now).toISOString(),stake:1,currency:"EUR",
+    warning:"Экспериментальный бумажный купон. Совместная вероятность и корреляции не валидированы; прибыльность не доказана. Реальные ставки запрещены."};
+}
+export function evaluateSixLegCoupon(legs,{now=Date.now(),maxQuoteAgeMinutes=20}={}){
   if(!Array.isArray(legs)||legs.length!==6)return {eligible:false,reason:"В экспрессе должно быть ровно шесть событий."};
   const ids=legs.map(x=>String(x.eventId||""));
-  if(ids.some(x=>!x)||new Set(ids).size!==6)return {eligible:false,reason:"Нужны шесть уникальных подтверждённых ID событий."};
-  const bad=legs.find(x=>!(Number(x.odds)>1)||!x.source||!x.checkedAt||!x.commenceTime||Date.parse(x.commenceTime)<=Date.now()||x.market!=="h2h");
+  if(ids.some(x=>!x)||new Set(ids).size!==6)return {eligible:false,reason:"Нужны шесть уникальных ID событий."};
+  const bad=legs.find(x=>!(Number(x.odds)>1)||!x.source||!x.checkedAt||!x.commenceTime||
+    Date.parse(x.commenceTime)<=now+5*60*1000||x.market!=="h2h");
   if(bad)return {eligible:false,reason:"Есть событие без проверенного будущего времени, цены, источника или поддерживаемого рынка."};
-  const invalid=legs.find(x=>typeof x.independentProbability!=="number"||!Number.isFinite(x.independentProbability)||x.independentProbability<=0||x.independentProbability>=1);
-  if(invalid)return {eligible:false,reason:"Нет числовой независимой вероятности в диапазоне (0,1) для каждого плеча."};
-  if(legs.some(x=>!x.completeMarket))return {eligible:false,reason:"Нет полной линии для каждого события."};
-  return {eligible:false,reason:"Базовые проверки пройдены, но совместная вероятность и корреляции ещё не валидированы. Shield остаётся закрытым.",jointProbability:null};
+  const stale=legs.find(x=>{const t=Date.parse(x.checkedAt),q=Date.parse(x.quoteUpdatedAt||x.checkedAt);return !Number.isFinite(t)||!Number.isFinite(q)||now-t>maxQuoteAgeMinutes*60000||now-q>maxQuoteAgeMinutes*60000||t>now+60000||q>now+60000;});
+  if(stale)return {eligible:false,reason:"Котировка или время проверки устарели; требуется новый снимок."};
+  if(legs.some(x=>x.completeMarket!==true))return {eligible:false,reason:"Нет полной линии H2H для каждого события."};
+  if(legs.some(x=>!(Number(x.marketConsensusProbability)>0&&Number(x.marketConsensusProbability)<1)))return {eligible:false,reason:"Нет нормализованной рыночной вероятности для каждого плеча."};
+  return {eligible:true,mode:"paper_only",classification:"EXPERIMENTAL — PAPER ONLY",jointProbability:null,correlationValidated:false,
+    warning:"Допуск только в экспериментальный бумажный журнал. Рыночная вероятность не является независимым прогнозом; корреляции не валидированы."};
 }

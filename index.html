@@ -313,7 +313,8 @@ async function refreshAgentStatus(){
  "Расчётных исходов: "+(s.lab?.settledSelections??0)+" · победы/поражения: "+(s.lab?.wins??0)+"/"+(s.lab?.losses??0),
  "Brier: "+(s.lab?.brierScore==null?"недостаточно данных":s.lab.brierScore.toFixed(4))+" · Log loss: "+(s.lab?.logLoss==null?"недостаточно данных":s.lab.logLoss.toFixed(4)),
  "Калибровка рыночных вероятностей — не ROI и не доказательство прибыльности.",
- "Бэктест: "+(s.lab?.backtestStatus||"не готов")+" — Shield: ручная регистрация только бумажных купонов по строгим условиям; реальные ставки отключены.",
+ "Бэктест: "+(s.lab?.backtestStatus||"не готов")+" — Shield: экспериментальные бумажные купоны только при шести разных будущих событиях и свежих полных линиях; реальные ставки отключены.",
+ "Экспериментальные paper-купоны: "+((s.paperCoupons||[]).length)+" всего · "+((s.paperCoupons||[]).filter(x=>x.status==="pending").length)+" ожидают расчёта · последний: "+((s.paperCoupons||[]).slice(-1)[0]?.classification||"нет"),
  "Ожидают результатов: "+(s.lab?.unsettledEvents??0)+" матчей · API сегодня: "+(s.daily?.calls??0)+" / 12"
  ];
  if(run.agents)for(const [name,a] of Object.entries(run.agents))lines.push(name+": "+a.status+(a.note?" — "+a.note:""));

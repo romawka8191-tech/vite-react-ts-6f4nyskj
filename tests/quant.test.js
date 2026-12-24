@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deVig, analyzeH2H, clv, resolveFixture, chronologicalSplit, fitFootballModel, evaluateSixLegCoupon, runStrategyLab } from "../api/quant.js";
+import { deVig, analyzeH2H, clv, resolveFixture, chronologicalSplit, fitFootballModel, evaluateSixLegCoupon, buildExperimentalSixLegCoupon, runStrategyLab } from "../api/quant.js";
 
 test("de-vig probabilities normalize to one",()=>{
   const p=deVig([{name:"A",price:2.1},{name:"B",price:1.9}]);
@@ -45,10 +45,36 @@ test("chronological split never puts later events in training",()=>{
 test("football model refuses undersized sample",()=>{
   assert.equal(fitFootballModel([],{home:"A",away:"B",league:"soccer_test"}).status,"insufficient_history");
 });
-test("six-leg gate rejects null probability",()=>{
-  const legs=Array.from({length:6},(_,i)=>({eventId:"e"+i,odds:2,source:"test",checkedAt:"2026-12-21T12:00:00Z",commenceTime:"2030-01-01T00:00:00Z",market:"h2h",completeMarket:true,independentProbability:null}));
-  assert.equal(evaluateSixLegCoupon(legs).eligible,false);
-  assert.match(evaluateSixLegCoupon(legs).reason,/числовой независимой вероятности/);
+test("experimental six-leg gate accepts fresh complete markets without independent model probabilities",()=>{
+  const now=Date.parse("2026-12-24T12:00:00Z");
+  const legs=Array.from({length:6},(_,i)=>({eventId:"e"+i,odds:1.7+i*.1,source:"The Odds API",bookmaker:"Book "+i,
+    checkedAt:new Date(now-60000).toISOString(),quoteUpdatedAt:new Date(now-60000).toISOString(),
+    commenceTime:new Date(now+3600000+i*60000).toISOString(),market:"h2h",completeMarket:true,marketConsensusProbability:.62-i*.01}));
+  const gate=evaluateSixLegCoupon(legs,{now});
+  assert.equal(gate.eligible,true);
+  assert.equal(gate.mode,"paper_only");
+  assert.equal(gate.jointProbability,null);
+  assert.equal(gate.correlationValidated,false);
+});
+test("experimental coupon builder selects six distinct fresh future fixtures and labels them",()=>{
+  const now=Date.parse("2026-12-24T12:00:00Z");
+  const candidates=Array.from({length:12},(_,i)=>({eventId:"event-"+Math.floor(i/2),home:"Home "+Math.floor(i/2),away:"Away "+Math.floor(i/2),
+    event:"Home — Away",sportKey:"soccer_test",commenceTime:new Date(now+3600000+Math.floor(i/2)*60000).toISOString(),
+    market:"h2h",selection:"Home",bestOdds:1.8+i*.01,bookmaker:"Book",checkedAt:new Date(now-60000).toISOString(),
+    quoteUpdatedAt:new Date(now-60000).toISOString(),consensusProbability:.55+i*.005,completeMarket:true}));
+  const result=buildExperimentalSixLegCoupon(candidates,{now});
+  assert.equal(result.eligible,true);
+  assert.equal(result.legs.length,6);
+  assert.equal(new Set(result.legs.map(x=>x.eventId)).size,6);
+  assert.equal(result.classification,"EXPERIMENTAL — PAPER ONLY");
+  assert.equal(result.jointProbability,null);
+});
+test("experimental coupon builder rejects stale quotes and incomplete markets",()=>{
+  const now=Date.parse("2026-12-24T12:00:00Z");
+  const candidates=Array.from({length:6},(_,i)=>({eventId:"e"+i,home:"A"+i,away:"B"+i,commenceTime:new Date(now+3600000).toISOString(),
+    market:"h2h",bestOdds:2,bookmaker:"Book",checkedAt:new Date(now-3600000).toISOString(),quoteUpdatedAt:new Date(now-3600000).toISOString(),
+    consensusProbability:.5,completeMarket:true}));
+  assert.equal(buildExperimentalSixLegCoupon(candidates,{now}).eligible,false);
 });
 test("football model returns normalized non-negative probabilities on valid league sample",()=>{
   const history=Array.from({length:60},(_,i)=>({home:i%2?"A":"B",away:i%2?"B":"A",homeGoals:1+(i%3===0?1:0),awayGoals:i%2,commenceTime:new Date(Date.UTC(2025,0,1+i)).toISOString(),league:"soccer_test"}));
