@@ -174,7 +174,9 @@ export default async function handler(req,res){
    if(action==="start"){
     const jobId=String(req.query?.jobId||"").trim();if(!/^[0-9]{5,20}$/.test(jobId))return res.status(400).json({ok:false,error:"Invalid jobId."});
     const previous=await readHistoricalJob();if(previous.status==="running")return res.status(409).json({ok:false,error:"A historical reconciliation is already running.",job:previous});
-    const job={jobId,status:"running",startedAt:new Date().toISOString(),updatedAt:new Date().toISOString(),currentStage:"historical",stageIndex:0,stages:{},outputs:{},errors:[],paperOnly:true,realMoneyExecution:false};
+    const canResume=previous.status==="failed"&&Number.isInteger(previous.stageIndex)&&previous.stageIndex>=0&&previous.stageIndex<HIST_STAGES.length;
+    const stageIndex=canResume?previous.stageIndex:0;
+    const job={...(canResume?previous:{}),jobId,status:"running",startedAt:canResume?(previous.startedAt||new Date().toISOString()):new Date().toISOString(),resumedAt:canResume?new Date().toISOString():null,updatedAt:new Date().toISOString(),currentStage:HIST_STAGES[stageIndex],stageIndex,stages:canResume?(previous.stages||{}):{},outputs:canResume?(previous.outputs||{}):{},errors:canResume?(previous.errors||[]):[],paperOnly:true,realMoneyExecution:false};
     await saveHistoricalJob(job);return res.status(200).json({ok:true,job});
    }
    if(action!=="stage")return res.status(400).json({ok:false,error:"Unknown historical action."});
