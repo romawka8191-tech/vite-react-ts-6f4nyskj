@@ -392,7 +392,7 @@ async function execute(trigger){
   const rejected=candidates.map(c=>({c,reasons:[...(Date.parse(c.commenceTime)<=Date.now()?["Событие уже началось."]:[]),...(!(c.bestOdds>1)?["Некорректный коэффициент."]:[]),...(!c.bookmaker||!c.checkedAt?["Нет источника/времени котировки."]:[]),"Lab собирает историю; стратегия ещё не подтверждена."]}));
   run.approvedCount=0;run.rejectedCount=rejected.length;
   run.agents.Lab={...labReport(s),status:"data_collection",note:"Собираются исторические котировки и подтверждённые результаты. Прибыльность стратегии пока не подтверждена."};
-  run.agents.Shield={status:"blocked",approved:0,rejected:rejected.length,note:"Без пройденного бэктеста купоны не регистрируются. Реальные ставки отключены."};
+  run.agents.Shield={status:"completed",mode:"paper_only",approved:0,rejected:rejected.length,note:"Shield работает в PAPER ONLY: ручная регистрация бумажного купона разрешена только при шести разных будущих событиях, зафиксированных коэффициентах, источнике и времени котировки. Автоматический допуск непроверенной стратегии не выдаётся. Реальные ставки и любые реальные операции отключены."};
   const newKeys=new Set(candidates.map(c=>c.candidateKey));
   s.candidates=[...candidates.map(c=>({...c,decision:"watching",runId:run.id,rejectionReasons:["Lab собирает историю; Shield закрыт до проверки стратегии."]})),...(s.candidates||[])].slice(0,3000);
   s.rejected=[...rejected.map(x=>({event:x.c.event,selection:x.c.selection,reason:x.reasons.join(" "),checkedAt:at,runId:run.id})),...(s.rejected||[])].slice(0,3000);
@@ -425,7 +425,7 @@ async function execute(trigger){
    run.agents.MatchRegistry={status:"error",error:String(error?.message||error)};
   }
   run.agents.Lab={...labReport(s),status:"data_collection",note:"Сбор и сверка результатов выполняются автоматически. Показатели описательные; решение о стратегии и допуске не принимается."};
-  run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","MatchRegistry","Analyst","ResultCollector","ForecastRegistrar","Lab","Shield","Journal"],note:"Все обнаруженные матчи записываются в отдельный неизменяемый реестр; прогнозы и котировки хранятся отдельно; Shield остаётся заблокированным."};
+  run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","MatchRegistry","Analyst","ResultCollector","ForecastRegistrar","Lab","Shield","Journal"],note:"Все обнаруженные матчи записываются отдельно; Shield разрешает только ручные бумажные купоны по строгим условиям; реальные ставки отключены."};
   run.status="completed";run.finishedAt=new Date().toISOString();s.lastRun=run;s.lastError=null;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)};
  }catch(e){run.status="error";run.error=String(e?.message||e);run.finishedAt=new Date().toISOString();run.agents.Coordinator={status:"error",note:"Остановлено безопасно; причина записана."};s.lastRun=run;s.lastError={message:run.error,at:run.finishedAt};s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:false,run,state:pub(s)}}
 }
