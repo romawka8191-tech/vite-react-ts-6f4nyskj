@@ -242,6 +242,7 @@ test("pre-T-26h events may get a separate preliminary snapshot but never an offi
   const laterEvent = { ...event, commenceTime: "2026-12-26T00:00:00Z" };
   const result = await registerIndependentForecasts({
     events: [laterEvent],
+    historicalResults,
     now: "2026-12-24T10:00:00Z",
     storage,
     modelLoader: async () => { modelLoaded = true; return fakeModel(); },
