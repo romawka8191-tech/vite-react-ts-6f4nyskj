@@ -206,7 +206,7 @@ function statusLabel(v){
 }
 function statusTone(v){
  if(["completed","running"].includes(v))return "good";
- if(["blocked","paused_quota","data_collection","waiting_quota","waiting_events"].includes(v))return "warn";
+ if(["blocked","paused_quota","data_collection","waiting_quota","waiting_events","waiting_completion_window","waiting_cooldown","checked_no_results"].includes(v))return "warn";
  if(v==="error")return "bad";
  return "";
 }
