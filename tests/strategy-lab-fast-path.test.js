@@ -7,6 +7,7 @@ const api = readFileSync(new URL("../api/strategy-lab.js", import.meta.url), "ut
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const workflow = readFileSync(new URL("../.github/workflows/historical-reconciliation.yml", import.meta.url), "utf8");
 const oidc = readFileSync(new URL("../lib/github-actions-oidc.js", import.meta.url), "utf8");
+const { default: strategyLabHandler } = await import("../api/strategy-lab.js");
 
 test("Runner-only API branch remains isolated from every historical import", () => {
   const fast = api.indexOf('if(req.query?.runnerOnly==="1")');
@@ -62,4 +63,21 @@ test("index.html browser script parses after the separated-job UI change", () =>
 test("Strategy Lab still loads the independent Runner report on application startup", () => {
   assert.match(html, /render\(\);loadCloud\(\);runStrategyLabUI\(\);/);
   assert.match(html, /fetch\("\/api\/strategy-lab\?runnerOnly=1"/);
+});
+
+test("Unauthenticated clients cannot start or advance historical reconciliation", async () => {
+  const response = {
+    code: 200,
+    payload: null,
+    setHeader() {},
+    status(code) { this.code = code; return this; },
+    json(payload) { this.payload = payload; return this; },
+  };
+  await strategyLabHandler({
+    method: "GET",
+    query: { historicalJob: "1", action: "start", jobId: "123456789" },
+    headers: {},
+  }, response);
+  assert.equal(response.code, 401);
+  assert.equal(response.payload?.ok, false);
 });
