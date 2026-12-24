@@ -48,7 +48,7 @@ test("selects the sport whose result check is due and counts eligible fixtures",
     scoreChecks: { soccer_test: "2026-12-24T17:00:00Z" },
     nowMs: now,
   });
-  assert.equal(state.status, "waiting_cooldown");
   assert.equal(state.eligibleEvents, 2);
-  assert.equal(state.sport, null);
+  assert.equal(state.dueSportCount, 1);
+  assert.equal(state.sport, "soccer_test");
 });
