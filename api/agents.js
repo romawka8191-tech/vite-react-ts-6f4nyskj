@@ -435,7 +435,7 @@ async function execute(trigger){
       run.agents.Shield={status:"completed",mode:"paper_only",approved:1,rejected:rejected.length,
         couponId:coupon.id,classification:coupon.classification,
         note:"Автоматически создан экспериментальный бумажный купон из шести разных событий. Совместная вероятность и корреляции не валидированы; прибыльность не доказана. Реальные ставки запрещены."};
-      run.paperCouponCreated=coupon.id;
+      run.paperCouponCreated=coupon.id;run.approvedCount=1;run.approvalType="experimental_paper_coupon";
     }else{
       run.paperCouponCreated=null;
       run.paperCouponReason=built.eligible?"Такой набор из шести событий уже зарегистрирован; повтор не создаётся.":built.reason;
@@ -472,7 +472,7 @@ async function execute(trigger){
    run.agents.MatchRegistry={status:"error",error:String(error?.message||error)};
   }
   run.agents.Lab={...labReport(s),status:"data_collection",note:"Сбор и сверка результатов выполняются автоматически. Показатели описательные; решение о стратегии и допуске не принимается."};
-  run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","MatchRegistry","Analyst","ResultCollector","ForecastRegistrar","Lab","Shield","Journal"],note:"Все обнаруженные матчи записываются отдельно; Shield разрешает только ручные бумажные купоны по строгим условиям; реальные ставки отключены."};
+  run.agents.Coordinator={status:"completed",sequence:["Scout","ScraperHub","MatchRegistry","Analyst","ResultCollector","ForecastRegistrar","Lab","Shield","Journal"],note:"Все обнаруженные матчи записываются отдельно; Shield автоматически регистрирует только экспериментальные бумажные купоны из шести свежих событий; реальные ставки отключены."};
   run.status="completed";run.finishedAt=new Date().toISOString();s.lastRun=run;s.lastError=null;s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:true,run,state:pub(s)};
  }catch(e){run.status="error";run.error=String(e?.message||e);run.finishedAt=new Date().toISOString();run.agents.Coordinator={status:"error",note:"Остановлено безопасно; причина записана."};s.lastRun=run;s.lastError={message:run.error,at:run.finishedAt};s.runs=[run,...(s.runs||[])].slice(0,100);await write(s);return {ok:false,run,state:pub(s)}}
 }
