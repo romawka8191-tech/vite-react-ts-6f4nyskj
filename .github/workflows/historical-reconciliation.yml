@@ -133,9 +133,28 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$QBA_STAGE_INDEX" -le 4 ]; then
-            curl --fail-with-body --silent --show-error --connect-timeout 3 --max-time 12 \
+            curl --silent --show-error --connect-timeout 3 --max-time 12 \
               -H "Authorization: Bearer $QBA_OIDC_TOKEN" \
               "https://quantum-betting-analytics.vercel.app/api/strategy-lab?historicalJob=1&action=stage&jobId=$QBA_JOB_ID&stage=final" \
-              -o /tmp/qba-history-final.json
-            python -c 'import json; p=json.load(open("/tmp/qba-history-final.json",encoding="utf-8")); job=p.get("job") or {}; assert p.get("ok") is True and job.get("status") == "completed" and job.get("paperOnly") is True and job.get("realMoneyExecution") is False, p; print(json.dumps({"jobId":job.get("jobId"),"status":job.get("status"),"stages":job.get("stages"),"paperOnly":True,"realMoneyExecution":False},ensure_ascii=False))'
+              -o /tmp/qba-history-final.json || echo "Final request returned before the server-side job was confirmed; checking persisted status."
           fi
+          for attempt in $(seq 1 12); do
+            curl --fail --silent --show-error --connect-timeout 3 --max-time 8 \
+              "https://quantum-betting-analytics.vercel.app/api/strategy-lab?historicalJob=1&action=status" \
+              -o /tmp/qba-history-status.json
+            STATE="$(python -c 'import json; print((json.load(open("/tmp/qba-history-status.json",encoding="utf-8")).get("job") or {}).get("status",""))')"
+            JOB="$(python -c 'import json; print((json.load(open("/tmp/qba-history-status.json",encoding="utf-8")).get("job") or {}).get("jobId",""))')"
+            if [ "$JOB" = "$QBA_JOB_ID" ] && [ "$STATE" = "completed" ]; then
+              python -c 'import json; j=json.load(open("/tmp/qba-history-status.json",encoding="utf-8"))["job"]; assert j.get("paperOnly") is True and j.get("realMoneyExecution") is False; print(json.dumps({"jobId":j.get("jobId"),"status":j.get("status"),"stages":j.get("stages"),"paperOnly":True,"realMoneyExecution":False},ensure_ascii=False))'
+              exit 0
+            fi
+            if [ "$JOB" = "$QBA_JOB_ID" ] && [ "$STATE" = "failed" ]; then
+              cat /tmp/qba-history-status.json
+              exit 1
+            fi
+            echo "Waiting for persisted historical report (attempt $attempt/12; status=$STATE)."
+            sleep 5
+          done
+          cat /tmp/qba-history-status.json
+          echo "Historical report was not confirmed as completed."
+          exit 1
