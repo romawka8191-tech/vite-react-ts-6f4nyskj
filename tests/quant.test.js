@@ -1,6 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deVig, analyzeH2H, clv, resolveFixture, chronologicalSplit, fitFootballModel, evaluateSixLegCoupon, buildExperimentalSixLegCoupon, runStrategyLab } from "../api/quant.js";
+import { deVig, analyzeH2H, clv, resolveFixture, chronologicalSplit, fitFootballModel, evaluateSixLegCoupon, buildExperimentalSixLegCoupon, mergeLearningEvents, runStrategyLab } from "../api/quant.js";
+
+
+test("learning registry keeps discovered fixtures with no odds and labels partial markets",()=>{
+  const fixtures=[{eventId:"no-odds",sportKey:"soccer_test",home:"A",away:"B",commenceTime:"2030-01-01T00:00:00Z"},
+    {eventId:"partial",sportKey:"soccer_test",home:"C",away:"D",commenceTime:"2030-01-02T00:00:00Z"}];
+  const observations=[{eventId:"partial",sportKey:"soccer_test",home:"C",away:"D",selection:"C",bestOdds:2.1,bookmaker:"Book",
+    checkedAt:"2026-12-24T12:00:00Z",quoteUpdatedAt:"2026-12-24T11:59:00Z",completeMarket:false,booksCompared:1}];
+  const rows=mergeLearningEvents([],fixtures,observations,"2026-12-24T12:00:00Z");
+  assert.equal(rows.length,2);
+  assert.equal(rows.find(x=>x.eventId==="no-odds").learningStatus,"discovered");
+  assert.equal(rows.find(x=>x.eventId==="partial").learningStatus,"market_observed_partial");
+  assert.equal(rows.find(x=>x.eventId==="partial").observations.length,1);
+});
+test("learning registry appends quote history without duplicate snapshots",()=>{
+  const f=[{eventId:"e1",sportKey:"soccer_test",home:"A",away:"B",commenceTime:"2030-01-01T00:00:00Z"}];
+  const o=[{eventId:"e1",sportKey:"soccer_test",selection:"A",bestOdds:2,bookmaker:"Book",quoteUpdatedAt:"2026-12-24T11:59:00Z",completeMarket:true}];
+  const first=mergeLearningEvents([],f,o,"2026-12-24T12:00:00Z");
+  const second=mergeLearningEvents(first,f,o,"2026-12-24T12:01:00Z");
+  assert.equal(second.length,1);
+  assert.equal(second[0].observations.length,1);
+  assert.equal(second[0].learningStatus,"market_observed_complete");
+});
 
 test("de-vig probabilities normalize to one",()=>{
   const p=deVig([{name:"A",price:2.1},{name:"B",price:1.9}]);
