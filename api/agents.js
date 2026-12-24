@@ -7,7 +7,7 @@ import { fetchLatestOpenMatchdaySnapshot, mergeForecastEvents, linkCachedQuotesT
 import { exportLedgerPage, isAuthorizedLedgerExport } from "../lib/forecast-export.js";
 import { isAuthorizedGitHubActionsOidc } from "../lib/github-actions-oidc.js";
 import { readQbaAgentState, writeQbaAgentState, createQbaForecastStorage, readQbaCacheText, writeQbaCache, readQbaCachePage } from "../lib/qba-primary-storage.js";
-import { analyzeH2H } from "./quant.js";
+import { analyzeH2H, buildExperimentalSixLegCoupon } from "./quant.js";
 import { buildHistoricalSample } from "./historical-sample.js";
 import { runTipsAuditBenchmark } from "./external-benchmark.js";
 const RUNNER_REPORT_URL="https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/runner-results/latest.json";
@@ -27,7 +27,7 @@ const day=()=>new Date().toISOString().slice(0,10);
 const fresh=()=>({version:2,catalog:null,cursor:0,priorityCursor:0,priorityBurst:0,daily:{day:day(),calls:0},runs:[],candidates:[],matchFixtures:[],rejected:[],results:{},scoreChecks:{},lastRun:null,lastError:null,scrapers:{},forecastJournalSummary:null});
 async function read(){
   const stored=await readQbaAgentState();
-  if(stored?.state&&typeof stored.state==="object")return {...fresh(),...stored.state,_qbaRevision:Number(stored.revision||0),daily:stored.state.daily||{day:day(),calls:0},results:stored.state.results||{},scoreChecks:stored.state.scoreChecks||{},scrapers:stored.state.scrapers||{},matchFixtures:Array.isArray(stored.state.matchFixtures)?stored.state.matchFixtures:[]};
+  if(stored?.state&&typeof stored.state==="object")return {...fresh(),...stored.state,_qbaRevision:Number(stored.revision||0),daily:stored.state.daily||{day:day(),calls:0},results:stored.state.results||{},paperCoupons:Array.isArray(stored.state.paperCoupons)?stored.state.paperCoupons:[],scoreChecks:stored.state.scoreChecks||{},scrapers:stored.state.scrapers||{},matchFixtures:Array.isArray(stored.state.matchFixtures)?stored.state.matchFixtures:[]};
   return fresh();
 }
 async function write(s){s.updatedAt=new Date().toISOString();const saved=await writeQbaAgentState(s,Number(s._qbaRevision||0));if(!saved?.ok)throw new Error("QBA_PRIMARY_STATE_WRITE_FAILED");s._qbaRevision=Number(saved.revision||1)}
@@ -133,7 +133,7 @@ async function loadRunnerTelemetry(){
   };
  }catch(_e){return null}
 }
-function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,forecastJournal:s.forecastJournalSummary||null,daily:s.daily,scrapers:s.scrapers||{},catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalRejected:s.rejected?.length||0,lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentRejected:(s.rejected||[]).slice(0,30)}}
+function pub(s){return {updatedAt:s.updatedAt,lastRun:s.lastRun,lastError:s.lastError,forecastJournal:s.forecastJournalSummary||null,daily:s.daily,scrapers:s.scrapers||{},catalogCount:s.catalog?.sports?.length||0,totalCandidates:s.candidates?.length||0,totalRejected:s.rejected?.length||0,paperCoupons:(s.paperCoupons||[]).slice(-20),lab:labReport(s),resultEvents:Object.keys(s.results||{}).length,recentRuns:(s.runs||[]).slice(0,10),recentCandidates:(s.candidates||[]).slice(0,30).map(c=>attachOutcome(c,s.results?.[c.eventId])),recentRejected:(s.rejected||[]).slice(0,30)}}
 async function collectOneResultSet(s,run){
   const now=Date.now(),graceMs=3*60*60*1000;
   const unresolved=(s.candidates||[]).filter(c=>Number.isFinite(Date.parse(c.commenceTime))&&Date.parse(c.commenceTime)<=now&&!s.results?.[c.eventId]);
@@ -381,7 +381,7 @@ async function execute(trigger){
     const key=item.eventId+"|"+item.market+"|"+item.selection;
     const existing=(s.candidates||[]).find(x=>(x.candidateKey||[x.eventId,x.market,x.selection].join("|"))===key);
     if(existing){
-      existing.lastOdds=item.bestOdds;existing.lastBookmaker=item.bookmaker;existing.lastQuoteUpdatedAt=item.quoteUpdatedAt;existing.lastCheckedAt=at;
+      existing.lastOdds=item.bestOdds;existing.lastBookmaker=item.bookmaker;existing.lastQuoteUpdatedAt=item.quoteUpdatedAt;existing.lastCheckedAt=at;existing.lastConsensusProbability=item.consensusProbability;existing.lastCompleteMarket=item.completeMarket;
       existing.quoteHistory=[...(existing.quoteHistory||[{odds:existing.bestOdds,bookmaker:existing.bookmaker,checkedAt:existing.checkedAt,quoteUpdatedAt:existing.quoteUpdatedAt,consensusProbability:existing.consensusProbability,powerConsensusProbability:existing.powerConsensusProbability,edgeVsConsensus:existing.edgeVsConsensus,completeMarket:existing.completeMarket,quoteSet:existing.quoteSet}]),{odds:item.bestOdds,bookmaker:item.bookmaker,checkedAt:at,quoteUpdatedAt:item.quoteUpdatedAt,consensusProbability:item.consensusProbability,powerConsensusProbability:item.powerConsensusProbability,edgeVsConsensus:item.edgeVsConsensus,completeMarket:item.completeMarket,quoteSet:item.quoteSet}].slice(-30);
     }else{
       const freshCandidate={...item,candidateKey:key,firstOdds:item.bestOdds,firstBookmaker:item.bookmaker,firstCheckedAt:at,lastOdds:item.bestOdds,lastBookmaker:item.bookmaker,lastCheckedAt:at,quoteHistory:[{odds:item.bestOdds,bookmaker:item.bookmaker,checkedAt:at,quoteUpdatedAt:item.quoteUpdatedAt,consensusProbability:item.consensusProbability,powerConsensusProbability:item.powerConsensusProbability,edgeVsConsensus:item.edgeVsConsensus,completeMarket:item.completeMarket,quoteSet:item.quoteSet}]};
@@ -393,12 +393,56 @@ async function execute(trigger){
   const rejected=candidates.map(c=>({c,reasons:[...(Date.parse(c.commenceTime)<=Date.now()?["Событие уже началось."]:[]),...(!(c.bestOdds>1)?["Некорректный коэффициент."]:[]),...(!c.bookmaker||!c.checkedAt?["Нет источника/времени котировки."]:[]),"Lab собирает историю; стратегия ещё не подтверждена."]}));
   run.approvedCount=0;run.rejectedCount=rejected.length;
   run.agents.Lab={...labReport(s),status:"data_collection",note:"Собираются исторические котировки и подтверждённые результаты. Прибыльность стратегии пока не подтверждена."};
-  run.agents.Shield={status:"completed",mode:"paper_only",approved:0,rejected:rejected.length,note:"Shield работает в PAPER ONLY: ручная регистрация бумажного купона разрешена только при шести разных будущих событиях, зафиксированных коэффициентах, источнике и времени котировки. Автоматический допуск непроверенной стратегии не выдаётся. Реальные ставки и любые реальные операции отключены."};
+  run.agents.Shield={status:"completed",mode:"paper_only",approved:0,rejected:rejected.length,note:"Shield допускает отдельный экспериментальный PAPER ONLY купон: шесть разных будущих событий, полная H2H-линия, свежие зафиксированные коэффициенты, источник и timestamp. Рыночный фаворит не считается независимым прогнозом; совместная вероятность и корреляции не валидированы. Реальные ставки и операции отключены."};
   const newKeys=new Set(candidates.map(c=>c.candidateKey));
   s.candidates=[...candidates.map(c=>({...c,decision:"watching",runId:run.id,rejectionReasons:["Lab собирает историю; Shield закрыт до проверки стратегии."]})),...(s.candidates||[])].slice(0,3000);
   s.rejected=[...rejected.map(x=>({event:x.c.event,selection:x.c.selection,reason:x.reasons.join(" "),checkedAt:at,runId:run.id})),...(s.rejected||[])].slice(0,3000);
   run.agents.Journal={status:"completed",newUniqueCandidates:candidates.length,updatedQuoteSeries:run.updatedExistingCandidates,rejectedLogged:rejected.length};
   await collectOneResultSet(s,run);
+  // Settle previously registered experimental paper coupons only from verified final scores.
+  for(const coupon of (s.paperCoupons||[]).filter(x=>x.status==="pending")){
+    for(const leg of coupon.legs){
+      const result=s.results?.[leg.eventId];
+      if(leg.result!=="pending"||!result?.completed||!Array.isArray(result.scores))continue;
+      const home=result.scores.find(x=>String(x.name||"").trim().toLowerCase()===String(result.home||"").trim().toLowerCase());
+      const away=result.scores.find(x=>String(x.name||"").trim().toLowerCase()===String(result.away||"").trim().toLowerCase());
+      if(!home||!away||!Number.isFinite(Number(home.score))||!Number.isFinite(Number(away.score)))continue;
+      const actual=Number(home.score)===Number(away.score)?"Draw":Number(home.score)>Number(away.score)?result.home:result.away;
+      leg.result=String(leg.selection).toLowerCase()===String(actual).toLowerCase()?"win":"loss";
+      leg.finalScore=Number(home.score)+":"+Number(away.score);leg.resultCheckedAt=result.checkedAt;leg.resultSource=result.source;
+    }
+    const states=coupon.legs.map(x=>x.result);
+    if(states.every(x=>x==="win"||x==="loss")){
+      coupon.status=states.includes("loss")?"lost":"won";
+      coupon.payout=coupon.status==="lost"?0:Number((coupon.stake*coupon.legs.reduce((n,x)=>n*x.odds,1)).toFixed(2));
+      coupon.settledAt=new Date().toISOString();
+    }
+  }
+  const hasPendingPaper=(s.paperCoupons||[]).some(x=>x.status==="pending");
+  if(!hasPendingPaper){
+    const pool=(s.candidates||[]).map(x=>({...x,bestOdds:x.lastOdds??x.bestOdds,bookmaker:x.lastBookmaker??x.bookmaker,
+      checkedAt:x.lastCheckedAt??x.checkedAt,quoteUpdatedAt:x.lastQuoteUpdatedAt??x.quoteUpdatedAt,
+      consensusProbability:x.lastConsensusProbability??x.consensusProbability,completeMarket:x.lastCompleteMarket??x.completeMarket}));
+    const built=buildExperimentalSixLegCoupon(pool);
+    const seen=new Set((s.paperCoupons||[]).map(x=>x.fingerprint));
+    if(built.eligible&&!seen.has(built.fingerprint)){
+      const coupon={...built,id:"QBA-PAPER-"+(s.paperCoupons||[]).length+"-"+built.fingerprint.slice(0,24),
+        status:"pending",source:"The Odds API",createdAt:new Date().toISOString(),
+        legs:built.legs.map(x=>({...x,result:"pending"}))};
+      s.paperCoupons=[...(s.paperCoupons||[]),coupon].slice(-500);
+      run.agents.Shield={status:"completed",mode:"paper_only",approved:1,rejected:rejected.length,
+        couponId:coupon.id,classification:coupon.classification,
+        note:"Автоматически создан экспериментальный бумажный купон из шести разных событий. Совместная вероятность и корреляции не валидированы; прибыльность не доказана. Реальные ставки запрещены."};
+      run.paperCouponCreated=coupon.id;
+    }else{
+      run.paperCouponCreated=null;
+      run.paperCouponReason=built.eligible?"Такой набор из шести событий уже зарегистрирован; повтор не создаётся.":built.reason;
+      run.agents.Shield.note=built.eligible?"Повторный купон с теми же событиями запрещён.":built.reason+" Реальные ставки запрещены.";
+    }
+  }else{
+    run.paperCouponCreated=null;
+    run.paperCouponReason="Есть незавершённый экспериментальный купон; новый не создаётся до его расчёта.";
+  }
   try{
    const journalAt=new Date().toISOString();
    const cached=buildCachedForecastInputs([...(s.candidates||[]),...(s.matchFixtures||[])],journalAt);
