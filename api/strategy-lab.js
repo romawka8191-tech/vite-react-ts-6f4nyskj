@@ -175,7 +175,7 @@ export default async function handler(req,res){
     let previous=await readHistoricalJob();
     if(previous.status==="running"){
      const lastUpdate=Date.parse(previous.updatedAt||previous.startedAt||"");
-     const stale=!Number.isFinite(lastUpdate)||Date.now()-lastUpdate>120000;
+     const stale=!Number.isFinite(lastUpdate)||Date.now()-lastUpdate>30000;
      if(!stale)return res.status(409).json({ok:false,error:"A historical reconciliation is already running.",job:previous});
      previous={...previous,status:"failed",errors:[...(previous.errors||[]),{stage:previous.currentStage||"unknown",message:"Previous invocation stopped updating; resuming from the last persisted stage.",at:new Date().toISOString()}]};
      await saveHistoricalJob(previous);
