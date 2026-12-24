@@ -123,22 +123,21 @@ const HIST_STAGES=["historical","tipsAudit","olympus","footInsights","final"];
 async function readHistoricalJob(){return await readQbaCacheJson(HIST_JOB_PATH)||{status:"not_started",stages:{}};}
 async function saveHistoricalJob(job){job.updatedAt=new Date().toISOString();await writeQbaCache(HIST_JOB_PATH,job);return job;}
 async function buildHistoricalReport(job){
- const [s,historical,tipsAudit,olympusJournal,footInsights,pythonRunner,multiSportMarketCalibration,multiSportModelTraining]=await Promise.all([
-  read(),loadHistorical(),loadTipsAudit(false),loadOlympusJournal(false),
-  loadFootInsights(false),
-  loadPythonRunner(),loadMultiSportBenchmark(),loadMultiSportModel()
+ const [s,historical,tipsCsv,externalBenchmark,olympusJournal,footInsights,pythonRunner,multiSportMarketCalibration,multiSportModelTraining]=await Promise.all([
+  read(),loadHistorical(),readQbaCacheText(TIPS_CSV_PATH),readQbaCacheJson(TIPS_REPORT_PATH),loadOlympusJournal(false),
+  loadFootInsights(false),loadPythonRunner(),loadMultiSportBenchmark(),loadMultiSportModel()
  ]);
- const externalBenchmark=tipsAudit.report;
+ if(typeof tipsCsv!=="string"||!externalBenchmark)throw new Error("Historical benchmark cache is incomplete; rerun the TipsAudit stage.");
  const options={stake:1,commissionPct:2,slippageBps:50,startingBank:100};
  const candidates=[...(historical.candidates||[]),...(s.candidates||[])];
  const results={...(historical.results||{}),...(s.results||{})};
  const report=runStrategyLab(candidates,results,options);
  report.externalBenchmark=externalBenchmark;
  report.olympusJournal=olympusJournal;
- report.footInsights=runFootInsightsJournal(parseCSV(footInsights.csv||""),parseCSV(tipsAudit.csv||""));
+ report.footInsights=runFootInsightsJournal(parseCSV(footInsights.csv||""),parseCSV(tipsCsv));
  report.footInsightsImportError=footInsights.error||null;
  report.pythonRunner={...pythonRunner,multiSportMarketCalibration,multiSportModelTraining};
- report.predictionComparison=compareTipsAuditPredictions(parseCSV(tipsAudit.csv||""),candidates,results);
+ report.predictionComparison=compareTipsAuditPredictions(parseCSV(tipsCsv),candidates,results);
  const adapter=buildEngineAdapterRequest({engineId:"native_qba",candidates,results,stake:options.stake,commissionPct:options.commissionPct,slippageBps:options.slippageBps,startingBank:options.startingBank});
  report.engineAdapter={...adapterManifest(engineRegistry),runnerConfigured:pythonRunner.available,dataset:adapter.summary,excludedSources,note:"Python Runner работает через изолированные GitHub Actions jobs и публикует неизменяемый отчёт. Восемь источников имеют разные роли; docs-only источник остаётся справочным. Денежное исполнение отключено."};
  report.engineRegistry=engineRegistry.map(x=>{const source=pythonRunner.sources?.find(v=>v.id===x.id);return {...x,executionStatus:source?.integrationStatus||source?.status||"awaiting_first_runner",sourceCommit:source?.commit||null,pythonFiles:source?.pythonFiles??null,compileOk:source?.compileOk??null,testStatus:source?.testStatus||"not_run"};});
