@@ -7,7 +7,7 @@ import { fetchLatestOpenMatchdaySnapshot, mergeForecastEvents, linkCachedQuotesT
 import { exportLedgerPage, isAuthorizedLedgerExport } from "../lib/forecast-export.js";
 import { isAuthorizedGitHubActionsOidc } from "../lib/github-actions-oidc.js";
 import { readQbaAgentState, writeQbaAgentState, createQbaForecastStorage, readQbaCacheText, writeQbaCache, readQbaCachePage } from "../lib/qba-primary-storage.js";
-import { analyzeH2H, buildExperimentalSixLegCoupon, mergeLearningEvents } from "./quant.js";
+import { analyzeH2H, buildExperimentalSixLegCoupon, buildLearningBackfill, mergeLearningEvents } from "./quant.js";
 import { buildHistoricalSample } from "./historical-sample.js";
 import { runTipsAuditBenchmark } from "./external-benchmark.js";
 const RUNNER_REPORT_URL="https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/runner-results/latest.json";
@@ -266,11 +266,22 @@ async function runScraperHub(s,run){
 }
 async function execute(trigger){
  const s=await read();reset(s);const run={id:"run_"+Date.now(),trigger,startedAt:new Date().toISOString(),status:"running",agents:{},eventCount:0,candidateCount:0,approvedCount:0,rejectedCount:0};
+ if(!s.learningBackfillVersion){
+  const backfill=buildLearningBackfill(s.matchFixtures||[],s.candidates||[]);
+  s.learningEvents=mergeLearningEvents(s.learningEvents||[],backfill.fixtures,backfill.observations,run.startedAt);
+  s.learningBackfillVersion=1;s.learningBackfillAt=run.startedAt;
+  run.learningBackfill={fixtures:backfill.fixtures.length,quoteObservations:backfill.observations.length,registryTotal:s.learningEvents.length};
+ }
  if(!canCollectResults(s)){
   await runScraperHub(s,run);
   const journalAt=new Date().toISOString();
   const cached=buildCachedForecastInputs([...(s.candidates||[]),...(s.matchFixtures||[])],journalAt);
   const openMatchday=await loadOpenMatchdaySnapshot(s,run,journalAt);
+  s.learningEvents=mergeLearningEvents(s.learningEvents||[],openMatchday?.events||[],[],journalAt);
+  run.agents.Learning={status:"completed",fixtures:s.learningEvents.length,withOdds:s.learningEvents.filter(x=>(x.observations||[]).length>0).length,
+   partialMarkets:s.learningEvents.filter(x=>x.learningStatus==="market_observed_partial").length,
+   withoutOdds:s.learningEvents.filter(x=>(x.observations||[]).length===0).length,
+   note:"Реестр пополняется сохранёнными матчами, старой историей котировок и всеми будущими матчами из Open Matchday; API-квота не расходуется."};
   const eventMerge=mergeForecastEvents(openMatchday?.events||[],cached.events);
   const forecastEvents=eventMerge.events;
   const fixtureSource=eventMerge.diagnostics.addedScoutEvents&&openMatchday?.events?.length?"open-matchday+cached-scout":openMatchday?.events?.length?"open-matchday":"cached-scout";
@@ -458,6 +469,11 @@ async function execute(trigger){
    const journalAt=new Date().toISOString();
    const cached=buildCachedForecastInputs([...(s.candidates||[]),...(s.matchFixtures||[])],journalAt);
    const openMatchday=await loadOpenMatchdaySnapshot(s,run,journalAt);
+   s.learningEvents=mergeLearningEvents(s.learningEvents||[],openMatchday?.events||[],[],journalAt);
+   run.agents.Learning={status:"completed",fixtures:s.learningEvents.length,withOdds:s.learningEvents.filter(x=>(x.observations||[]).length>0).length,
+    partialMarkets:s.learningEvents.filter(x=>x.learningStatus==="market_observed_partial").length,
+    withoutOdds:s.learningEvents.filter(x=>(x.observations||[]).length===0).length,
+    note:"Реестр включает старые матчи и котировки, новые наблюдения Scout и будущие матчи Open Matchday; неполные данные не исключаются."};
    const eventMerge=mergeForecastEvents(openMatchday?.events||[],cached.events);
   const forecastEvents=eventMerge.events;
   const fixtureSource=eventMerge.diagnostics.addedScoutEvents&&openMatchday?.events?.length?"open-matchday+cached-scout":openMatchday?.events?.length?"open-matchday":"cached-scout";
