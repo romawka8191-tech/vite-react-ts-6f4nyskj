@@ -1,0 +1,122 @@
+name: QBA Historical Reconciliation
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * *"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: qba-historical-reconciliation-v1
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Obtain short-lived GitHub OIDC token
+        id: oidc
+        shell: bash
+        run: |
+          set -euo pipefail
+          TOKEN_URL="${ACTIONS_ID_TOKEN_REQUEST_URL}"
+          if [[ "$TOKEN_URL" == *\?* ]]; then TOKEN_URL="${TOKEN_URL}&audience=qba-historical-reconciliation"; else TOKEN_URL="${TOKEN_URL}?audience=qba-historical-reconciliation"; fi
+          TOKEN="$(curl --fail --silent --show-error --connect-timeout 5 --max-time 10 -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "$TOKEN_URL" | python -c 'import json,sys; print(json.load(sys.stdin)["value"])')"
+          test -n "$TOKEN"
+          echo "::add-mask::$TOKEN"
+          echo "token=$TOKEN" >> "$GITHUB_OUTPUT"
+
+      - name: Start or resume isolated historical job
+        id: start
+        env:
+          QBA_OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
+          QBA_JOB_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          curl --fail-with-body --silent --show-error --connect-timeout 3 --max-time 12 -H "Authorization: Bearer $QBA_OIDC_TOKEN" "https://quantum-betting-analytics.vercel.app/api/strategy-lab?historicalJob=1&action=start&jobId=$QBA_JOB_ID" -o /tmp/qba-history-start.json
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          d=json.load(open("/tmp/qba-history-start.json",encoding="utf-8"))
+          assert d.get("ok") is True, d
+          job=d.get("job") or {}
+          print("stage_index="+str(int(job.get("stageIndex",0))))
+          PY
+
+      - name: Import licensed historical sample
+        env:
+          QBA_OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
+          QBA_JOB_ID: ${{ github.run_id }}
+          QBA_STAGE_INDEX: ${{ steps.start.outputs.stage_index }}
+        run: |
+          set -euo pipefail
+          if [ "$QBA_STAGE_INDEX" -le 0 ]; then
+            curl --fail-with-body --silent --show-error --connect-timeout 3 --max-time 12 \
+              -H "Authorization: Bearer $QBA_OIDC_TOKEN" \
+              "https://quantum-betting-analytics.vercel.app/api/strategy-lab?historicalJob=1&action=stage&jobId=$QBA_JOB_ID&stage=historical"
+          fi
+
+      - name: Import and score TipsAudit archive
+        env:
+          QBA_OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
+          QBA_JOB_ID: ${{ github.run_id }}
+          QBA_STAGE_INDEX: ${{ steps.start.outputs.stage_index }}
+        run: |
+          set -euo pipefail
+          if [ "$QBA_STAGE_INDEX" -le 1 ]; then
+            curl --fail-with-body --silent --show-error --connect-timeout 3 --max-time 12 \
+              -H "Authorization: Bearer $QBA_OIDC_TOKEN" \
+              "https://quantum-betting-analytics.vercel.app/api/strategy-lab?historicalJob=1&action=stage&jobId=$QBA_JOB_ID&stage=tipsAudit"
+          fi
+
+      - name: Import Olympus journal
+        env:
+          QBA_OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
+          QBA_JOB_ID: ${{ github.run_id }}
+          QBA_STAGE_INDEX: ${{ steps.start.outputs.stage_index }}
+        run: |
+          set -euo pipefail
+          if [ "$QBA_STAGE_INDEX" -le 2 ]; then
+            curl --fail-with-body --silent --show-error --connect-timeout 3 --max-time 12 \
+              -H "Authorization: Bearer $QBA_OIDC_TOKEN" \
+              "https://quantum-betting-analytics.vercel.app/api/strategy-lab?historicalJob=1&action=stage&jobId=$QBA_JOB_ID&stage=olympus"
+          fi
+
+      - name: Import FootInsights journal
+        env:
+          QBA_OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
+          QBA_JOB_ID: ${{ github.run_id }}
+          QBA_STAGE_INDEX: ${{ steps.start.outputs.stage_index }}
+        run: |
+          set -euo pipefail
+          if [ "$QBA_STAGE_INDEX" -le 3 ]; then
+            curl --fail-with-body --silent --show-error --connect-timeout 3 --max-time 12 \
+              -H "Authorization: Bearer $QBA_OIDC_TOKEN" \
+              "https://quantum-betting-analytics.vercel.app/api/strategy-lab?historicalJob=1&action=stage&jobId=$QBA_JOB_ID&stage=footInsights"
+          fi
+
+      - name: Build and publish the historical report
+        env:
+          QBA_OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
+          QBA_JOB_ID: ${{ github.run_id }}
+          QBA_STAGE_INDEX: ${{ steps.start.outputs.stage_index }}
+        run: |
+          set -euo pipefail
+          if [ "$QBA_STAGE_INDEX" -le 4 ]; then
+            curl --fail-with-body --silent --show-error --connect-timeout 3 --max-time 12 \
+              -H "Authorization: Bearer $QBA_OIDC_TOKEN" \
+              "https://quantum-betting-analytics.vercel.app/api/strategy-lab?historicalJob=1&action=stage&jobId=$QBA_JOB_ID&stage=final" \
+              -o /tmp/qba-history-final.json
+            python - <<'PY'
+            import json
+            p=json.load(open("/tmp/qba-history-final.json",encoding="utf-8"))
+            assert p.get("ok") is True, p
+            job=p.get("job") or {}
+            assert job.get("status") == "completed", job
+            assert job.get("paperOnly") is True and job.get("realMoneyExecution") is False
+            print(json.dumps({"jobId":job.get("jobId"),"status":job.get("status"),"stages":job.get("stages"),"paperOnly":True,"realMoneyExecution":False},ensure_ascii=False))
+            PY
+          fi

@@ -121,7 +121,7 @@ a{color:#b4a4ff}
 <div><small class="muted">Проскальзывание (б.п.)</small><input id="labSlippage" type="number" min="0" max="500" step="5" value="50"></div>
 <div><small class="muted">Стартовый банк (€)</small><input id="labBank" type="number" min="1" max="1000000" step="1" value="100"></div>
 </div>
-<div class="controls" style="margin-top:14px"><button class="primary" id="runStrategyLab">Обновить отчёт 8 движков</button><span id="strategyStatus" class="note">Сначала отображается последний отчёт восьми движков и исследований; затем подгружается дополнительная историческая панель.</span></div>
+<div class="controls" style="margin-top:14px"><button class="primary" id="runStrategyLab">Обновить отчёт 8 движков</button><span id="strategyStatus" class="note">Быстрый отчёт Runner загружается отдельно. Историческая сверка запускается независимой задачей и не блокирует основной цикл.</span></div>
 <div id="strategySummary" class="grid section"></div><div id="strategyResults" class="section"></div>
 <div class="section note">Математика: прибыль по фактическому исходу; эффективный коэффициент = исходный коэффициент × (1 − проскальзывание); комиссия удерживается с чистого выигрыша. ROI = чистая прибыль / сумма виртуальных ставок. Разделение 70% train / 30% test строго по времени. Доверительный интервал — bootstrap по матчам, 2 000 повторов. Минимум 30 тестовых матчей для исследовательского статуса; это не автоматический допуск.</div>
 </div></section>
@@ -615,10 +615,26 @@ async function runStrategyLabUI(){
   }catch(fastError){
    status.textContent="Быстрый отчёт Runner недоступен: "+fastError.message+" · историческая панель не запускается, чтобы не создавать повторные тайм-ауты.";
   }
-  return;
-  const params=new URLSearchParams({stake:document.getElementById("labStake").value,commission:document.getElementById("labCommission").value,slippage:document.getElementById("labSlippage").value,bank:document.getElementById("labBank").value});
-  const response=await fetch("/api/strategy-lab?"+params.toString(),{cache:"no-store"}),json=await response.json();
-  if(!response.ok||!json.ok)throw Error(json.error||"Strategy Lab API error");
+  const jobResponse=await fetch("/api/strategy-lab?historicalJob=1&action=status",{cache:"no-store"});
+  const jobJson=await jobResponse.json();
+  if(!jobResponse.ok||!jobJson.ok)throw Error(jobJson.error||"Не удалось прочитать статус исторической сверки");
+  const job=jobJson.job||{status:"not_started"};
+  const jobCard=document.createElement("div");jobCard.className="history";
+  const jobTitle=document.createElement("b");jobTitle.textContent="Отдельная историческая сверка";jobCard.append(jobTitle);
+  const jobText=document.createElement("p");jobText.className="note";
+  const stageNames={historical:"Лицензированный архив",tipsAudit:"TipsAudit",olympus:"Olympus",footInsights:"FootInsights",final:"Расчёт и публикация"};
+  const completedStages=Object.values(job.stages||{}).filter(x=>x?.status==="completed").length;
+  jobText.textContent="Статус: "+(job.status||"не запускалась")+" · этап: "+(stageNames[job.currentStage]||job.currentStage||"—")+" · готово этапов: "+completedStages+"/5 · запуск: "+(job.startedAt?new Date(job.startedAt).toLocaleString():"—")+".";
+  jobCard.append(jobText);
+  const jobLink=document.createElement("a");jobLink.href="https://github.com/romawka8191-tech/vite-react-ts-6f4nyskj/actions/workflows/historical-reconciliation.yml";jobLink.target="_blank";jobLink.rel="noopener noreferrer";jobLink.textContent="Открыть отдельную задачу исторической сверки в GitHub Actions";jobCard.append(jobLink);
+  root.append(jobCard);
+  if(job.status!=="completed"){
+   status.textContent=job.status==="running"?"Историческая сверка выполняется отдельно; обычный Runner не ожидает её завершения.":"Быстрый отчёт Runner готов. Историческая сверка ещё не завершена; её можно запустить отдельно в GitHub Actions.";
+   return;
+  }
+  const response=await fetch("/api/strategy-lab?historicalJob=1&action=report",{cache:"no-store"}),json=await response.json();
+  if(!response.ok||!json.ok)throw Error(json.error||"Готовый исторический отчёт недоступен");
+  status.textContent="Отчёт Runner загружен отдельно от завершённой исторической сверки.";
   const report=json.report;
   root.replaceChildren();summary.replaceChildren();
   const tiles=[["Подтверждённые матчи",report.eligibleSettledEvents],["Train",report.split.train],["Out-of-sample test",report.split.test],["Минимум для оценки",report.minimumTestEvents]];

@@ -115,65 +115,92 @@ async function loadPythonRunner(){
   return {available:true,status:"report_available",reportUrl:PYTHON_RUNNER_URL,...report};
  }catch(e){return {available:false,status:"unavailable",error:String(e?.message||e)};}
 }
+
 const number=(v,d,min,max)=>{const n=Number(v);return Number.isFinite(n)?Math.max(min,Math.min(max,n)):d};
+const HIST_JOB_PATH="quantum-betting-analytics/historical-reconciliation-job.json";
+const HIST_REPORT_PATH="quantum-betting-analytics/historical-reconciliation-report.json";
+const HIST_STAGES=["historical","tipsAudit","olympus","footInsights","final"];
+async function readHistoricalJob(){return await readQbaCacheJson(HIST_JOB_PATH)||{status:"not_started",stages:{}};}
+async function saveHistoricalJob(job){job.updatedAt=new Date().toISOString();await writeQbaCache(HIST_JOB_PATH,job);return job;}
+async function buildHistoricalReport(job){
+ const [s,historical,tipsCsv,externalBenchmark,olympusJournal,footInsights,pythonRunner,multiSportMarketCalibration,multiSportModelTraining]=await Promise.all([
+  read(),loadHistorical(),readQbaCacheText(TIPS_CSV_PATH),readQbaCacheJson(TIPS_REPORT_PATH),loadOlympusJournal(false),
+  loadFootInsights(false),loadPythonRunner(),loadMultiSportBenchmark(),loadMultiSportModel()
+ ]);
+ if(typeof tipsCsv!=="string"||!externalBenchmark)throw new Error("Historical benchmark cache is incomplete; rerun the TipsAudit stage.");
+ const options={stake:1,commissionPct:2,slippageBps:50,startingBank:100};
+ const candidates=[...(historical.candidates||[]),...(s.candidates||[])];
+ const results={...(historical.results||{}),...(s.results||{})};
+ const report=runStrategyLab(candidates,results,options);
+ report.externalBenchmark=externalBenchmark;
+ report.olympusJournal=olympusJournal;
+ report.footInsights=runFootInsightsJournal(parseCSV(footInsights.csv||""),parseCSV(tipsCsv));
+ report.footInsightsImportError=footInsights.error||null;
+ report.pythonRunner={...pythonRunner,multiSportMarketCalibration,multiSportModelTraining};
+ report.predictionComparison=compareTipsAuditPredictions(parseCSV(tipsCsv),candidates,results);
+ const adapter=buildEngineAdapterRequest({engineId:"native_qba",candidates,results,stake:options.stake,commissionPct:options.commissionPct,slippageBps:options.slippageBps,startingBank:options.startingBank});
+ report.engineAdapter={...adapterManifest(engineRegistry),runnerConfigured:pythonRunner.available,dataset:adapter.summary,excludedSources,note:"Python Runner работает через изолированные GitHub Actions jobs и публикует неизменяемый отчёт. Восемь источников имеют разные роли; docs-only источник остаётся справочным. Денежное исполнение отключено."};
+ report.engineRegistry=engineRegistry.map(x=>{const source=pythonRunner.sources?.find(v=>v.id===x.id);return {...x,executionStatus:source?.integrationStatus||source?.status||"awaiting_first_runner",sourceCommit:source?.commit||null,pythonFiles:source?.pythonFiles??null,compileOk:source?.compileOk??null,testStatus:source?.testStatus||"not_run"};});
+ report.dataSources={
+  multiSportMarketCalibration:{status:multiSportMarketCalibration.status,source:"Live2Sport / TVEvents.org",sourceUrl:"https://huggingface.co/datasets/live2sport/global_sports_matches_2026",dataArchiveUrl:"https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/multisport-results/live2sport_2026.csv.gz",license:"CC BY 4.0",publisherDeclaredMatches:331831,publisherDeclaredSports:26,publisherDeclaredCompetitions:2559,importedRows:multiSportMarketCalibration.audit?.eligibleRows??null,sourceRows:multiSportMarketCalibration.audit?.sourceRows??null,sourceSports:multiSportMarketCalibration.audit?.sourceSports??null,eligibleSports:multiSportMarketCalibration.audit?.eligibleSports??null,sourceCompetitions:multiSportMarketCalibration.audit?.sourceCompetitions??null,eligibleCompetitions:multiSportMarketCalibration.audit?.eligibleCompetitions??null,checksumVerified:multiSportMarketCalibration.sourceChecksumVerified??false},
+  historical:{source:historical.source,sourceUrl:historical.sourceUrl,license:historical.license,attribution:historical.attribution,importedAt:historical.importedAt,sourceRows:historical.sourceRows,eligibleRows:historical.eligibleRows,events:historical.events,candidateRows:historical.candidates?.length||0},
+  liveCollection:{observations:s.candidates?.length||0,uniqueEvents:new Set((s.candidates||[]).map(x=>x.eventId)).size,verifiedResults:Object.keys(s.results||{}).length}
+ };
+ report.sampleWarnings=[
+  "Лицензированный архивный пилот содержит только два завершённых матча ЧМ-2026; результаты стратегий не являются статистически значимыми.",
+  "Исторический файл — один предматчевый снимок котировок, а не временной ряд открытия/закрытия.",
+  "В архивном пилоте тестируется только полный трёхисходный moneyline; прочие рынки не включены."
+ ];
+ report.blockers.push("Для статистической оценки каждой стратегии QBA требуется минимум 30 out-of-sample матчей; текущий пилот QBA существенно меньше.");
+ report.source="SharpAPI CC BY 4.0 World Cup sample + current QBA snapshots with verified settlements";
+ report.historicalReconciliation={jobId:job.jobId,completedAt:new Date().toISOString(),status:"completed",stages:job.stages};
+ return report;
+}
 export default async function handler(req,res){
-  res.setHeader("Cache-Control","no-store");
-  if(req.method!=="GET")return res.status(405).json({ok:false,error:"Method not allowed"});
-  // Fast, read-only Runner endpoint: no Blob reads, CSV parsing, legacy backtests,
-  // or external benchmark imports. Keeps the eight-engine report available inside
-  // Vercel Hobby's 15-second function limit.
-  if(req.query?.runnerOnly==="1"){
-    try{
-      const pythonRunner=await loadPythonRunner();
-      if(!pythonRunner.available)return res.status(503).json({ok:false,error:pythonRunner.error||"Python Runner report is not available yet.",report:{pythonRunner}});
-      return res.status(200).json({ok:true,report:{pythonRunner}});
-    }catch(error){
-      return res.status(503).json({ok:false,error:String(error?.message||error)});
-    }
-  }
+ res.setHeader("Cache-Control","no-store");
+ if(req.method!=="GET")return res.status(405).json({ok:false,error:"Method not allowed"});
+ if(req.query?.runnerOnly==="1"){
+  try{const pythonRunner=await loadPythonRunner();if(!pythonRunner.available)return res.status(503).json({ok:false,error:pythonRunner.error||"Python Runner report is not available yet.",report:{pythonRunner}});return res.status(200).json({ok:true,report:{pythonRunner}});}
+  catch(error){return res.status(503).json({ok:false,error:String(error?.message||error)});}
+ }
+ if(req.query?.historicalJob==="1"){
+  const action=String(req.query?.action||"status");
+  if(action==="status"){try{return res.status(200).json({ok:true,job:await readHistoricalJob()});}catch(e){return res.status(503).json({ok:false,error:String(e?.message||e)});}}
+  if(action==="report"){try{const job=await readHistoricalJob();if(job.status!=="completed")return res.status(409).json({ok:false,error:"Historical reconciliation is not complete.",job});const report=await readQbaCacheJson(HIST_REPORT_PATH);if(!report)return res.status(404).json({ok:false,error:"Completed report is missing."});return res.status(200).json({ok:true,report});}catch(e){return res.status(503).json({ok:false,error:String(e?.message||e)});}}
+  const {isAuthorizedGitHubActionsOidc}=await import("../lib/github-actions-oidc.js");
+  if(!await isAuthorizedGitHubActionsOidc(req,{audience:"qba-historical-reconciliation"}))return res.status(401).json({ok:false,error:"Unauthorized historical reconciliation workflow."});
   try{
-    const [s,historical,tipsAudit,olympusJournal,footInsights,pythonRunner,multiSportMarketCalibration,multiSportModelTraining]=await Promise.all([read(),loadHistorical(),loadTipsAudit(req.query?.refresh==="1"),loadOlympusJournal(req.query?.refresh==="1"),loadFootInsights(req.query?.refresh==="1"),loadPythonRunner(),loadMultiSportBenchmark(),loadMultiSportModel()]);
-    const externalBenchmark=tipsAudit.report;
-    const options={
-      stake:number(req.query?.stake,1,.01,1000),
-      commissionPct:number(req.query?.commission,2,0,20),
-      slippageBps:number(req.query?.slippage,50,0,500),
-      startingBank:number(req.query?.bank,100,1,1000000)
-    };
-    const candidates=[...(historical.candidates||[]),...(s.candidates||[])];
-    const results={...(historical.results||{}),...(s.results||{})};
-    const report=runStrategyLab(candidates,results,options);
-    report.externalBenchmark=externalBenchmark;
-    report.olympusJournal=olympusJournal;
-    report.footInsights=runFootInsightsJournal(parseCSV(footInsights.csv),parseCSV(tipsAudit.csv));
-    report.footInsightsImportError=footInsights.error;
-    report.pythonRunner={...pythonRunner,multiSportMarketCalibration,multiSportModelTraining};
-    report.predictionComparison=compareTipsAuditPredictions(parseCSV(tipsAudit.csv),candidates,results);
-    const adapter=buildEngineAdapterRequest({
-      engineId:"native_qba",candidates,results,
-      stake:options.stake,commissionPct:options.commissionPct,
-      slippageBps:options.slippageBps,startingBank:options.startingBank
-    });
-    report.engineAdapter={
-      ...adapterManifest(engineRegistry),
-      runnerConfigured:pythonRunner.available,
-      dataset:adapter.summary,
-      excludedSources,
-      note:"Python Runner работает через изолированные GitHub Actions jobs и публикует неизменяемый отчёт. Восемь источников имеют разные роли: ingestion и orchestration не считаются прибыльными стратегиями; калибровка внешних вероятностей не считается независимым прогнозом; нейросетевые модели учитываются отдельно только после подтверждённого запуска на собственных признаках. Docs-only источник остаётся справочным. Денежное исполнение отключено."
-    };
-    report.engineRegistry=engineRegistry.map(x=>{const source=pythonRunner.sources?.find(v=>v.id===x.id);return {...x,executionStatus:source?.integrationStatus||source?.status||"awaiting_first_runner",sourceCommit:source?.commit||null,pythonFiles:source?.pythonFiles??null,compileOk:source?.compileOk??null,testStatus:source?.testStatus||"not_run"};});
-    report.dataSources={
-      multiSportMarketCalibration:{status:multiSportMarketCalibration.status,source:"Live2Sport / TVEvents.org",sourceUrl:"https://huggingface.co/datasets/live2sport/global_sports_matches_2026",dataArchiveUrl:"https://raw.githubusercontent.com/romawka8191-tech/vite-react-ts-6f4nyskj/multisport-results/live2sport_2026.csv.gz",license:"CC BY 4.0",publisherDeclaredMatches:331831,publisherDeclaredSports:26,publisherDeclaredCompetitions:2559,importedRows:multiSportMarketCalibration.audit?.eligibleRows??null,sourceRows:multiSportMarketCalibration.audit?.sourceRows??null,sourceSports:multiSportMarketCalibration.audit?.sourceSports??null,eligibleSports:multiSportMarketCalibration.audit?.eligibleSports??null,sourceCompetitions:multiSportMarketCalibration.audit?.sourceCompetitions??null,eligibleCompetitions:multiSportMarketCalibration.audit?.eligibleCompetitions??null,checksumVerified:multiSportMarketCalibration.sourceChecksumVerified??false},
-      historical:{source:historical.source,sourceUrl:historical.sourceUrl,license:historical.license,attribution:historical.attribution,importedAt:historical.importedAt,sourceRows:historical.sourceRows,eligibleRows:historical.eligibleRows,events:historical.events,candidateRows:historical.candidates?.length||0},
-      liveCollection:{observations:s.candidates?.length||0,uniqueEvents:new Set((s.candidates||[]).map(x=>x.eventId)).size,verifiedResults:Object.keys(s.results||{}).length}
-    };
-    report.sampleWarnings=[
-      "Лицензированный архивный пилот содержит только два завершённых матча ЧМ-2026; результаты стратегий не являются статистически значимыми.",
-      "Исторический файл — один предматчевый снимок котировок, а не временной ряд открытия/закрытия.",
-      "В архивном пилоте тестируется только полный трёхисходный moneyline; прочие рынки не включены."
-    ];
-    report.blockers.push("Для статистической оценки каждой стратегии QBA требуется минимум 30 out-of-sample матчей; текущий пилот QBA существенно меньше.");
-    report.source="SharpAPI CC BY 4.0 World Cup sample + current QBA snapshots with verified settlements";
-    return res.status(200).json({ok:true,report});
-  }catch(e){return res.status(503).json({ok:false,error:String(e?.message||e)});}
+   if(action==="start"){
+    const jobId=String(req.query?.jobId||"").trim();if(!/^[0-9]{5,20}$/.test(jobId))return res.status(400).json({ok:false,error:"Invalid jobId."});
+    const previous=await readHistoricalJob();if(previous.status==="running")return res.status(409).json({ok:false,error:"A historical reconciliation is already running.",job:previous});
+    const canResume=previous.status==="failed"&&Number.isInteger(previous.stageIndex)&&previous.stageIndex>=0&&previous.stageIndex<HIST_STAGES.length;
+    const stageIndex=canResume?previous.stageIndex:0;
+    const job={...(canResume?previous:{}),jobId,status:"running",startedAt:canResume?(previous.startedAt||new Date().toISOString()):new Date().toISOString(),resumedAt:canResume?new Date().toISOString():null,updatedAt:new Date().toISOString(),currentStage:HIST_STAGES[stageIndex],stageIndex,stages:canResume?(previous.stages||{}):{},outputs:canResume?(previous.outputs||{}):{},errors:canResume?(previous.errors||[]):[],paperOnly:true,realMoneyExecution:false};
+    await saveHistoricalJob(job);return res.status(200).json({ok:true,job});
+   }
+   if(action!=="stage")return res.status(400).json({ok:false,error:"Unknown historical action."});
+   const jobId=String(req.query?.jobId||"").trim(),stage=String(req.query?.stage||"");
+   let job=await readHistoricalJob();if(job.status!=="running"||job.jobId!==jobId)return res.status(409).json({ok:false,error:"Historical job is not active or jobId does not match.",job});
+   const expected=HIST_STAGES[job.stageIndex];if(stage!==expected)return res.status(409).json({ok:false,error:"Unexpected stage. Expected "+expected,job});
+   job.currentStage=stage;await saveHistoricalJob(job);
+   try{
+    if(stage==="historical"){const value=await loadHistorical();job.outputs.historical={source:value.source,sourceRows:value.sourceRows,eligibleRows:value.eligibleRows,eventCount:value.events?.length||0,candidateRows:value.candidates?.length||0};}
+    if(stage==="tipsAudit"){const value=await loadTipsAudit(false);job.outputs.tipsAudit={status:"completed",rows:value.report?.rows??null};}
+    if(stage==="olympus"){const value=await loadOlympusJournal(false);job.outputs.olympus={status:value?.status||"loaded"};}
+    if(stage==="footInsights"){const value=await loadFootInsights(false);job.outputs.footInsights={csvAvailable:Boolean(value.csv),error:value.error||null,sourceUrl:value.sourceUrl};}
+    if(stage==="final"){const report=await buildHistoricalReport(job);await writeQbaCache(HIST_REPORT_PATH,report);}
+    job.stages[stage]={status:"completed",completedAt:new Date().toISOString()};
+    job.stageIndex+=1;
+    if(job.stageIndex>=HIST_STAGES.length){job.status="completed";job.currentStage=null;job.completedAt=new Date().toISOString();}
+    else job.currentStage=HIST_STAGES[job.stageIndex];
+    await saveHistoricalJob(job);
+   if(job.status==="completed"){const report=await readQbaCacheJson(HIST_REPORT_PATH);if(report?.historicalReconciliation){report.historicalReconciliation.completedAt=job.completedAt;report.historicalReconciliation.stages=job.stages;await writeQbaCache(HIST_REPORT_PATH,report);}}
+   return res.status(200).json({ok:true,job});
+   }catch(error){
+    job.errors.push({stage,message:String(error?.message||error),at:new Date().toISOString()});job.status="failed";job.currentStage=null;await saveHistoricalJob(job);
+    return res.status(503).json({ok:false,error:String(error?.message||error),job});
+   }
+  }catch(error){return res.status(503).json({ok:false,error:String(error?.message||error)});}
+ }
+ return res.status(400).json({ok:false,error:"Use runnerOnly=1 or historicalJob=1."});
 }
