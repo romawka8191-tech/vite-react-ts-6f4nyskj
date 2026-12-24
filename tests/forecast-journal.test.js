@@ -236,20 +236,24 @@ test("production registrar accepts the verified frozen checkpoint identity befor
   assert.equal(result.waitingForFeatureCutoff, 1);
 });
 
-test("forecasts are not published before the native T-26h feature cutoff", async () => {
+test("pre-T-26h events may get a separate preliminary snapshot but never an official forecast", async () => {
   const storage = new MemoryBlob();
   let modelLoaded = false;
   const laterEvent = { ...event, commenceTime: "2026-12-26T00:00:00Z" };
   const result = await registerIndependentForecasts({
     events: [laterEvent],
+    historicalResults,
     now: "2026-12-24T10:00:00Z",
     storage,
     modelLoader: async () => { modelLoaded = true; return fakeModel(); },
   });
-  assert.equal(modelLoaded, false);
+  assert.equal(modelLoaded, true);
   assert.equal(result.waitingForFeatureCutoff, 1);
-  assert.equal(result.abstained, 0);
+  assert.equal(result.earlyForecasts.eligible, 1);
+  assert.equal(result.earlyForecasts.published, 1);
   assert.equal(result.published, 0);
+  assert.ok([...storage.rows.values()].some((record) => record.recordType === "independent_model_early_forecast"));
+  assert.ok([...storage.rows.values()].every((record) => record.recordType !== "independent_model_forecast"));
 });
 
 test("two concurrent immutable writes produce one registration and one duplicate", async () => {
