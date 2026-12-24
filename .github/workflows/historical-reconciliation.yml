@@ -44,7 +44,6 @@ jobs:
           assert d.get("ok") is True, d
           job=d.get("job") or {}
           print("stage_index="+str(int(job.get("stageIndex",0))))
-          print(json.dumps(job,ensure_ascii=False))
           PY
 
       - name: Import licensed historical sample
