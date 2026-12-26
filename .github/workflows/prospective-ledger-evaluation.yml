@@ -88,8 +88,8 @@ jobs:
           import re
           from pathlib import Path
           body = Path("/tmp/qba-agent-run.json").read_text(encoding="utf-8", errors="replace") if Path("/tmp/qba-agent-run.json").exists() else ""
-          body = re.sub(r'(?i)(bearer\\s+)[A-Za-z0-9._~+/-]+=*', r'\\1[REDACTED]', body)
-          body = re.sub(r'(?i)("(?:token|secret|password|authorization|api[_-]?key)"\\s*:\\s*")[^"]*', r'\\1[REDACTED]', body)
+          body = re.sub(r'(?i)(bearer\s+)[A-Za-z0-9._~+/-]+=*', r'\1[REDACTED]', body)
+          body = re.sub(r'(?i)("(?:token|secret|password|authorization|api[_-]?key)"\s*:\s*")[^"]*', r'\1[REDACTED]', body)
           print(body[:12000] if body else "(empty response body)")
           if len(body) > 12000:
               print("...[response truncated]")
