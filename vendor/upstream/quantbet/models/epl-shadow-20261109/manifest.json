@@ -1,0 +1,67 @@
+{
+  "best_epoch": 1,
+  "created_at": "2026-11-10T03:22:39.601778+00:00",
+  "feature_version": "epl-last5-regulation-neutral-importance-v1",
+  "files": {
+    "mappings.json": "8ae77d127e64c11ecab54f21704dcc8ff37c082894c32067be180770ce822b35",
+    "poisson.json": "bd72a93a9cd6f7f0390b0c9bb04fb9f06e0f674db1a2ab297a40f8cfbd3ff5dc",
+    "weights.pth": "07aa6c3ae35fdea0e3801d769b31f8109d678fce14143354ed52aafa30b7aec3"
+  },
+  "history_sha256": "29a899b5c8fc29f120af30890f43fcc17a046adc9f107fb5e29b32e80264eeb2",
+  "holdout": {
+    "calibrated": {
+      "accuracy": 0.2666666805744171,
+      "brier": 0.6544911861419678,
+      "log_loss": 1.0807387828826904,
+      "n": 30
+    },
+    "poisson": {
+      "accuracy": 0.4333333373069763,
+      "brier": 0.7014654024029826,
+      "log_loss": 1.3968329768483267,
+      "n": 30
+    },
+    "raw": {
+      "accuracy": 0.2666666805744171,
+      "brier": 0.6560842990875244,
+      "log_loss": 1.0829358100891113,
+      "n": 30
+    }
+  },
+  "original_results_sha256": {
+    "epl-2324.csv": "b2e057b0ed959f198b0f63d2391c01239f3608e6de5db68edab3f88e04d07ff3",
+    "epl-2425.csv": "d0c8ce4a96d886cf60cf101f570f4a3893844226f91c7bd769eb568c49edbfa4",
+    "epl-2526.csv": "3e3a8352f9ada6789c508d6ca184424421fed56a30400904a4a327c583407e62",
+    "epl-2627.csv": "d598a5f681e1a9a4acf9dad9fb203b68da6f67e2d195678dbe99e95fbba14593"
+  },
+  "scope": "EPL 90-minute 1X2, shadow only",
+  "temperature": 0.7286362051963806,
+  "training_seed": 42,
+  "window_cutoffs": [
+    "2026-09-08T00:00:00+00:00",
+    "2026-09-28T00:00:00+00:00",
+    "2026-10-22T00:00:00+00:00"
+  ],
+  "windows": [
+    {
+      "first_kickoff": "2023-08-11T19:00:00+00:00",
+      "last_kickoff": "2026-09-06T15:30:00+00:00",
+      "n": 1170
+    },
+    {
+      "first_kickoff": "2026-09-12T14:00:00+00:00",
+      "last_kickoff": "2026-09-20T15:30:00+00:00",
+      "n": 20
+    },
+    {
+      "first_kickoff": "2026-10-10T11:30:00+00:00",
+      "last_kickoff": "2026-10-19T19:00:00+00:00",
+      "n": 20
+    },
+    {
+      "first_kickoff": "2026-10-23T19:00:00+00:00",
+      "last_kickoff": "2026-11-08T16:30:00+00:00",
+      "n": 30
+    }
+  ]
+}

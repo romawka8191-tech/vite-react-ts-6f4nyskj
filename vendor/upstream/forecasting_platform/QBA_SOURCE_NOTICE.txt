@@ -1,0 +1,4 @@
+Upstream: https://github.com/Kevinbeltran123/sports-forecasting-platform
+Pinned commit: 2f1328b1f7a0927da66883a43cd4a9b07368a056
+Declared license: MIT
+Original license file retained where present.

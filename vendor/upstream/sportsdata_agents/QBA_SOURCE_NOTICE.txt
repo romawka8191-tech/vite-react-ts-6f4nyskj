@@ -1,0 +1,4 @@
+Upstream: https://github.com/DanielTomaro13/sportsdata-agents
+Pinned commit: 77e8d0da4bac53aa398a15d40f4330f8403f4fdd
+Declared license: MIT
+Original license file retained where present.

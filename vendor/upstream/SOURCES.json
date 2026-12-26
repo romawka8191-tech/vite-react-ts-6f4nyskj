@@ -1,0 +1,53 @@
+{
+  "included": [
+    {
+      "id": "smart_odds",
+      "repo": "sparegk/smart-odds",
+      "commit": "fd11a51a7599417b2299a3dea050cdd6f3308514",
+      "scope": "full_source"
+    },
+    {
+      "id": "sportsdata_agents",
+      "repo": "DanielTomaro13/sportsdata-agents",
+      "commit": "77e8d0da4bac53aa398a15d40f4330f8403f4fdd",
+      "scope": "full_source"
+    },
+    {
+      "id": "odds_harvester",
+      "repo": "jordantete/OddsHarvester",
+      "commit": "9ce345646026a0c1f0fd2d71f4b2396c4b107aca",
+      "scope": "full_source"
+    },
+    {
+      "id": "backtestbuddy",
+      "repo": "Pacman1984/backtestbuddy",
+      "commit": "93174449efd5f86aa4553d36a622626dd66d206c",
+      "scope": "full_source"
+    },
+    {
+      "id": "betting_backtester",
+      "repo": "R1ch1k/betting-backtester",
+      "commit": "a941b246630819bf1c9fa2bb7285d9846440ef62",
+      "scope": "full_source"
+    },
+    {
+      "id": "forecasting_platform",
+      "repo": "Kevinbeltran123/sports-forecasting-platform",
+      "commit": "2f1328b1f7a0927da66883a43cd4a9b07368a056",
+      "scope": "full_source"
+    },
+    {
+      "id": "multi_sport_odds",
+      "repo": "minmaxerdev/nba-nfl-mlb-nhl-odds-api",
+      "commit": "132f17224995b5f3b468199d8a804e88495fd197",
+      "scope": "docs_examples_only"
+    },
+    {
+      "id": "quantbet",
+      "repo": "aykan2004/quantbet",
+      "commit": "a0c232493f9946d1795cca8af1bf8eff89180172",
+      "scope": "full_source"
+    }
+  ],
+  "missing": []
+}

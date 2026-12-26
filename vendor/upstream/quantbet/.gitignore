@@ -1,0 +1,33 @@
+# Secrets — never commit API keys
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Runtime artifacts
+cron_log.txt
+reports/*.png
+
+data/*.lock
+data/odds-*/
+models/candidate-*/
+
+# The shadow service uses the exported runtime and Poisson parameters.
+models/epl-shadow-*/weights.pth
+models/epl-shadow-*/mappings.json
+models/epl-shadow-*/paired-metrics.json
+
+# Reproducible research output
+/validation-local.json
+/docs/validation-*.json

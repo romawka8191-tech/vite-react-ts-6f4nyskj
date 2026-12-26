@@ -1,0 +1,4 @@
+Upstream: https://github.com/sparegk/smart-odds
+Pinned commit: fd11a51a7599417b2299a3dea050cdd6f3308514
+Declared license: MIT
+Original license file retained where present.

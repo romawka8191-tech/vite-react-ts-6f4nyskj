@@ -1,0 +1,9 @@
+[Unit]
+Description=Review QuantBet learning 15 minutes after each scheduled score refresh
+
+[Timer]
+OnCalendar=*-*-* 04,10,16,22:45:00 UTC
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

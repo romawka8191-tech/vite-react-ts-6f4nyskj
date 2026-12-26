@@ -1,1 +1,1064 @@
-{"csv_sha256":"946a85765810f8cb4ac0dbe312ff56ab793df9b0a9e3acaa5d161ed0bc3a5b11","mappings":"21586c513b1916b90718364fde86d8e88ba4f1c9f0dfb86c253302207c62650b","runtime":"66670cc960762490171a2332cdd743bc941c739a5f286ed65e961144f76c3fcb","teams":{"<UNK>":{"count":0,"last_kickoff":null},"1899 Hoffenheim":{"count":7,"last_kickoff":"2025-01-30 20:00:00+00:00"},"AC Milan":{"count":19,"last_kickoff":"2025-02-18 17:45:00+00:00"},"AEK Athens FC":{"count":7,"last_kickoff":"2023-12-14 20:00:00+00:00"},"AS Roma":{"count":23,"last_kickoff":"2025-03-13 17:45:00+00:00"},"AZ Alkmaar":{"count":11,"last_kickoff":"2025-03-13 20:00:00+00:00"},"Aberdeen":{"count":1,"last_kickoff":"2023-08-31 18:45:00+00:00"},"Adana Demirspor":{"count":63,"last_kickoff":"2025-03-09 13:00:00+00:00"},"Ajax":{"count":22,"last_kickoff":"2025-03-13 17:45:00+00:00"},"Alanyaspor":{"count":62,"last_kickoff":"2025-03-09 17:30:00+00:00"},"America Mineiro":{"count":37,"last_kickoff":"2023-12-06 22:00:00+00:00"},"Anderlecht":{"count":11,"last_kickoff":"2025-02-20 20:00:00+00:00"},"Ankaragücü":{"count":37,"last_kickoff":"2024-05-26 16:00:00+00:00"},"Antalyaspor":{"count":62,"last_kickoff":"2025-03-08 13:00:00+00:00"},"Antwerp":{"count":6,"last_kickoff":"2023-12-13 20:00:00+00:00"},"Apoel Nicosia":{"count":4,"last_kickoff":"2024-08-29 17:00:00+00:00"},"Aris":{"count":10,"last_kickoff":"2023-12-14 20:00:00+00:00"},"Arsenal":{"count":83,"last_kickoff":"2025-03-12 20:00:00+00:00"},"Aston Villa":{"count":75,"last_kickoff":"2025-03-12 20:00:00+00:00"},"Atalanta":{"count":21,"last_kickoff":"2025-02-18 20:00:00+00:00"},"Athletic Club":{"count":9,"last_kickoff":"2025-03-13 17:45:00+00:00"},"Atletico Goianiense":{"count":37,"last_kickoff":"2024-12-08 19:00:00+00:00"},"Atletico Madrid":{"count":19,"last_kickoff":"2025-03-12 20:00:00+00:00"},"Atletico Paranaense":{"count":75,"last_kickoff":"2024-12-08 19:00:00+00:00"},"Atletico-MG":{"count":75,"last_kickoff":"2024-12-08 19:00:00+00:00"},"BK Hacken":{"count":10,"last_kickoff":"2023-12-14 17:45:00+00:00"},"BSC Young Boys":{"count":16,"last_kickoff":"2025-01-29 20:00:00+00:00"},"Bahia":{"count":75,"last_kickoff":"2024-12-08 19:00:00+00:00"},"Ballkani":{"count":2,"last_kickoff":"2024-07-16 14:30:00+00:00"},"Barcelona":{"count":18,"last_kickoff":"2025-03-11 17:45:00+00:00"},"Bate Borisov":{"count":3,"last_kickoff":"2023-08-17 18:00:00+00:00"},"Bayer Leverkusen":{"count":21,"last_kickoff":"2025-03-11 20:00:00+00:00"},"Bayern Munich":{"count":11,"last_kickoff":"2024-05-08 19:00:00+00:00"},"Bayern München":{"count":11,"last_kickoff":"2025-03-11 20:00:00+00:00"},"Başakşehir":{"count":62,"last_kickoff":"2025-03-08 10:30:00+00:00"},"Benfica":{"count":22,"last_kickoff":"2025-03-11 17:45:00+00:00"},"Beşiktaş":{"count":71,"last_kickoff":"2025-03-10 17:30:00+00:00"},"Bodo/Glimt":{"count":16,"last_kickoff":"2025-03-13 17:45:00+00:00"},"Bodrum FK":{"count":25,"last_kickoff":"2025-03-07 17:30:00+00:00"},"Bologna":{"count":7,"last_kickoff":"2025-01-29 20:00:00+00:00"},"Borac Banja Luka":{"count":4,"last_kickoff":"2024-08-29 19:00:00+00:00"},"Borussia Dortmund":{"count":23,"last_kickoff":"2025-03-12 17:45:00+00:00"},"Botafogo":{"count":75,"last_kickoff":"2024-12-08 19:00:00+00:00"},"Botev Plovdiv":{"count":3,"last_kickoff":"2024-08-01 18:00:00+00:00"},"Bournemouth":{"count":65,"last_kickoff":"2025-03-09 14:00:00+00:00"},"Breidablik":{"count":4,"last_kickoff":"2023-08-17 17:30:00+00:00"},"Brentford":{"count":65,"last_kickoff":"2025-03-08 17:30:00+00:00"},"Brighton":{"count":72,"last_kickoff":"2025-03-08 15:00:00+00:00"},"Buducnost Podgorica":{"count":1,"last_kickoff":"2023-06-30 19:00:00+00:00"},"Burnley":{"count":37,"last_kickoff":"2024-05-19 15:00:00+00:00"},"Celje":{"count":4,"last_kickoff":"2024-08-15 19:00:00+00:00"},"Celtic":{"count":15,"last_kickoff":"2025-02-18 20:00:00+00:00"},"Cercle Brugge":{"count":3,"last_kickoff":"2024-08-15 18:00:00+00:00"},"Chelsea":{"count":65,"last_kickoff":"2025-03-09 14:00:00+00:00"},"Club Brugge KV":{"count":11,"last_kickoff":"2025-03-12 20:00:00+00:00"},"Corinthians":{"count":75,"last_kickoff":"2024-12-08 19:00:00+00:00"},"Coritiba":{"count":37,"last_kickoff":"2023-12-07 00:30:00+00:00"},"Corvinul Hunedoara":{"count":2,"last_kickoff":"2024-08-01 18:00:00+00:00"},"Criciuma":{"count":37,"last_kickoff":"2024-12-08 19:00:00+00:00"},"Cruzeiro":{"count":75,"last_kickoff":"2024-12-08 19:00:00+00:00"},"Crystal Palace":{"count":65,"last_kickoff":"2025-03-08 15:00:00+00:00"},"Cuiaba":{"count":75,"last_kickoff":"2024-12-08 19:00:00+00:00"},"Cukaricki":{"count":1,"last_kickoff":"2023-08-31 18:00:00+00:00"},"Dečić":{"count":1,"last_kickoff":"2024-07-16 19:00:00+00:00"},"Dinamo Batumi":{"count":1,"last_kickoff":"2024-07-17 17:00:00+00:00"},"Dinamo Minsk":{"count":5,"last_kickoff":"2024-08-29 18:00:00+00:00"},"Dinamo Tbilisi":{"count":1,"last_kickoff":"2023-07-19 16:00:00+00:00"},"Dinamo Zagreb":{"count":12,"last_kickoff":"2025-01-29 20:00:00+00:00"},"Dnipro-1":{"count":2,"last_kickoff":"2023-08-17 18:00:00+00:00"},"Dynamo Kyiv":{"count":12,"last_kickoff":"2025-01-30 20:00:00+00:00"},"Egnatia Rrogozhinë":{"count":1,"last_kickoff":"2024-07-17 19:00:00+00:00"},"Eintracht Frankfurt":{"count":9,"last_kickoff":"2025-03-13 17:45:00+00:00"},"Everton":{"count":65,"last_kickoff":"2025-03-08 20:00:00+00:00"},"Eyüpspor":{"count":25,"last_kickoff":"2025-03-09 13:00:00+00:00"},"FC Astana":{"count":3,"last_kickoff":"2023-08-17 18:00:00+00:00"},"FC Copenhagen":{"count":12,"last_kickoff":"2024-03-06 20:00:00+00:00"},"FC Differdange 03":{"count":1,"last_kickoff":"2024-07-17 17:00:00+00:00"},"FC Lugano":{"count":4,"last_kickoff":"2024-08-29 18:00:00+00:00"},"FC Midtjylland":{"count":14,"last_kickoff":"2025-02-20 20:00:00+00:00"},"FC Porto":{"count":16,"last_kickoff":"2025-02-20 17:45:00+00:00"},"FC Urartu":{"count":1,"last_kickoff":"2023-07-18 18:00:00+00:00"},"FCSB":{"count":17,"last_kickoff":"2025-03-13 20:00:00+00:00"},"FK Crvena Zvezda":{"count":15,"last_kickoff":"2025-01-29 20:00:00+00:00"},"FK Partizan":{"count":2,"last_kickoff":"2024-08-15 18:30:00+00:00"},"FK Tobol Kostanay":{"count":1,"last_kickoff":"2024-07-18 15:00:00+00:00"},"FK Zalgiris Vilnius":{"count":3,"last_kickoff":"2023-08-17 17:00:00+00:00"},"Farul Constanta":{"count":1,"last_kickoff":"2023-07-18 17:00:00+00:00"},"Fatih Karagümrük":{"count":37,"last_kickoff":"2024-05-25 13:00:00+00:00"},"Fenerbahçe":{"count":75,"last_kickoff":"2025-03-13 20:00:00+00:00"},"Ferencvarosi TC":{"count":16,"last_kickoff":"2025-02-20 20:00:00+00:00"},"Feyenoord":{"count":17,"last_kickoff":"2025-03-11 20:00:00+00:00"},"Flamengo":{"count":74,"last_kickoff":"2024-12-08 19:00:00+00:00"},"Flora Tallinn":{"count":2,"last_kickoff":"2024-07-16 17:00:00+00:00"},"Fluminense":{"count":75,"last_kickoff":"2024-12-08 19:00:00+00:00"},"Fortaleza EC":{"count":75,"last_kickoff":"2024-12-08 19:00:00+00:00"},"Fulham":{"count":65,"last_kickoff":"2025-03-08 15:00:00+00:00"},"Galatasaray":{"count":87,"last_kickoff":"2025-03-09 17:30:00+00:00"},"Gaziantep FK":{"count":61,"last_kickoff":"2025-03-10 17:30:00+00:00"},"Genk":{"count":2,"last_kickoff":"2023-08-17 18:00:00+00:00"},"Girona":{"count":7,"last_kickoff":"2025-01-29 20:00:00+00:00"},"Goias":{"count":37,"last_kickoff":"2023-12-06 22:00:00+00:00"},"Gremio":{"count":75,"last_kickoff":"2024-12-08 19:00:00+00:00"},"Göztepe":{"count":24,"last_kickoff":"2025-03-09 10:30:00+00:00"},"HJK helsinki":{"count":4,"last_kickoff":"2024-07-16 16:00:00+00:00"},"HNK Rijeka":{"count":3,"last_kickoff":"2024-08-15 17:00:00+00:00"},"Hamrun Spartans":{"count":3,"last_kickoff":"2024-07-16 16:00:00+00:00"},"Hatayspor":{"count":62,"last_kickoff":"2025-03-08 17:30:00+00:00"},"Heart Of Midlothian":{"count":1,"last_kickoff":"2024-08-29 18:45:00+00:00"},"IF Elfsborg":{"count":14,"last_kickoff":"2025-01-30 20:00:00+00:00"},"Inter":{"count":17,"last_kickoff":"2025-03-11 20:00:00+00:00"},"Internacional":{"count":75,"last_kickoff":"2024-12-08 19:00:00+00:00"},"Ipswich":{"count":27,"last_kickoff":"2025-03-08 15:00:00+00:00"},"Jagiellonia":{"count":4,"last_kickoff":"2024-08-29 18:00:00+00:00"},"Juventude":{"count":37,"last_kickoff":"2024-12-08 19:00:00+00:00"},"Juventus":{"count":9,"last_kickoff":"2025-02-19 20:00:00+00:00"},"KI Klaksvik":{"count":9,"last_kickoff":"2024-08-15 19:00:00+00:00"},"Kasımpaşa":{"count":63,"last_kickoff":"2025-03-07 17:30:00+00:00"},"Kayserispor":{"count":62,"last_kickoff":"2025-03-08 10:30:00+00:00"},"Kilmarnock":{"count":1,"last_kickoff":"2024-08-01 18:00:00+00:00"},"Konyaspor":{"count":63,"last_kickoff":"2025-03-09 13:00:00+00:00"},"Kryvbas KR":{"count":1,"last_kickoff":"2024-08-15 17:00:00+00:00"},"Larne":{"count":2,"last_kickoff":"2024-07-17 19:00:00+00:00"},"Lask Linz":{"count":7,"last_kickoff":"2024-08-29 18:30:00+00:00"},"Lazio":{"count":16,"last_kickoff":"2025-03-13 17:45:00+00:00"},"Leicester":{"count":27,"last_kickoff":"2025-03-09 14:00:00+00:00"},"Lens":{"count":6,"last_kickoff":"2024-02-22 17:45:00+00:00"},"Lille":{"count":12,"last_kickoff":"2025-03-12 17:45:00+00:00"},"Lincoln Red Imps FC":{"count":6,"last_kickoff":"2024-08-15 16:00:00+00:00"},"Liverpool":{"count":83,"last_kickoff":"2025-03-11 20:00:00+00:00"},"Llapi":{"count":1,"last_kickoff":"2024-07-18 14:30:00+00:00"},"Ludogorets":{"count":20,"last_kickoff":"2025-01-30 20:00:00+00:00"},"Luton":{"count":37,"last_kickoff":"2024-05-19 15:00:00+00:00"},"Lyon":{"count":9,"last_kickoff":"2025-03-13 20:00:00+00:00"},"Maccabi Haifa":{"count":11,"last_kickoff":"2023-12-14 17:45:00+00:00"},"Maccabi Petah Tikva":{"count":1,"last_kickoff":"2024-08-01 17:30:00+00:00"},"Maccabi Tel Aviv":{"count":12,"last_kickoff":"2025-01-30 20:00:00+00:00"},"Malmo FF":{"count":12,"last_kickoff":"2025-01-30 20:00:00+00:00"},"Manchester City":{"count":84,"last_kickoff":"2025-03-08 12:30:00+00:00"},"Manchester United":{"count":79,"last_kickoff":"2025-03-13 20:00:00+00:00"},"Maribor":{"count":1,"last_kickoff":"2024-07-18 18:15:00+00:00"},"Marseille":{"count":13,"last_kickoff":"2024-05-09 19:00:00+00:00"},"Molde":{"count":15,"last_kickoff":"2024-08-29 17:00:00+00:00"},"Monaco":{"count":9,"last_kickoff":"2025-02-18 20:00:00+00:00"},"Napoli":{"count":7,"last_kickoff":"2024-03-12 20:00:00+00:00"},"Newcastle":{"count":69,"last_kickoff":"2025-03-10 20:00:00+00:00"},"Nice":{"count":7,"last_kickoff":"2025-01-30 20:00:00+00:00"},"Nottingham Forest":{"count":65,"last_kickoff":"2025-03-08 12:30:00+00:00"},"Olimpija Ljubljana":{"count":6,"last_kickoff":"2023-08-31 16:00:00+00:00"},"Olympiakos Piraeus":{"count":16,"last_kickoff":"2025-03-13 17:45:00+00:00"},"Ordabasy":{"count":1,"last_kickoff":"2024-07-17 17:00:00+00:00"},"PAOK":{"count":14,"last_kickoff":"2025-02-20 17:45:00+00:00"},"PSV Eindhoven":{"count":21,"last_kickoff":"2025-03-12 20:00:00+00:00"},"Pafos":{"count":1,"last_kickoff":"2024-07-18 16:00:00+00:00"},"Paks":{"count":1,"last_kickoff":"2024-07-18 18:00:00+00:00"},"Palmeiras":{"count":74,"last_kickoff":"2024-12-08 19:00:00+00:00"},"Panathinaikos":{"count":13,"last_kickoff":"2024-08-15 18:15:00+00:00"},"Panevėžys":{"count":3,"last_kickoff":"2024-08-15 18:30:00+00:00"},"Paris Saint Germain":{"count":22,"last_kickoff":"2025-03-11 20:00:00+00:00"},"Partizani":{"count":1,"last_kickoff":"2023-07-18 18:00:00+00:00"},"Pendikspor":{"count":37,"last_kickoff":"2024-05-26 16:00:00+00:00"},"Petrocub":{"count":5,"last_kickoff":"2024-08-29 17:00:00+00:00"},"Plzen":{"count":13,"last_kickoff":"2025-03-13 17:45:00+00:00"},"Pyunik Yerevan":{"count":1,"last_kickoff":"2024-07-16 16:00:00+00:00"},"Qarabag":{"count":26,"last_kickoff":"2025-01-30 20:00:00+00:00"},"RB Bragantino":{"count":75,"last_kickoff":"2024-12-08 19:00:00+00:00"},"RB Leipzig":{"count":15,"last_kickoff":"2025-01-29 20:00:00+00:00"},"Raków Częstochowa":{"count":12,"last_kickoff":"2023-12-14 20:00:00+00:00"},"Rangers":{"count":21,"last_kickoff":"2025-03-13 20:00:00+00:00"},"Rapid Vienna":{"count":5,"last_kickoff":"2024-08-29 19:00:00+00:00"},"Real Betis":{"count":5,"last_kickoff":"2023-12-14 20:00:00+00:00"},"Real Madrid":{"count":23,"last_kickoff":"2025-03-12 20:00:00+00:00"},"Real Sociedad":{"count":18,"last_kickoff":"2025-03-13 20:00:00+00:00"},"Red Bull Salzburg":{"count":16,"last_kickoff":"2025-01-29 20:00:00+00:00"},"Rennes":{"count":6,"last_kickoff":"2024-02-22 17:45:00+00:00"},"Rizespor":{"count":63,"last_kickoff":"2025-03-08 13:00:00+00:00"},"Ružomberok":{"count":2,"last_kickoff":"2024-08-01 17:30:00+00:00"},"Rīgas FS":{"count":12,"last_kickoff":"2025-01-30 20:00:00+00:00"},"SC Braga":{"count":22,"last_kickoff":"2025-01-30 20:00:00+00:00"},"SC Freiburg":{"count":8,"last_kickoff":"2024-03-14 17:45:00+00:00"},"Samsunspor":{"count":63,"last_kickoff":"2025-03-09 13:00:00+00:00"},"Santos":{"count":37,"last_kickoff":"2023-12-07 00:30:00+00:00"},"Sao Paulo":{"count":75,"last_kickoff":"2024-12-08 19:00:00+00:00"},"Servette FC":{"count":9,"last_kickoff":"2024-08-15 18:30:00+00:00"},"Sevilla":{"count":5,"last_kickoff":"2023-12-12 17:45:00+00:00"},"Shakhtar Donetsk":{"count":13,"last_kickoff":"2025-01-29 20:00:00+00:00"},"Shamrock Rovers":{"count":6,"last_kickoff":"2024-08-29 19:00:00+00:00"},"Sheffield Utd":{"count":37,"last_kickoff":"2024-05-19 15:00:00+00:00"},"Sheriff Tiraspol":{"count":13,"last_kickoff":"2024-08-01 17:00:00+00:00"},"Silkeborg":{"count":1,"last_kickoff":"2024-08-01 17:15:00+00:00"},"Sivasspor":{"count":63,"last_kickoff":"2025-03-09 10:30:00+00:00"},"Slavia Praha":{"count":20,"last_kickoff":"2025-01-30 20:00:00+00:00"},"Slovan Bratislava":{"count":22,"last_kickoff":"2025-01-29 20:00:00+00:00"},"Southampton":{"count":27,"last_kickoff":"2025-03-08 15:00:00+00:00"},"Sparta Praha":{"count":25,"last_kickoff":"2025-01-29 20:00:00+00:00"},"Sporting CP":{"count":17,"last_kickoff":"2025-02-19 17:45:00+00:00"},"Stade Brestois 29":{"count":9,"last_kickoff":"2025-02-19 20:00:00+00:00"},"Struga":{"count":3,"last_kickoff":"2024-07-17 15:00:00+00:00"},"Sturm Graz":{"count":13,"last_kickoff":"2025-01-29 20:00:00+00:00"},"Swift Hesperange":{"count":1,"last_kickoff":"2023-07-19 18:00:00+00:00"},"TSC Backa Topola":{"count":8,"last_kickoff":"2024-08-29 19:00:00+00:00"},"The New Saints":{"count":5,"last_kickoff":"2024-08-13 17:30:00+00:00"},"Tottenham":{"count":73,"last_kickoff":"2025-03-13 20:00:00+00:00"},"Toulouse":{"count":6,"last_kickoff":"2024-02-22 17:45:00+00:00"},"Trabzonspor":{"count":65,"last_kickoff":"2025-03-08 17:30:00+00:00"},"Twente":{"count":10,"last_kickoff":"2025-02-20 17:45:00+00:00"},"UE Santa Coloma":{"count":3,"last_kickoff":"2024-08-14 16:00:00+00:00"},"Union Berlin":{"count":5,"last_kickoff":"2023-12-12 20:00:00+00:00"},"Union St. Gilloise":{"count":16,"last_kickoff":"2025-02-20 20:00:00+00:00"},"Valmiera / BSS":{"count":1,"last_kickoff":"2023-07-19 15:00:00+00:00"},"Vasco DA Gama":{"count":75,"last_kickoff":"2024-12-08 19:00:00+00:00"},"VfB Stuttgart":{"count":7,"last_kickoff":"2025-01-29 20:00:00+00:00"},"Vikingur Reykjavik":{"count":1,"last_kickoff":"2024-07-16 19:00:00+00:00"},"Villarreal":{"count":7,"last_kickoff":"2024-03-14 17:45:00+00:00"},"Virtus":{"count":1,"last_kickoff":"2024-07-16 17:30:00+00:00"},"Vitoria":{"count":37,"last_kickoff":"2024-12-08 19:00:00+00:00"},"Vojvodina":{"count":1,"last_kickoff":"2024-08-01 18:00:00+00:00"},"West Ham":{"count":74,"last_kickoff":"2025-03-10 20:00:00+00:00"},"Wisla Krakow":{"count":2,"last_kickoff":"2024-08-01 18:30:00+00:00"},"Wolves":{"count":65,"last_kickoff":"2025-03-08 20:00:00+00:00"},"Zira":{"count":1,"last_kickoff":"2024-07-18 16:00:00+00:00"},"Zorya Luhansk":{"count":1,"last_kickoff":"2023-08-31 17:00:00+00:00"},"Zrinjski":{"count":5,"last_kickoff":"2023-08-31 19:00:00+00:00"},"İstanbulspor":{"count":37,"last_kickoff":"2024-05-26 16:00:00+00:00"}},"weights":"7793f1ff115925238d5c97aaf5d8adb08491ba0af84582a5133649f280e17cf2"}
+{
+  "csv_sha256": "946a85765810f8cb4ac0dbe312ff56ab793df9b0a9e3acaa5d161ed0bc3a5b11",
+  "mappings": "3dae26990a2dd7f9d1e1949c4dc0a4af3f68a648ccb45453e6e5731d24fb7778",
+  "runtime": "ff5e87efc1bca9ef8ee2a38bccf1e097ea7012eae9cae0ed35cdc7bcefd319fd",
+  "teams": {
+    "1899 Hoffenheim": {
+      "count": 8,
+      "last_kickoff": "2025-01-30 20:00:00+00:00"
+    },
+    "AC Milan": {
+      "count": 22,
+      "last_kickoff": "2025-02-18 17:45:00+00:00"
+    },
+    "AEK Athens FC": {
+      "count": 10,
+      "last_kickoff": "2023-12-14 20:00:00+00:00"
+    },
+    "AEK Larnaca": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "AS Roma": {
+      "count": 26,
+      "last_kickoff": "2025-03-13 17:45:00+00:00"
+    },
+    "AZ Alkmaar": {
+      "count": 12,
+      "last_kickoff": "2025-03-13 20:00:00+00:00"
+    },
+    "Aberdeen": {
+      "count": 2,
+      "last_kickoff": "2023-08-31 18:45:00+00:00"
+    },
+    "Adana Demirspor": {
+      "count": 65,
+      "last_kickoff": "2025-05-04 16:00:00+00:00"
+    },
+    "Ajax": {
+      "count": 26,
+      "last_kickoff": "2025-03-13 17:45:00+00:00"
+    },
+    "Aktobe": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Alanyaspor": {
+      "count": 63,
+      "last_kickoff": "2025-05-03 13:00:00+00:00"
+    },
+    "America Mineiro": {
+      "count": 38,
+      "last_kickoff": "2023-12-06 22:00:00+00:00"
+    },
+    "Anderlecht": {
+      "count": 12,
+      "last_kickoff": "2025-02-20 20:00:00+00:00"
+    },
+    "Ankarag\u00fcc\u00fc": {
+      "count": 35,
+      "last_kickoff": "2024-05-26 16:00:00+00:00"
+    },
+    "Antalyaspor": {
+      "count": 63,
+      "last_kickoff": "2025-04-26 13:00:00+00:00"
+    },
+    "Antwerp": {
+      "count": 8,
+      "last_kickoff": "2023-12-13 20:00:00+00:00"
+    },
+    "Apoel Nicosia": {
+      "count": 6,
+      "last_kickoff": "2024-08-29 17:00:00+00:00"
+    },
+    "Aris": {
+      "count": 12,
+      "last_kickoff": "2023-12-14 20:00:00+00:00"
+    },
+    "Arsenal": {
+      "count": 95,
+      "last_kickoff": "2025-04-29 19:00:00+00:00"
+    },
+    "Aston Villa": {
+      "count": 76,
+      "last_kickoff": "2025-04-15 19:00:00+00:00"
+    },
+    "Atalanta": {
+      "count": 23,
+      "last_kickoff": "2025-02-18 20:00:00+00:00"
+    },
+    "Athletic Club": {
+      "count": 13,
+      "last_kickoff": "2025-05-01 19:00:00+00:00"
+    },
+    "Atletico Goianiense": {
+      "count": 38,
+      "last_kickoff": "2024-12-08 19:00:00+00:00"
+    },
+    "Atletico Madrid": {
+      "count": 20,
+      "last_kickoff": "2025-03-12 20:00:00+00:00"
+    },
+    "Atletico Paranaense": {
+      "count": 63,
+      "last_kickoff": "2024-12-05 23:00:00+00:00"
+    },
+    "Atletico-MG": {
+      "count": 70,
+      "last_kickoff": "2025-04-26 21:30:00+00:00"
+    },
+    "Atl\u00e8tic Club d'Escaldes": {
+      "count": 1,
+      "last_kickoff": "2023-06-27 13:00:00+00:00"
+    },
+    "BK Hacken": {
+      "count": 14,
+      "last_kickoff": "2023-12-14 17:45:00+00:00"
+    },
+    "BSC Young Boys": {
+      "count": 20,
+      "last_kickoff": "2025-01-29 20:00:00+00:00"
+    },
+    "Bahia": {
+      "count": 69,
+      "last_kickoff": "2025-05-04 00:00:00+00:00"
+    },
+    "Ballkani": {
+      "count": 4,
+      "last_kickoff": "2024-07-16 14:30:00+00:00"
+    },
+    "Ban\u00edk Ostrava": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Barcelona": {
+      "count": 23,
+      "last_kickoff": "2025-04-30 19:00:00+00:00"
+    },
+    "Bate Borisov": {
+      "count": 6,
+      "last_kickoff": "2023-08-17 18:00:00+00:00"
+    },
+    "Bayer Leverkusen": {
+      "count": 23,
+      "last_kickoff": "2025-03-11 20:00:00+00:00"
+    },
+    "Bayern Munich": {
+      "count": 12,
+      "last_kickoff": "2024-05-08 19:00:00+00:00"
+    },
+    "Bayern M\u00fcnchen": {
+      "count": 14,
+      "last_kickoff": "2025-04-16 19:00:00+00:00"
+    },
+    "Ba\u015fak\u015fehir": {
+      "count": 62,
+      "last_kickoff": "2025-05-03 16:00:00+00:00"
+    },
+    "Benfica": {
+      "count": 24,
+      "last_kickoff": "2025-03-11 17:45:00+00:00"
+    },
+    "Be\u015fikta\u015f": {
+      "count": 72,
+      "last_kickoff": "2025-05-04 16:00:00+00:00"
+    },
+    "Bodo/Glimt": {
+      "count": 21,
+      "last_kickoff": "2025-05-01 19:00:00+00:00"
+    },
+    "Bodrum FK": {
+      "count": 31,
+      "last_kickoff": "2025-04-26 16:00:00+00:00"
+    },
+    "Bologna": {
+      "count": 8,
+      "last_kickoff": "2025-01-29 20:00:00+00:00"
+    },
+    "Borac Banja Luka": {
+      "count": 8,
+      "last_kickoff": "2024-08-29 19:00:00+00:00"
+    },
+    "Borussia Dortmund": {
+      "count": 27,
+      "last_kickoff": "2025-04-15 19:00:00+00:00"
+    },
+    "Botafogo": {
+      "count": 77,
+      "last_kickoff": "2025-05-04 00:00:00+00:00"
+    },
+    "Botev Plovdiv": {
+      "count": 4,
+      "last_kickoff": "2024-08-01 18:00:00+00:00"
+    },
+    "Bournemouth": {
+      "count": 63,
+      "last_kickoff": "2025-04-02 18:45:00+00:00"
+    },
+    "Brann": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Breidablik": {
+      "count": 8,
+      "last_kickoff": "2023-08-17 17:30:00+00:00"
+    },
+    "Brentford": {
+      "count": 69,
+      "last_kickoff": "2025-04-12 16:30:00+00:00"
+    },
+    "Brighton": {
+      "count": 72,
+      "last_kickoff": "2025-04-26 14:00:00+00:00"
+    },
+    "Buducnost Podgorica": {
+      "count": 2,
+      "last_kickoff": "2023-06-30 19:00:00+00:00"
+    },
+    "Burnley": {
+      "count": 38,
+      "last_kickoff": "2024-05-19 15:00:00+00:00"
+    },
+    "CFR 1907 Cluj": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Ceara": {
+      "count": 7,
+      "last_kickoff": "2025-05-03 21:30:00+00:00"
+    },
+    "Celje": {
+      "count": 6,
+      "last_kickoff": "2024-08-15 19:00:00+00:00"
+    },
+    "Celta Vigo": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Celtic": {
+      "count": 16,
+      "last_kickoff": "2025-02-18 20:00:00+00:00"
+    },
+    "Cercle Brugge": {
+      "count": 4,
+      "last_kickoff": "2024-08-15 18:00:00+00:00"
+    },
+    "Chelsea": {
+      "count": 63,
+      "last_kickoff": "2025-05-04 15:30:00+00:00"
+    },
+    "Club Brugge KV": {
+      "count": 12,
+      "last_kickoff": "2025-03-12 20:00:00+00:00"
+    },
+    "Corinthians": {
+      "count": 69,
+      "last_kickoff": "2025-05-03 21:30:00+00:00"
+    },
+    "Coritiba": {
+      "count": 38,
+      "last_kickoff": "2023-12-07 00:30:00+00:00"
+    },
+    "Corvinul Hunedoara": {
+      "count": 4,
+      "last_kickoff": "2024-08-01 18:00:00+00:00"
+    },
+    "Criciuma": {
+      "count": 34,
+      "last_kickoff": "2024-12-08 19:00:00+00:00"
+    },
+    "Cruzeiro": {
+      "count": 68,
+      "last_kickoff": "2025-04-27 21:30:00+00:00"
+    },
+    "Crystal Palace": {
+      "count": 64,
+      "last_kickoff": "2025-04-23 19:00:00+00:00"
+    },
+    "Cuiaba": {
+      "count": 69,
+      "last_kickoff": "2024-12-08 19:00:00+00:00"
+    },
+    "Cukaricki": {
+      "count": 2,
+      "last_kickoff": "2023-08-31 18:00:00+00:00"
+    },
+    "De\u010di\u0107": {
+      "count": 2,
+      "last_kickoff": "2024-07-16 19:00:00+00:00"
+    },
+    "Dinamo Batumi": {
+      "count": 2,
+      "last_kickoff": "2024-07-17 17:00:00+00:00"
+    },
+    "Dinamo Minsk": {
+      "count": 8,
+      "last_kickoff": "2024-08-29 18:00:00+00:00"
+    },
+    "Dinamo Tbilisi": {
+      "count": 2,
+      "last_kickoff": "2023-07-19 16:00:00+00:00"
+    },
+    "Dinamo Zagreb": {
+      "count": 16,
+      "last_kickoff": "2025-01-29 20:00:00+00:00"
+    },
+    "Dnipro-1": {
+      "count": 4,
+      "last_kickoff": "2023-08-17 18:00:00+00:00"
+    },
+    "Drita": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Dynamo Kyiv": {
+      "count": 14,
+      "last_kickoff": "2025-01-30 20:00:00+00:00"
+    },
+    "Egnatia Rrogozhin\u00eb": {
+      "count": 2,
+      "last_kickoff": "2024-07-17 19:00:00+00:00"
+    },
+    "Eintracht Frankfurt": {
+      "count": 12,
+      "last_kickoff": "2025-04-17 19:00:00+00:00"
+    },
+    "Everton": {
+      "count": 69,
+      "last_kickoff": "2025-05-03 14:00:00+00:00"
+    },
+    "Ey\u00fcpspor": {
+      "count": 31,
+      "last_kickoff": "2025-04-27 16:00:00+00:00"
+    },
+    "FC Astana": {
+      "count": 6,
+      "last_kickoff": "2023-08-17 18:00:00+00:00"
+    },
+    "FC Basel 1893": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "FC Copenhagen": {
+      "count": 14,
+      "last_kickoff": "2024-03-06 20:00:00+00:00"
+    },
+    "FC Differdange 03": {
+      "count": 2,
+      "last_kickoff": "2024-07-17 17:00:00+00:00"
+    },
+    "FC Levadia Tallinn": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "FC Lugano": {
+      "count": 8,
+      "last_kickoff": "2024-08-29 18:00:00+00:00"
+    },
+    "FC Midtjylland": {
+      "count": 16,
+      "last_kickoff": "2025-02-20 20:00:00+00:00"
+    },
+    "FC Noah": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "FC Porto": {
+      "count": 18,
+      "last_kickoff": "2025-02-20 17:45:00+00:00"
+    },
+    "FC Urartu": {
+      "count": 2,
+      "last_kickoff": "2023-07-18 18:00:00+00:00"
+    },
+    "FCSB": {
+      "count": 20,
+      "last_kickoff": "2025-03-13 20:00:00+00:00"
+    },
+    "FK Crvena Zvezda": {
+      "count": 16,
+      "last_kickoff": "2025-01-29 20:00:00+00:00"
+    },
+    "FK Partizan": {
+      "count": 4,
+      "last_kickoff": "2024-08-15 18:30:00+00:00"
+    },
+    "FK Tobol Kostanay": {
+      "count": 2,
+      "last_kickoff": "2024-07-18 15:00:00+00:00"
+    },
+    "FK Zalgiris Vilnius": {
+      "count": 6,
+      "last_kickoff": "2023-08-17 17:00:00+00:00"
+    },
+    "Farul Constanta": {
+      "count": 2,
+      "last_kickoff": "2023-07-18 17:00:00+00:00"
+    },
+    "Fatih Karag\u00fcmr\u00fck": {
+      "count": 38,
+      "last_kickoff": "2024-05-25 13:00:00+00:00"
+    },
+    "Fenerbah\u00e7e": {
+      "count": 86,
+      "last_kickoff": "2025-05-04 16:00:00+00:00"
+    },
+    "Ferencvarosi TC": {
+      "count": 18,
+      "last_kickoff": "2025-02-20 20:00:00+00:00"
+    },
+    "Feyenoord": {
+      "count": 20,
+      "last_kickoff": "2025-03-11 20:00:00+00:00"
+    },
+    "Flamengo": {
+      "count": 67,
+      "last_kickoff": "2025-04-27 19:00:00+00:00"
+    },
+    "Flora Tallinn": {
+      "count": 4,
+      "last_kickoff": "2024-07-16 17:00:00+00:00"
+    },
+    "Fluminense": {
+      "count": 70,
+      "last_kickoff": "2025-05-03 21:30:00+00:00"
+    },
+    "Fortaleza EC": {
+      "count": 70,
+      "last_kickoff": "2025-05-03 00:30:00+00:00"
+    },
+    "Fredrikstad": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Fulham": {
+      "count": 67,
+      "last_kickoff": "2025-04-26 14:00:00+00:00"
+    },
+    "GO Ahead Eagles": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Galatasaray": {
+      "count": 96,
+      "last_kickoff": "2025-05-03 16:00:00+00:00"
+    },
+    "Gaziantep FK": {
+      "count": 68,
+      "last_kickoff": "2025-04-26 16:00:00+00:00"
+    },
+    "Genk": {
+      "count": 4,
+      "last_kickoff": "2023-08-17 18:00:00+00:00"
+    },
+    "Gen\u00e7lerbirli\u011fi S.K.": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Girona": {
+      "count": 8,
+      "last_kickoff": "2025-01-29 20:00:00+00:00"
+    },
+    "Goias": {
+      "count": 38,
+      "last_kickoff": "2023-12-06 22:00:00+00:00"
+    },
+    "Gremio": {
+      "count": 70,
+      "last_kickoff": "2025-05-04 19:00:00+00:00"
+    },
+    "G\u00f6ztepe": {
+      "count": 30,
+      "last_kickoff": "2025-05-04 16:00:00+00:00"
+    },
+    "HJK helsinki": {
+      "count": 8,
+      "last_kickoff": "2024-07-16 16:00:00+00:00"
+    },
+    "HNK Rijeka": {
+      "count": 4,
+      "last_kickoff": "2024-08-15 17:00:00+00:00"
+    },
+    "Hamrun Spartans": {
+      "count": 4,
+      "last_kickoff": "2024-07-16 16:00:00+00:00"
+    },
+    "Hapoel Beer Sheva": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Hatayspor": {
+      "count": 70,
+      "last_kickoff": "2025-05-03 16:00:00+00:00"
+    },
+    "Heart Of Midlothian": {
+      "count": 2,
+      "last_kickoff": "2024-08-29 18:45:00+00:00"
+    },
+    "Hibernian": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "IF Elfsborg": {
+      "count": 16,
+      "last_kickoff": "2025-01-30 20:00:00+00:00"
+    },
+    "Ilves": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Inter": {
+      "count": 21,
+      "last_kickoff": "2025-04-30 19:00:00+00:00"
+    },
+    "Inter Club d'Escaldes": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Internacional": {
+      "count": 69,
+      "last_kickoff": "2025-05-03 21:30:00+00:00"
+    },
+    "Ipswich": {
+      "count": 35,
+      "last_kickoff": "2025-05-03 14:00:00+00:00"
+    },
+    "Jagiellonia": {
+      "count": 6,
+      "last_kickoff": "2024-08-29 18:00:00+00:00"
+    },
+    "Juventude": {
+      "count": 38,
+      "last_kickoff": "2025-04-26 19:00:00+00:00"
+    },
+    "Juventus": {
+      "count": 10,
+      "last_kickoff": "2025-02-19 20:00:00+00:00"
+    },
+    "KI Klaksvik": {
+      "count": 14,
+      "last_kickoff": "2024-08-15 19:00:00+00:00"
+    },
+    "Kairat Almaty": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Kas\u0131mpa\u015fa": {
+      "count": 63,
+      "last_kickoff": "2025-04-19 10:30:00+00:00"
+    },
+    "Kayserispor": {
+      "count": 63,
+      "last_kickoff": "2025-05-03 13:00:00+00:00"
+    },
+    "Kilmarnock": {
+      "count": 2,
+      "last_kickoff": "2024-08-01 18:00:00+00:00"
+    },
+    "Kocaelispor": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Konyaspor": {
+      "count": 68,
+      "last_kickoff": "2025-04-27 13:00:00+00:00"
+    },
+    "Kryvbas KR": {
+      "count": 2,
+      "last_kickoff": "2024-08-15 17:00:00+00:00"
+    },
+    "KuPS": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Larne": {
+      "count": 4,
+      "last_kickoff": "2024-07-17 19:00:00+00:00"
+    },
+    "Lask Linz": {
+      "count": 10,
+      "last_kickoff": "2024-08-29 18:30:00+00:00"
+    },
+    "Lazio": {
+      "count": 20,
+      "last_kickoff": "2025-04-17 19:00:00+00:00"
+    },
+    "Lech Poznan": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Leeds": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Legia Warszawa": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Leicester": {
+      "count": 35,
+      "last_kickoff": "2025-05-03 14:00:00+00:00"
+    },
+    "Lens": {
+      "count": 8,
+      "last_kickoff": "2024-02-22 17:45:00+00:00"
+    },
+    "Levski Sofia": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Lille": {
+      "count": 14,
+      "last_kickoff": "2025-03-12 17:45:00+00:00"
+    },
+    "Lincoln Red Imps FC": {
+      "count": 8,
+      "last_kickoff": "2024-08-15 16:00:00+00:00"
+    },
+    "Linfield": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Liverpool": {
+      "count": 93,
+      "last_kickoff": "2025-05-04 15:30:00+00:00"
+    },
+    "Llapi": {
+      "count": 2,
+      "last_kickoff": "2024-07-18 14:30:00+00:00"
+    },
+    "Ludogorets": {
+      "count": 24,
+      "last_kickoff": "2025-01-30 20:00:00+00:00"
+    },
+    "Luton": {
+      "count": 38,
+      "last_kickoff": "2024-05-19 15:00:00+00:00"
+    },
+    "Lyon": {
+      "count": 12,
+      "last_kickoff": "2025-04-17 19:00:00+00:00"
+    },
+    "Maccabi Haifa": {
+      "count": 14,
+      "last_kickoff": "2023-12-14 17:45:00+00:00"
+    },
+    "Maccabi Petah Tikva": {
+      "count": 2,
+      "last_kickoff": "2024-08-01 17:30:00+00:00"
+    },
+    "Maccabi Tel Aviv": {
+      "count": 14,
+      "last_kickoff": "2025-01-30 20:00:00+00:00"
+    },
+    "Malmo FF": {
+      "count": 14,
+      "last_kickoff": "2025-01-30 20:00:00+00:00"
+    },
+    "Manchester City": {
+      "count": 88,
+      "last_kickoff": "2025-04-02 18:45:00+00:00"
+    },
+    "Manchester United": {
+      "count": 83,
+      "last_kickoff": "2025-05-01 19:00:00+00:00"
+    },
+    "Maribor": {
+      "count": 2,
+      "last_kickoff": "2024-07-18 18:15:00+00:00"
+    },
+    "Marseille": {
+      "count": 16,
+      "last_kickoff": "2024-05-09 19:00:00+00:00"
+    },
+    "Milsami Orhei": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Mirassol": {
+      "count": 6,
+      "last_kickoff": "2025-04-26 21:30:00+00:00"
+    },
+    "Molde": {
+      "count": 18,
+      "last_kickoff": "2024-08-29 17:00:00+00:00"
+    },
+    "Monaco": {
+      "count": 10,
+      "last_kickoff": "2025-02-18 20:00:00+00:00"
+    },
+    "Napoli": {
+      "count": 8,
+      "last_kickoff": "2024-03-12 20:00:00+00:00"
+    },
+    "Newcastle": {
+      "count": 71,
+      "last_kickoff": "2025-04-26 14:00:00+00:00"
+    },
+    "Nice": {
+      "count": 8,
+      "last_kickoff": "2025-01-30 20:00:00+00:00"
+    },
+    "Nottingham Forest": {
+      "count": 67,
+      "last_kickoff": "2025-03-15 15:00:00+00:00"
+    },
+    "Olimpija Ljubljana": {
+      "count": 8,
+      "last_kickoff": "2023-08-31 16:00:00+00:00"
+    },
+    "Olympiakos Piraeus": {
+      "count": 20,
+      "last_kickoff": "2025-03-13 17:45:00+00:00"
+    },
+    "Ordabasy": {
+      "count": 2,
+      "last_kickoff": "2024-07-17 17:00:00+00:00"
+    },
+    "PAOK": {
+      "count": 16,
+      "last_kickoff": "2025-02-20 17:45:00+00:00"
+    },
+    "PSV Eindhoven": {
+      "count": 24,
+      "last_kickoff": "2025-03-12 20:00:00+00:00"
+    },
+    "Pafos": {
+      "count": 2,
+      "last_kickoff": "2024-07-18 16:00:00+00:00"
+    },
+    "Paks": {
+      "count": 2,
+      "last_kickoff": "2024-07-18 18:00:00+00:00"
+    },
+    "Palmeiras": {
+      "count": 69,
+      "last_kickoff": "2025-04-27 21:30:00+00:00"
+    },
+    "Panathinaikos": {
+      "count": 16,
+      "last_kickoff": "2024-08-15 18:15:00+00:00"
+    },
+    "Panev\u0117\u017eys": {
+      "count": 6,
+      "last_kickoff": "2024-08-15 18:30:00+00:00"
+    },
+    "Paris Saint Germain": {
+      "count": 27,
+      "last_kickoff": "2025-04-29 19:00:00+00:00"
+    },
+    "Partizani": {
+      "count": 2,
+      "last_kickoff": "2023-07-18 18:00:00+00:00"
+    },
+    "Pendikspor": {
+      "count": 38,
+      "last_kickoff": "2024-05-26 16:00:00+00:00"
+    },
+    "Petrocub": {
+      "count": 8,
+      "last_kickoff": "2024-08-29 17:00:00+00:00"
+    },
+    "Plzen": {
+      "count": 16,
+      "last_kickoff": "2025-03-13 17:45:00+00:00"
+    },
+    "Prishtina": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Pyunik Yerevan": {
+      "count": 2,
+      "last_kickoff": "2024-07-16 16:00:00+00:00"
+    },
+    "Qarabag": {
+      "count": 32,
+      "last_kickoff": "2025-01-30 20:00:00+00:00"
+    },
+    "RB Bragantino": {
+      "count": 75,
+      "last_kickoff": "2025-04-27 23:30:00+00:00"
+    },
+    "RB Leipzig": {
+      "count": 16,
+      "last_kickoff": "2025-01-29 20:00:00+00:00"
+    },
+    "Rak\u00f3w Cz\u0119stochowa": {
+      "count": 14,
+      "last_kickoff": "2023-12-14 20:00:00+00:00"
+    },
+    "Rangers": {
+      "count": 26,
+      "last_kickoff": "2025-04-17 19:00:00+00:00"
+    },
+    "Rapid Vienna": {
+      "count": 6,
+      "last_kickoff": "2024-08-29 19:00:00+00:00"
+    },
+    "Real Betis": {
+      "count": 6,
+      "last_kickoff": "2023-12-14 20:00:00+00:00"
+    },
+    "Real Madrid": {
+      "count": 27,
+      "last_kickoff": "2025-04-16 19:00:00+00:00"
+    },
+    "Real Sociedad": {
+      "count": 20,
+      "last_kickoff": "2025-03-13 20:00:00+00:00"
+    },
+    "Red Bull Salzburg": {
+      "count": 18,
+      "last_kickoff": "2025-01-29 20:00:00+00:00"
+    },
+    "Rennes": {
+      "count": 8,
+      "last_kickoff": "2024-02-22 17:45:00+00:00"
+    },
+    "Rizespor": {
+      "count": 62,
+      "last_kickoff": "2025-04-13 16:00:00+00:00"
+    },
+    "Ru\u017eomberok": {
+      "count": 4,
+      "last_kickoff": "2024-08-01 17:30:00+00:00"
+    },
+    "R\u012bgas FS": {
+      "count": 16,
+      "last_kickoff": "2025-01-30 20:00:00+00:00"
+    },
+    "SC Braga": {
+      "count": 26,
+      "last_kickoff": "2025-01-30 20:00:00+00:00"
+    },
+    "SC Freiburg": {
+      "count": 10,
+      "last_kickoff": "2024-03-14 17:45:00+00:00"
+    },
+    "Sabah FA": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Saburtalo": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Samsunspor": {
+      "count": 65,
+      "last_kickoff": "2025-04-26 16:00:00+00:00"
+    },
+    "Santos": {
+      "count": 37,
+      "last_kickoff": "2025-05-04 19:00:00+00:00"
+    },
+    "Sao Paulo": {
+      "count": 69,
+      "last_kickoff": "2025-05-03 00:30:00+00:00"
+    },
+    "Servette FC": {
+      "count": 12,
+      "last_kickoff": "2024-08-15 18:30:00+00:00"
+    },
+    "Sevilla": {
+      "count": 6,
+      "last_kickoff": "2023-12-12 17:45:00+00:00"
+    },
+    "Shakhtar Donetsk": {
+      "count": 16,
+      "last_kickoff": "2025-01-29 20:00:00+00:00"
+    },
+    "Shamrock Rovers": {
+      "count": 10,
+      "last_kickoff": "2024-08-29 19:00:00+00:00"
+    },
+    "Sheffield Utd": {
+      "count": 38,
+      "last_kickoff": "2024-05-19 15:00:00+00:00"
+    },
+    "Shelbourne": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Sheriff Tiraspol": {
+      "count": 18,
+      "last_kickoff": "2024-08-01 17:00:00+00:00"
+    },
+    "Shkendija": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Sigma Olomouc": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Silkeborg": {
+      "count": 2,
+      "last_kickoff": "2024-08-01 17:15:00+00:00"
+    },
+    "Sivasspor": {
+      "count": 67,
+      "last_kickoff": "2025-05-03 16:00:00+00:00"
+    },
+    "Slavia Praha": {
+      "count": 24,
+      "last_kickoff": "2025-01-30 20:00:00+00:00"
+    },
+    "Slovan Bratislava": {
+      "count": 24,
+      "last_kickoff": "2025-01-29 20:00:00+00:00"
+    },
+    "Southampton": {
+      "count": 35,
+      "last_kickoff": "2025-05-03 14:00:00+00:00"
+    },
+    "Sparta Praha": {
+      "count": 28,
+      "last_kickoff": "2025-01-29 20:00:00+00:00"
+    },
+    "Spartak Trnava": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Sport Recife": {
+      "count": 7,
+      "last_kickoff": "2025-05-03 21:30:00+00:00"
+    },
+    "Sporting CP": {
+      "count": 20,
+      "last_kickoff": "2025-02-19 17:45:00+00:00"
+    },
+    "Stade Brestois 29": {
+      "count": 10,
+      "last_kickoff": "2025-02-19 20:00:00+00:00"
+    },
+    "Struga": {
+      "count": 4,
+      "last_kickoff": "2024-07-17 15:00:00+00:00"
+    },
+    "Sturm Graz": {
+      "count": 16,
+      "last_kickoff": "2025-01-29 20:00:00+00:00"
+    },
+    "Sunderland": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Swift Hesperange": {
+      "count": 2,
+      "last_kickoff": "2023-07-19 18:00:00+00:00"
+    },
+    "TSC Backa Topola": {
+      "count": 10,
+      "last_kickoff": "2024-08-29 19:00:00+00:00"
+    },
+    "The New Saints": {
+      "count": 8,
+      "last_kickoff": "2024-08-13 17:30:00+00:00"
+    },
+    "Tottenham": {
+      "count": 81,
+      "last_kickoff": "2025-05-04 13:00:00+00:00"
+    },
+    "Toulouse": {
+      "count": 8,
+      "last_kickoff": "2024-02-22 17:45:00+00:00"
+    },
+    "Trabzonspor": {
+      "count": 68,
+      "last_kickoff": "2025-04-19 13:00:00+00:00"
+    },
+    "Tre Penne": {
+      "count": 1,
+      "last_kickoff": "2023-06-27 19:00:00+00:00"
+    },
+    "Twente": {
+      "count": 12,
+      "last_kickoff": "2025-02-20 17:45:00+00:00"
+    },
+    "UE Santa Coloma": {
+      "count": 6,
+      "last_kickoff": "2024-08-14 16:00:00+00:00"
+    },
+    "Union Berlin": {
+      "count": 6,
+      "last_kickoff": "2023-12-12 20:00:00+00:00"
+    },
+    "Union St. Gilloise": {
+      "count": 20,
+      "last_kickoff": "2025-02-20 20:00:00+00:00"
+    },
+    "Utrecht": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Valmiera / BSS": {
+      "count": 2,
+      "last_kickoff": "2023-07-19 15:00:00+00:00"
+    },
+    "Vasco DA Gama": {
+      "count": 72,
+      "last_kickoff": "2025-04-27 21:30:00+00:00"
+    },
+    "VfB Stuttgart": {
+      "count": 8,
+      "last_kickoff": "2025-01-29 20:00:00+00:00"
+    },
+    "Vikingur Gota": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Vikingur Reykjavik": {
+      "count": 2,
+      "last_kickoff": "2024-07-16 19:00:00+00:00"
+    },
+    "Villarreal": {
+      "count": 8,
+      "last_kickoff": "2024-03-14 17:45:00+00:00"
+    },
+    "Virtus": {
+      "count": 2,
+      "last_kickoff": "2024-07-16 17:30:00+00:00"
+    },
+    "Vitoria": {
+      "count": 39,
+      "last_kickoff": "2025-05-03 21:30:00+00:00"
+    },
+    "Vojvodina": {
+      "count": 2,
+      "last_kickoff": "2024-08-01 18:00:00+00:00"
+    },
+    "West Ham": {
+      "count": 78,
+      "last_kickoff": "2025-05-04 13:00:00+00:00"
+    },
+    "Wisla Krakow": {
+      "count": 4,
+      "last_kickoff": "2024-08-01 18:30:00+00:00"
+    },
+    "Wolfsberger AC": {
+      "count": 0,
+      "last_kickoff": null
+    },
+    "Wolves": {
+      "count": 69,
+      "last_kickoff": "2025-04-26 14:00:00+00:00"
+    },
+    "Zira": {
+      "count": 2,
+      "last_kickoff": "2024-07-18 16:00:00+00:00"
+    },
+    "Zorya Luhansk": {
+      "count": 2,
+      "last_kickoff": "2023-08-31 17:00:00+00:00"
+    },
+    "Zrinjski": {
+      "count": 8,
+      "last_kickoff": "2023-08-31 19:00:00+00:00"
+    },
+    "\u0130stanbulspor": {
+      "count": 38,
+      "last_kickoff": "2024-05-26 16:00:00+00:00"
+    }
+  },
+  "weights": "0b10b74ad3c4abdc03cbcc62a669030e7fe18f8c748c03912dfffd4a3e731f29"
+}

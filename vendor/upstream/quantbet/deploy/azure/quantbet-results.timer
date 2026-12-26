@@ -1,0 +1,7 @@
+[Unit]
+Description=Update finished scores independently of odds collection
+[Timer]
+OnCalendar=*-*-* 04,10,16,22:30:00 UTC
+Persistent=yes
+[Install]
+WantedBy=timers.target

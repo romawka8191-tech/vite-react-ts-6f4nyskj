@@ -1,0 +1,7 @@
+{
+  "mode": "seasons",
+  "leagues": ["NBA", "NFL", "NHL", "MLB"],
+  "seasons": ["2024-2025", "2024"],
+  "markets": ["moneyline", "spread", "total"],
+  "oddsFormat": "american"
+}
