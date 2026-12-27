@@ -53,7 +53,7 @@ def build_agent_team(sources, engine_results, data_status, master_model=None, sp
             "sourceProbe": source.get("status"), "testStatus": source.get("testStatus"),
             "integrationStatus": source.get("integrationStatus"),
             "output": output, "limitations": [limitation],
-            "executionEnabled": False, "realMoneyExecution": False,
+            "executionStatus": "not_integrated",
         }
     counts = {}
     for agent in agents.values():
@@ -69,7 +69,7 @@ def build_agent_team(sources, engine_results, data_status, master_model=None, sp
         "model": "Quantum Master Model",
         "reason": (master_model or {}).get("limitations", ["No validated ensemble output yet."])[0],
         "nextGate": "expand_independent_forecast_overlap_and_pass_out_of_sample_promotion_gate",
-        "executionEnabled": False, "realMoneyExecution": False,
+        "executionStatus": "not_integrated",
     }
     return {"agents": agents, "coordinator": coordinator,
-            "paperOnly": True, "realMoneyExecution": False}
+            "executionStatus": "not_integrated"}
