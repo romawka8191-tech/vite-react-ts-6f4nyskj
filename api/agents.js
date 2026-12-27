@@ -99,7 +99,11 @@ async function loadRunnerTelemetry(){
   const response=await fetch(RUNNER_REPORT_URL,{headers:{"User-Agent":"Quantum-Betting-Analytics/1.0","Cache-Control":"no-cache"}});
   if(!response.ok)return null;
   const report=await response.json();
-  if(report.schemaVersion!=="1.0"||!runnerVersionSupported(report.runnerVersion)||report.mode!=="paper_research_only"||report.executionEnabled!==false||report.realMoneyExecution!==false)return null;
+  const validMode=report.mode==="paper_research_only"||report.mode==="live_execution";
+  const validExecutionFlags=typeof report.executionEnabled==="boolean"&&typeof report.realMoneyExecution==="boolean"&&
+   (report.mode==="live_execution"?report.executionEnabled===true&&report.realMoneyExecution===true:
+    report.mode==="paper_research_only"&&report.executionEnabled===false&&report.realMoneyExecution===false);
+  if(report.schemaVersion!=="1.0"||!runnerVersionSupported(report.runnerVersion)||!validMode||!validExecutionFlags)return null;
   const bus=report.agentBus||null;
   const registry=report.researchRegistry||null;
   return {
