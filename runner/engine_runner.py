@@ -798,7 +798,7 @@ def main():
             "costs":COSTS,"sources":[],"data":{"status":"not_loaded"},"forecastComparison":{},"strategies":{},
             "warnings":["These are open-source research projects, not eight proven profitable systems.",
                         "Source compilation is not the same as a successful QBA integration or a profitable backtest.",
-                        Execution adapter is not integrated; this research runner does not submit orders."]}
+                        "Execution adapter is not integrated; this research runner does not submit orders.""]}
     print(json.dumps({"progress":"runner_started","runAt":report["runAt"],"manifestSources":len(MANIFEST.get("sources",[]))}),flush=True)
     report["researchRegistry"]=build_research_registry()
     report["sources"]=source_checkout_probe()
