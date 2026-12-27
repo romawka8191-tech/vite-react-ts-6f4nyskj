@@ -54,7 +54,9 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(model["train"]["matchedForecasts"],1)
         self.assertEqual(model["train"]["blend"]["n"],1)
         self.assertEqual(model["train"]["footInsightsBaseline"]["n"],1)
-        self.assertEqual(model["executionStatus"], "not_integrated")
+        self.assertTrue(model["paperOnly"])
+        self.assertFalse(model["executionEnabled"])
+        self.assertFalse(model["realMoneyExecution"])
         self.assertIn("verified timezone-aware pre-kickoff bookmaker prices are unavailable", model["promotionGate"]["reasons"])
 
     def test_eight_engine_agents_are_independent_and_execution_is_reported_separately(self):
@@ -65,8 +67,12 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(team["agents"]["smart_odds"]["status"],"executed")
         self.assertEqual(team["agents"]["sportsdata_agents"]["status"],"unavailable")
         self.assertEqual(team["coordinator"]["aggregationStatus"],"not_started")
-        self.assertEqual(team["executionStatus"], "not_integrated")
-        self.assertEqual(team["agents"]["smart_odds"]["executionStatus"], "not_integrated")
+        self.assertTrue(team["paperOnly"])
+        self.assertFalse(team["executionEnabled"])
+        self.assertFalse(team["realMoneyExecution"])
+        self.assertTrue(team["agents"]["smart_odds"]["paperOnly"])
+        self.assertFalse(team["agents"]["smart_odds"]["executionEnabled"])
+        self.assertFalse(team["agents"]["smart_odds"]["realMoneyExecution"])
 
     def test_deduplicates_repeated_fixture_predictions_using_latest_pre_kickoff_snapshot(self):
         from datetime import datetime, timezone
@@ -269,10 +275,11 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(m["bets"],0)
         self.assertIsNone(m["roi"])
 
-    def test_result_contract_reports_execution_separately(self):
-        self.assertEqual(mod.MANIFEST.get("mode"), "research")
-        self.assertEqual(mod.MANIFEST.get("executionStatus"), "not_integrated")
-        self.assertNotIn("realMoneyExecution", mod.MANIFEST)
+    def test_result_contract_is_paper_only(self):
+        self.assertEqual(mod.MANIFEST.get("mode"), "paper_research_only")
+        self.assertTrue(mod.MANIFEST.get("paperOnly"))
+        self.assertFalse(mod.MANIFEST.get("executionEnabled"))
+        self.assertFalse(mod.MANIFEST.get("realMoneyExecution"))
         self.assertEqual(mod.COSTS["stake"],1.0)
 
     def test_full_neural_engines_are_enabled(self):

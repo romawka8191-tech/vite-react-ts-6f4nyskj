@@ -126,8 +126,10 @@ jobs:
           import json
           p=json.load(open("report/latest.json",encoding="utf-8"))
           assert p.get("schemaVersion") == "1.0"
-          assert p.get("mode") in ("research", "live_execution")
-          assert p.get("executionStatus") in ("not_integrated", "not_authorized", "enabled", "unavailable")
+          assert p.get("mode") == "paper_research_only"
+          assert p.get("paperOnly") is True
+          assert p.get("executionEnabled") is False
+          assert p.get("realMoneyExecution") is False
           PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
