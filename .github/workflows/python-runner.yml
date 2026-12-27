@@ -234,7 +234,7 @@ jobs:
               "roi": None,
               "roiBets": 0,
               "paperOnly": True,
-              "realMoneyExecution": False,
+              "executionStatus": "not_integrated",
               "lastSuccessfulExportSummary": {
                   "runId": 51270229996,
                   "completedAt": "2026-12-23T06:59:48Z",
