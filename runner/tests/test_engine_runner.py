@@ -54,11 +54,10 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(model["train"]["matchedForecasts"],1)
         self.assertEqual(model["train"]["blend"]["n"],1)
         self.assertEqual(model["train"]["footInsightsBaseline"]["n"],1)
-        self.assertFalse(model["realMoneyExecution"])
-        self.assertFalse(model["executionEnabled"])
+        self.assertEqual(model["executionStatus"], "not_integrated")
         self.assertIn("verified timezone-aware pre-kickoff bookmaker prices are unavailable", model["promotionGate"]["reasons"])
 
-    def test_eight_engine_agents_are_independent_and_paper_only(self):
+    def test_eight_engine_agents_are_independent_and_execution_is_reported_separately(self):
         from agent_team import build_agent_team, AGENT_SPECS
         self.assertEqual(len(AGENT_SPECS),8)
         sources=[{"id":"smart_odds","repository":"sparegk/smart-odds","commit":"abc","status":"source_checkout_compiled","integrationStatus":"native_library_executed_on_qba_fixtures"}]
@@ -66,8 +65,8 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(team["agents"]["smart_odds"]["status"],"executed")
         self.assertEqual(team["agents"]["sportsdata_agents"]["status"],"unavailable")
         self.assertEqual(team["coordinator"]["aggregationStatus"],"not_started")
-        self.assertFalse(team["realMoneyExecution"])
-        self.assertFalse(team["coordinator"]["executionEnabled"])
+        self.assertEqual(team["executionStatus"], "not_integrated")
+        self.assertEqual(team["agents"]["smart_odds"]["executionStatus"], "not_integrated")
 
     def test_deduplicates_repeated_fixture_predictions_using_latest_pre_kickoff_snapshot(self):
         from datetime import datetime, timezone
@@ -270,8 +269,10 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(m["bets"],0)
         self.assertIsNone(m["roi"])
 
-    def test_result_contract_is_paper_only(self):
-        self.assertFalse(mod.MANIFEST.get("realMoneyExecution",False))
+    def test_result_contract_reports_execution_separately(self):
+        self.assertEqual(mod.MANIFEST.get("mode"), "research")
+        self.assertEqual(mod.MANIFEST.get("executionStatus"), "not_integrated")
+        self.assertNotIn("realMoneyExecution", mod.MANIFEST)
         self.assertEqual(mod.COSTS["stake"],1.0)
 
     def test_full_neural_engines_are_enabled(self):
