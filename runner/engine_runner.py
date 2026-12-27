@@ -1065,7 +1065,7 @@ def main():
                 "passed": sum(1 for gate in promotion_results if gate.get("eligible") is True),
             },
             "shield_safety_gate": {
-                **report.get("shield", {"status": "blocked", "executionEnabled": False, "realMoneyExecution": False}),
+                **report.get("shield", {"status": "blocked", "executionStatus": "not_authorized"}),
                 "dependsOn": ["pipeline:promotion_gates"],
             },
         },
