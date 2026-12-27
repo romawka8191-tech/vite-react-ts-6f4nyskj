@@ -2,6 +2,7 @@
   "runnerVersion": "0.3.0",
   "schedule": "0 */6 * * *",
   "mode": "paper_research_only",
+  "paperOnly": true,
   "executionEnabled": false,
   "realMoneyExecution": false,
   "sources": [
