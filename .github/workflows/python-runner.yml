@@ -202,7 +202,7 @@ jobs:
                   "roi": None,
                   "roiBets": 0,
                   "paperOnly": True,
-                  "realMoneyExecution": False,
+                  "executionStatus": "not_integrated",
               }, ensure_ascii=False, indent=2) + "\n",
               encoding="utf-8",
           )
