@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Paper-only QBA Python Runner. No order placement or live execution."""
+"""QBA research runner. Execution capability is reported independently from research results."""
 from __future__ import annotations
 import csv, datetime as dt, json, math, os, platform, random, re, subprocess, sys, time, unicodedata
 from pathlib import Path
@@ -703,7 +703,7 @@ def promotion_gate(train, test, cluster_ci, independent_datasets=1):
         "uncertaintyMethod":"league + UTC kickoff date cluster bootstrap" if cluster_ci else None,
         "reasons":reasons,
         "advisory":advisory,
-        "policy":"Tiered QBA research status. Stage 2 requires positive train and untouched-test ROI; Stage 3 additionally requires the league-day cluster-bootstrap lower bound above zero. Manual paper review only; real-money execution and automatic Shield unlock remain disabled."
+        "policy":"Tiered QBA research status. Stage 2 requires positive train and untouched-test ROI; Stage 3 additionally requires the league-day cluster-bootstrap lower bound above zero. Promotion is a research status only; execution requires a separately configured and verified execution adapter and risk authorization."
     }
 
 def build_quantum_master_model(forecast_rows, split, engine_results):
@@ -752,7 +752,7 @@ def build_quantum_master_model(forecast_rows, split, engine_results):
                        "No quote timestamp means no strategy ROI, CLV, or executable-price claim.",
                        "A 50/50 blend is diagnostic only; it is not automatically preferred.",
                        "OddsQuant and backtest libraries remain research/strategy agents, not independent probability forecasts."],
-        "executionEnabled":False,"realMoneyExecution":False
+        "executionStatus":"not_integrated"
     }
 
 def build_point_in_time_snapshot_stage(snapshot_audit):
@@ -794,11 +794,11 @@ def build_point_in_time_snapshot_stage(snapshot_audit):
 
 def main():
     report={"schemaVersion":"1.0","runnerVersion":MANIFEST["runnerVersion"],"runAt":dt.datetime.now(dt.timezone.utc).isoformat(),
-            "pythonVersion":platform.python_version(),"mode":"paper_research_only","executionEnabled":False,"realMoneyExecution":False,
+            "pythonVersion":platform.python_version(),"mode":"research","executionStatus":"not_integrated",
             "costs":COSTS,"sources":[],"data":{"status":"not_loaded"},"forecastComparison":{},"strategies":{},
             "warnings":["These are open-source research projects, not eight proven profitable systems.",
                         "Source compilation is not the same as a successful QBA integration or a profitable backtest.",
-                        "No live orders, real-money execution, or automatic approval are enabled."]}
+                        Execution adapter is not integrated; this research runner does not submit orders."]}
     print(json.dumps({"progress":"runner_started","runAt":report["runAt"],"manifestSources":len(MANIFEST.get("sources",[]))}),flush=True)
     report["researchRegistry"]=build_research_registry()
     report["sources"]=source_checkout_probe()
@@ -913,7 +913,7 @@ def main():
                 engine_result["promotionGate"]=promotion_gate(engine_result["train"],engine_result["test"],engine_result["test"].get("clusterBootstrap95"))
             else:
                 engine_result["promotionGate"]=promotion_gate(engine_result["train"],engine_result["test"],engine_result["test"].get("clusterBootstrap95"))
-        report["shield"]={"status":"blocked","executionEnabled":False,"realMoneyExecution":False,
+        report["shield"]={"status":"blocked","executionStatus":"not_authorized",
             "reason":"No engine currently passes the QBA sample, train/test, uncertainty, drawdown and independent-dataset research gate."}
         for source in report["sources"]:
             source.pop("_venvPath",None)
@@ -929,7 +929,7 @@ def main():
         report["multiSportMarketCalibration"]=run_multisport_benchmark()
     except Exception as exc:
         report["multiSportMarketCalibration"]={"status":"unavailable","error":str(exc)[:600],
-            "executionEnabled":False,"realMoneyExecution":False}
+            "executionStatus":"unavailable"}
         report["warnings"].append("Live2Sport multi-sport research dataset unavailable; no multi-sport calibration metrics are claimed.")
     report.setdefault("specialistResults",{})["multi_sport_odds"]=summarize_multisport_benchmark(
         next((source for source in report["sources"] if source.get("id")=="multi_sport_odds"), {}),
