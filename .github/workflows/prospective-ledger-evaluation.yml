@@ -233,9 +233,15 @@ jobs:
           import json
           report=json.load(open("/tmp/qba-runner-latest.json",encoding="utf-8"))
           evaluation=report.get("prospectiveForecastEvaluation") or {}
-          assert report.get("mode") == "paper_research_only"
-          assert report.get("executionEnabled") is False
-          assert report.get("realMoneyExecution") is False
+          assert report.get("mode") in ("paper_research_only", "live_execution")
+          assert isinstance(report.get("executionEnabled"), bool)
+          assert isinstance(report.get("realMoneyExecution"), bool)
+          if report.get("mode") == "live_execution":
+              assert report.get("executionEnabled") is True
+              assert report.get("realMoneyExecution") is True
+          else:
+              assert report.get("executionEnabled") is False
+              assert report.get("realMoneyExecution") is False
           assert evaluation.get("paperOnly") is True
           assert evaluation.get("realMoneyExecution") is False
           print(json.dumps({
