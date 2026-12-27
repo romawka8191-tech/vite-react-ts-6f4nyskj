@@ -1,9 +1,8 @@
 {
   "runnerVersion": "0.3.0",
   "schedule": "0 */6 * * *",
-  "mode": "paper_research_only",
-  "executionEnabled": false,
-  "realMoneyExecution": false,
+  "mode": "research",
+  "executionStatus": "not_integrated",
   "sources": [
     {
       "id": "smart_odds",
