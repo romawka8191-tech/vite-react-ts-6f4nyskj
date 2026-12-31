@@ -114,6 +114,25 @@ class ProspectiveForecastTests(unittest.TestCase):
         report = mod.evaluate_forecast_ledgers([bad_hash], [], [])
         self.assertEqual(report["invalidForecastRecords"], 1)
 
+    def test_metrics_are_separated_by_model_version_and_exact_weight_hash(self):
+        baseline = {**forecast(event="base"), "modelVersion": "quantbet-frozen-baseline",
+                    "weightsSha256": mod.FROZEN_BASELINE_WEIGHTS_SHA256}
+        experimental = {**forecast(event="experiment"), "modelVersion": "quantbet-experimental-v1",
+                        "weightsSha256": "b" * 64}
+        report = mod.evaluate_forecast_ledgers(
+            [baseline, experimental], [],
+            [settlement(baseline, "home"), settlement(experimental, "away")],
+            bootstrap_iterations=2000,
+        )
+        self.assertTrue(report["pooledAcrossModelVersions"])
+        self.assertEqual(len(report["modelResults"]), 2)
+        by_version = {row["modelVersion"]: row for row in report["modelResults"]}
+        self.assertTrue(by_version["quantbet-frozen-baseline"]["isFrozenBaseline"])
+        self.assertFalse(by_version["quantbet-experimental-v1"]["isFrozenBaseline"])
+        self.assertEqual(by_version["quantbet-frozen-baseline"]["weightsSha256"],
+                         mod.FROZEN_BASELINE_WEIGHTS_SHA256)
+        self.assertEqual(by_version["quantbet-frozen-baseline"]["settledForecasts"], 1)
+        self.assertEqual(by_version["quantbet-experimental-v1"]["settledForecasts"], 1)
     def test_settlement_must_match_final_score_and_be_after_kickoff(self):
         f = forecast()
         bad = settlement(f, "away", score={"home": 2, "away": 1})
