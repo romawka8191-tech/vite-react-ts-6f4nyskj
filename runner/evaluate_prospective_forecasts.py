@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 WEIGHT_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+FROZEN_BASELINE_WEIGHTS_SHA256 = "7793f1ff115925238d5c97aaf5d8adb08491ba0af84582a5133649f280e17cf2"
 DEFAULT_COMMISSION_PCT = 2.0
 DEFAULT_SLIPPAGE_BPS = 50
 DEFAULT_BOOTSTRAPS = 2000
@@ -171,18 +172,34 @@ def evaluate_forecast_ledgers(
     pending = 0
     missing_prices = 0
     matched_settlements = 0
+    model_groups: dict[tuple[str, str], dict[str, Any]] = {}
+    for forecast in forecasts_by_key.values():
+        group_key = (str(forecast["modelVersion"]), str(forecast["weightsSha256"]))
+        group = model_groups.setdefault(group_key, {
+            "forecastRecords": 0, "settled": [], "roiRows": [],
+            "pendingForecasts": 0, "missingPrices": 0,
+        })
+        group["forecastRecords"] += 1
+
     for key, forecast in forecasts_by_key.items():
+        group_key = (str(forecast["modelVersion"]), str(forecast["weightsSha256"]))
+        group = model_groups[group_key]
         settlement = settlements_by_key.get(key)
         if settlement is None:
             pending += 1
+            group["pendingForecasts"] += 1
             continue
         matched_settlements += 1
         actual = settlement["outcome"]
         probs = forecast["probabilities"]
         brier = sum((probs[outcome] - (1.0 if outcome == actual else 0.0)) ** 2 for outcome in OUTCOMES)
         log_loss = -math.log(max(1e-15, min(1.0, probs[actual])))
-        base = {"cluster": _cluster_key(forecast), "brier": brier, "log_loss": log_loss}
+        base = {
+            "cluster": _cluster_key(forecast), "brier": brier, "log_loss": log_loss,
+            "modelVersion": group_key[0], "weightsSha256": group_key[1],
+        }
         scored.append(base)
+        group["settled"].append(base)
 
         chosen = max(OUTCOMES, key=lambda outcome: probs[outcome])
         published = parse_time(forecast["publishedAt"])
@@ -194,23 +211,53 @@ def evaluate_forecast_ledgers(
         ]
         if not eligible_prices:
             missing_prices += 1
+            group["missingPrices"] += 1
             continue
         best = max(eligible_prices, key=lambda q: float(q["decimalOdds"]))
         effective_odds = float(best["decimalOdds"]) * (1.0 - slippage_bps / 10000.0)
         if effective_odds <= 1:
             missing_prices += 1
+            group["missingPrices"] += 1
             continue
         stake = 1.0
         won = chosen == actual
         gross = stake * (effective_odds - 1.0) if won else -stake
         pnl = gross * (1.0 - commission_pct / 100.0) if won else gross
-        roi_rows.append({**base, "stake": stake, "pnl": pnl, "odds": float(best["decimalOdds"]), "chosen": chosen, "won": won})
+        roi_row = {**base, "stake": stake, "pnl": pnl, "odds": float(best["decimalOdds"]), "chosen": chosen, "won": won}
+        roi_rows.append(roi_row)
+        group["roiRows"].append(roi_row)
 
     total_stake = sum(row["stake"] for row in roi_rows)
     total_pnl = sum(row["pnl"] for row in roi_rows)
+    model_results = []
+    for (model_version, weights_sha), group in sorted(model_groups.items()):
+        group_scored = group["settled"]
+        group_roi = group["roiRows"]
+        group_stake = sum(row["stake"] for row in group_roi)
+        group_pnl = sum(row["pnl"] for row in group_roi)
+        model_results.append({
+            "modelVersion": model_version,
+            "weightsSha256": weights_sha,
+            "isFrozenBaseline": weights_sha == FROZEN_BASELINE_WEIGHTS_SHA256,
+            "forecastRecords": group["forecastRecords"],
+            "settledForecasts": len(group_scored),
+            "pendingForecasts": group["pendingForecasts"],
+            "brier": sum(row["brier"] for row in group_scored) / len(group_scored) if group_scored else None,
+            "logLoss": sum(row["log_loss"] for row in group_scored) / len(group_scored) if group_scored else None,
+            "brierClusterBootstrap95": cluster_bootstrap(group_scored, "brier", bootstrap_iterations, seed) if group_scored else None,
+            "logLossClusterBootstrap95": cluster_bootstrap(group_scored, "log_loss", bootstrap_iterations, seed) if group_scored else None,
+            "roi": group_pnl / group_stake if group_stake else None,
+            "roiBets": len(group_roi),
+            "roiMissingVerifiedPreKickoffPrices": group["missingPrices"],
+            "roiClusterBootstrap95": cluster_bootstrap(group_roi, "roi", bootstrap_iterations, seed) if group_roi else None,
+        })
     return {
         "status": "evaluated" if scored else "waiting_for_settled_forecasts",
         "modelVersions": sorted({key[1] for key in forecasts_by_key}),
+        "weightsSha256": sorted({str(row["weightsSha256"]) for row in forecasts_by_key.values()}),
+        "frozenBaselineWeightsSha256": FROZEN_BASELINE_WEIGHTS_SHA256,
+        "modelResults": model_results,
+        "pooledAcrossModelVersions": len(model_groups) > 1,
         "forecastRecords": len(forecasts),
         "validProspectiveForecasts": len(forecasts_by_key),
         "invalidForecastRecords": invalid_forecasts,
