@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canScout, canCollectResults, MAX_SCOUT_SPORTS_PER_RUN } from "../lib/scout-quota.js";
+import { canScout, canCollectResults, MAX_SCOUT_SPORTS_PER_RUN, isQuotaLimitError } from "../lib/scout-quota.js";
 
 test("Scout stops at eight requests while ResultCollector retains four", () => {
   assert.equal(canScout({ daily: { calls: 7 } }), true);
@@ -18,4 +18,10 @@ test("low remaining quota pauses Scout but does not block result collection", ()
 
 test("Scout scans one sport per scheduled run to spread its daily allowance", () => {
   assert.equal(MAX_SCOUT_SPORTS_PER_RUN, 1);
+});
+
+test("provider quota errors pause future Scout scans independently of local counters", () => {
+  assert.equal(isQuotaLimitError(new Error("Usage quota has been reached. See usage plans")), true);
+  assert.equal(isQuotaLimitError(new Error("HTTP 429: Too Many Requests")), true);
+  assert.equal(isQuotaLimitError(new Error("network timeout")), false);
 });
