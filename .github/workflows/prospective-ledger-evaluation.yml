@@ -64,6 +64,8 @@ jobs:
       # Run on explicit dispatch, scheduled refresh, or the tagged paper refresh commit.
       # Each cycle may scan up to four markets, capped by the daily API budget.
       - name: Refresh paper-only Scout and ForecastRegistrar
+        id: refresh
+        continue-on-error: true
         if: steps.storage.outputs.available == 'true' && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || contains(github.event.head_commit.message, '[qba-paper-refresh]'))
         run: |
           set -euo pipefail
@@ -94,6 +96,15 @@ jobs:
           }, ensure_ascii=False))
           assert payload.get("state",{}).get("lastRun",{}).get("status") in ("completed","paused_quota")
           PY
+
+      - name: Report Scout refresh failure without blocking prospective ledger evaluation
+        if: steps.refresh.outcome == 'failure'
+        run: |
+          echo "::warning::Scout/ForecastRegistrar refresh failed; continuing with the immutable prospective ledgers so completed forecasts can still be scored."
+          {
+            echo "### Scout refresh"
+            echo "The latest Scout refresh failed. Prospective-ledger export and scoring will still run against the existing immutable records."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Export and score the independent prospective ledger
         if: steps.storage.outputs.available == 'true'
