@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { registerIndependentForecasts } from "../lib/forecast-journal.js";
 import { buildCachedForecastInputs } from "../lib/cached-forecast-inputs.js";
 import { chooseScoutSport } from "../lib/scout-priority.js";
-import { canScout, canCollectResults, MAX_SCOUT_SPORTS_PER_RUN } from "../lib/scout-quota.js";
+import { canScout, canCollectResults, MAX_SCOUT_SPORTS_PER_RUN, isQuotaLimitError } from "../lib/scout-quota.js";
 import { fetchLatestOpenMatchdaySnapshot, mergeForecastEvents, linkCachedQuotesToForecastEvents } from "../lib/open-matchday.js";
 import { exportLedgerPage, isAuthorizedLedgerExport } from "../lib/forecast-export.js";
 import { isAuthorizedGitHubActionsOidc } from "../lib/github-actions-oidc.js";
@@ -365,7 +365,10 @@ async function execute(trigger){
      }catch(error){
       const message=String(error?.message||error);
       scoutErrors.push({sport:sport.title,error:message});
-      if(s.daily.calls>=8||s.daily.calls>=DAILY_CAP||/429|quota|rate.?limit|limit/i.test(message))break;
+      // Provider quotas can be exhausted independently of the local daily counter.
+      // Persist the pause so scheduled runs do not repeatedly hit an exhausted account.
+      if(isQuotaLimitError(error))s.quotaStop=true;
+      if(s.daily.calls>=8||s.daily.calls>=DAILY_CAP||s.quotaStop)break;
      }
     }
     run.scannedSports=scannedSports;
