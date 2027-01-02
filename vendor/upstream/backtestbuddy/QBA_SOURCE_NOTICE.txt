@@ -1,0 +1,4 @@
+Upstream: https://github.com/Pacman1984/backtestbuddy
+Pinned commit: 93174449efd5f86aa4553d36a622626dd66d206c
+Declared license: MIT
+Original license file retained where present.

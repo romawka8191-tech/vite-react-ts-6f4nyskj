@@ -1,0 +1,302 @@
+{
+  "title": "NBA, NFL, MLB & NHL Odds",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "mode": {
+      "title": "What to scrape",
+      "type": "string",
+      "editor": "select",
+      "description": "Recent games: every league of the chosen sports from up to 7 days back to 7 days ahead (upcoming games with current odds). Full seasons: complete seasons of the leagues you list below, odds history back to 2009 — add the leagues in the 'Full seasons' section.",
+      "enum": [
+        "recent",
+        "seasons"
+      ],
+      "enumTitles": [
+        "Recent games (7 days back to 7 days ahead)",
+        "Full seasons (history back to 2009)"
+      ],
+      "default": "recent",
+      "prefill": "recent"
+    },
+    "statuses": {
+      "title": "Game status",
+      "type": "array",
+      "editor": "select",
+      "description": "Finished includes games decided in overtime, extra innings or a shoot-out.",
+      "items": {
+        "type": "string",
+        "enum": [
+          "finished",
+          "scheduled",
+          "live",
+          "other"
+        ],
+        "enumTitles": [
+          "Finished",
+          "Scheduled",
+          "Live",
+          "Postponed / cancelled"
+        ]
+      },
+      "default": [
+        "finished",
+        "scheduled"
+      ],
+      "prefill": [
+        "finished"
+      ]
+    },
+    "seasonTypes": {
+      "title": "Season types",
+      "type": "array",
+      "editor": "select",
+      "description": "Regular season, postseason (play-offs, play-in, wild card, bowls, Final Four), preseason and all-star games.",
+      "items": {
+        "type": "string",
+        "enum": [
+          "regular",
+          "postseason",
+          "preseason",
+          "allstar"
+        ],
+        "enumTitles": [
+          "Regular season",
+          "Postseason",
+          "Preseason",
+          "All-star"
+        ]
+      },
+      "default": [
+        "regular",
+        "postseason"
+      ]
+    },
+    "sports": {
+      "title": "Sports",
+      "type": "array",
+      "editor": "select",
+      "sectionCaption": "Recent games",
+      "sectionDescription": "Used when 'What to scrape' is Recent games.",
+      "description": "Every league of these sports: NBA, WNBA, NCAA, EuroLeague …; NFL, NCAA, CFL …; NHL, KHL, AHL, SHL …; MLB, NPB, KBO …",
+      "items": {
+        "type": "string",
+        "enum": [
+          "basketball",
+          "americanFootball",
+          "hockey",
+          "baseball"
+        ],
+        "enumTitles": [
+          "Basketball",
+          "American football",
+          "Ice hockey",
+          "Baseball"
+        ]
+      },
+      "default": [
+        "basketball",
+        "americanFootball",
+        "hockey",
+        "baseball"
+      ],
+      "prefill": [
+        "basketball",
+        "americanFootball",
+        "hockey",
+        "baseball"
+      ]
+    },
+    "daysBack": {
+      "title": "Days back",
+      "type": "integer",
+      "editor": "number",
+      "minimum": 0,
+      "description": "How many past days to include (0 = today only). Up to 7. Values above 7 are clamped to 7.",
+      "default": 1,
+      "prefill": 1
+    },
+    "daysAhead": {
+      "title": "Days ahead",
+      "type": "integer",
+      "editor": "number",
+      "minimum": 0,
+      "description": "How many upcoming days to include. Up to 7. Upcoming games carry the current prices instead of closing lines. Values above 7 are clamped to 7.",
+      "default": 0,
+      "prefill": 0
+    },
+    "countries": {
+      "title": "Countries",
+      "type": "array",
+      "editor": "stringList",
+      "description": "Optional. Country names as shown on Flashscore, e.g. USA, Canada, Spain, Japan, Europe (EuroLeague). Leave empty for every country."
+    },
+    "competitions": {
+      "title": "Competitions",
+      "type": "array",
+      "editor": "stringList",
+      "description": "Optional. 'Country: Competition' as shown on Flashscore, e.g. 'USA: NBA', 'USA: NFL', 'USA: NCAA', 'Europe: Euroleague'. Stages (play-offs, preseason) are included automatically."
+    },
+    "includeWomen": {
+      "title": "Include women's leagues",
+      "type": "boolean",
+      "description": "WNBA and other women's competitions.",
+      "default": true
+    },
+    "includeYouth": {
+      "title": "Include youth leagues",
+      "type": "boolean",
+      "description": "U18–U23, junior and academy competitions.",
+      "default": true
+    },
+    "leagues": {
+      "title": "Leagues",
+      "type": "array",
+      "editor": "stringList",
+      "sectionCaption": "Full seasons (history)",
+      "sectionDescription": "Used when 'What to scrape' is Full seasons.",
+      "description": "Short names NBA, NFL, MLB, NHL, WNBA, NCAAB, NCAAF, EuroLeague, KHL, AHL, CFL, NPB, KBO — or 'Sport: Country: League' as shown on Flashscore (e.g. 'Basketball: Spain: ACB', 'Hockey: Sweden: SHL'), or the league's Flashscore URL.",
+      "prefill": [
+        "NBA"
+      ]
+    },
+    "seasons": {
+      "title": "Seasons",
+      "type": "array",
+      "editor": "stringList",
+      "description": "Optional. 2024-2025 for NBA/NHL/NFL-style seasons (for the NFL, 2024 also works), 2024 for MLB and other calendar-year leagues. Leave empty to use 'Last seasons'.",
+      "prefill": [
+        "2024-2025"
+      ]
+    },
+    "lastSeasons": {
+      "title": "Last seasons",
+      "type": "integer",
+      "editor": "number",
+      "minimum": 1,
+      "description": "Used when Seasons is empty: the current season (games played so far) plus this many minus one before it; seasons that have not started are skipped.",
+      "default": 1
+    },
+    "markets": {
+      "title": "Betting markets",
+      "type": "array",
+      "editor": "select",
+      "sectionCaption": "Odds and data",
+      "description": "Moneyline, spread and total include overtime / extra innings (as US books settle them). 3-way is on regulation time. The moneyline is always included — it shows which bookmakers priced the game.",
+      "items": {
+        "type": "string",
+        "enum": [
+          "moneyline",
+          "spread",
+          "total",
+          "threeWay"
+        ],
+        "enumTitles": [
+          "Moneyline",
+          "Spread (point spread, run line, puck line)",
+          "Total (over/under)",
+          "3-way (regulation time)"
+        ]
+      },
+      "default": [
+        "moneyline",
+        "spread",
+        "total"
+      ],
+      "prefill": [
+        "moneyline",
+        "spread",
+        "total"
+      ]
+    },
+    "spreadLines": {
+      "title": "Spread lines",
+      "type": "string",
+      "editor": "select",
+      "enum": [
+        "main",
+        "all"
+      ],
+      "enumTitles": [
+        "Each bookmaker's main line",
+        "All lines (alternate spreads)"
+      ],
+      "default": "main",
+      "description": "The consensus always reports the market's main line at the open and at the close."
+    },
+    "totalLines": {
+      "title": "Total lines",
+      "type": "string",
+      "editor": "select",
+      "enum": [
+        "main",
+        "all"
+      ],
+      "enumTitles": [
+        "Each bookmaker's main line",
+        "All lines (alternate totals)"
+      ],
+      "default": "main",
+      "description": "The consensus always reports the market's main line at the open and at the close."
+    },
+    "oddsFormat": {
+      "title": "Odds format",
+      "type": "string",
+      "editor": "select",
+      "enum": [
+        "decimal",
+        "american"
+      ],
+      "enumTitles": [
+        "Decimal (1.91)",
+        "American (-110)"
+      ],
+      "default": "decimal",
+      "prefill": "american",
+      "description": "Format of every price in the output. Probabilities are always 0–1."
+    },
+    "bookmakers": {
+      "title": "Only these bookmakers",
+      "type": "array",
+      "editor": "stringList",
+      "description": "Optional. Names or parts of names, e.g. DraftKings, FanDuel, BetMGM, bet365. Leave empty for all available (up to 42)."
+    },
+    "includeOdds": {
+      "title": "Include odds",
+      "type": "boolean",
+      "default": true,
+      "description": "Opening and latest (closing) odds per bookmaker plus the no-vig consensus."
+    },
+    "onlyWithOdds": {
+      "title": "Skip games without odds",
+      "type": "boolean",
+      "default": true,
+      "description": "Do not save (and do not pay for) games that no bookmaker priced — mostly minor and youth leagues."
+    },
+    "includeStats": {
+      "title": "Include team statistics",
+      "type": "boolean",
+      "default": true,
+      "description": "Box-score team statistics where available: field goals, rebounds, turnovers; shots, power plays, faceoffs; hits, errors, home runs; yards, turnovers …"
+    },
+    "maxGames": {
+      "title": "Max games",
+      "type": "integer",
+      "editor": "number",
+      "minimum": 0,
+      "default": 0,
+      "prefill": 30,
+      "description": "Stop after saving this many games (0 = no limit). A full NBA season is ~1,300 games, MLB ~2,500."
+    },
+    "concurrency": {
+      "title": "Parallel requests",
+      "type": "integer",
+      "editor": "number",
+      "minimum": 1,
+      "default": 16,
+      "sectionCaption": "Advanced",
+      "description": "Advanced. Higher is faster; the default is safe."
+    }
+  },
+  "required": []
+}

@@ -1,0 +1,4 @@
+Upstream: https://github.com/jordantete/OddsHarvester
+Pinned commit: 9ce345646026a0c1f0fd2d71f4b2396c4b107aca
+Declared license: MIT
+Original license file retained where present.

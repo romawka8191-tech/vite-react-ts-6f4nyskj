@@ -1,0 +1,4 @@
+Upstream: https://github.com/R1ch1k/betting-backtester
+Pinned commit: a941b246630819bf1c9fa2bb7285d9846440ef62
+Declared license: MIT
+Original license file retained where present.

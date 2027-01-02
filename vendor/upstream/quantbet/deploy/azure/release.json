@@ -1,0 +1,87 @@
+{
+  "artifacts": {
+    "deploy/azure/install.sh": "e0cec41a51d4bfbafccec31ad56ffff266e16111225ad8960497031cdcd8027b",
+    "models/epl-shadow-20261109/manifest.json": "49309b97768c4113b2d5d3e81617ceed52aa300360dbeae9354a835b9f3f63b5",
+    "models/epl-shadow-20261109/poisson.json": "bd72a93a9cd6f7f0390b0c9bb04fb9f06e0f674db1a2ab297a40f8cfbd3ff5dc",
+    "models/epl-shadow-20261109/runtime.json.gz": "6cbad3e2b9752b51253852721127646f3aa253f6325a7374f3194c51fea7c7d8",
+    "models/frozen-v2-runtime.json.gz": "ff5e87efc1bca9ef8ee2a38bccf1e097ea7012eae9cae0ed35cdc7bcefd319fd",
+    "models/mappings.json": "3dae26990a2dd7f9d1e1949c4dc0a4af3f68a648ccb45453e6e5731d24fb7778",
+    "models/soccer_model_full.pth": "0b10b74ad3c4abdc03cbcc62a669030e7fe18f8c748c03912dfffd4a3e731f29"
+  },
+  "contract": {
+    "continuous": [
+      "home_points",
+      "away_points",
+      "home_mean_gd",
+      "away_mean_gd",
+      "home_importance",
+      "away_importance"
+    ],
+    "gates": "ifgo",
+    "gd_clip": 4,
+    "hidden": 16,
+    "importance": 0.5,
+    "outcomes": [
+      "home",
+      "draw",
+      "away"
+    ],
+    "sequence": [
+      5,
+      4
+    ],
+    "version": 1
+  },
+  "files": {
+    "deploy/azure/quantbet-learn.service": "7005f25ee230e6dca44c3ca475c6542e44195ca0edd5ee241b855afad9dc2897",
+    "deploy/azure/quantbet-learn.timer": "9a2d4c6ca31cdb3901c74dfc8bbf82095c983bfdeb2eac0171e456d9a1dfd852",
+    "deploy/azure/quantbet-paper.service": "5a044f9f8113d2f84b98b9ee713d97551b990efc11ae191db1c83febe900a1d0",
+    "deploy/azure/quantbet-paper.timer": "8d95c3b09a214fbde7a43051a356bf656580f7c5f36952644f07dc44da1fa999",
+    "deploy/azure/quantbet-results.service": "3a0b7c7daeba3bace9ae30fb243d6c579e608855a70dd3f3f85bc188a7b2ec8f",
+    "deploy/azure/quantbet-results.timer": "8150fc3a347b1b8e01935b214469a8c657a981f46e56f8a9ca204cc7e16e672b",
+    "deploy/azure/read-projection.sql": "0f5c92727142b214ac3826cae190c23b0491b12d7477a1be72ffc6269b321566",
+    "deploy/azure/source.sql": "9501ce9a6241d464a620cd8acf3ea3b284ee47d3e66b0dd98d320eeca31e90fe",
+    "models/frozen-support.json": "8441ea8b4ad74fbe5b376f52e76ab467b3e39d0c754a76212548d2faeaf7173b",
+    "quantbet/__init__.py": "e31f4fc71fdc8e68d43837101ff86da954f2e3bc58f6045eeafcf8bcecc70769",
+    "quantbet/__main__.py": "6d8b7d7846a845059d7a3107143f11131f63c5511d669b44085b15ec5e3d2279",
+    "quantbet/api_client.py": "2659ca538bd718f7d6e4f5748b5d0d9257faffbe618963914d05e7e931ebf319",
+    "quantbet/backtest.py": "16893cd183ab3dcb3aa43380385ada00fb8ed658a63dcd1951cf5fcffe3c30cf",
+    "quantbet/baselines.py": "4078f1b19e949780ed12bef9227c4404ab5b6cab2e51ef85161c13a9b492b75f",
+    "quantbet/build_dataset.py": "3bfdb3d79728eda4ebf4d38b731309a0e7be6fae0d9fe948a76e8add5f3f334b",
+    "quantbet/cli.py": "11a3c2eb15d66d81d774b1973380d86d343ae1a7c1d6cf52d2d2135db9ac3ffe",
+    "quantbet/competition_scores.py": "0e2f35e02b2d2c098dbb02587bbe521e3e0e6df05e3f04a2333086c5b2848574",
+    "quantbet/config.py": "05aa7ff09826597abc4aaf0b65d29a553073241cfb5e0177594d5d41ef7ded81",
+    "quantbet/epl.py": "eba4f5e9889fed8f2f91cb060d390629be4e33168df1d1fbd1f56c9d3d7c1746",
+    "quantbet/features.py": "190d5305ed0c78f0ff75de4ba75ef1e9fdc8198600812feba91d77380e5dbcfc",
+    "quantbet/learning.py": "0c12c862a0e023cbf11201eeb43db690b4c420b493b70722d4c97be318154570",
+    "quantbet/ledger.py": "b9a8a10119476406c33b91bd7e8e21d33117fbde468aca8a4cec280911ee83cc",
+    "quantbet/model.py": "424219f192aec42df7db1840b36f495a2d7254c79368f88e83057b276ab26b6c",
+    "quantbet/multileague.py": "d6f00c176e31dfe738fe2bb581d96879293ded242ff0f0276dad14560f0a3888",
+    "quantbet/paper_model.py": "bec2c5d3cf75dd0f1551b9b2fbd0449c3c58535ac3d2e14e56b6ba71c5cf1e7b",
+    "quantbet/release.py": "7efa99eaaef60f24417757ea486e5567da85930e44391142f8bb4cd478e912e1",
+    "quantbet/replay.py": "4555b9e592ed80a3bb3ce3b181c00ada5d23bb08e4ec729f1fda6eb4b716ff20",
+    "quantbet/report.py": "2c827fcdc30e5ec296d7515e6e58ad5ca5caddb06a24ad41e857ecfd2fc373e6",
+    "quantbet/result_matching.py": "0883d8fc332136fbee919d161c67f8cfb99dac64575329b5ad44c5875ed290f1",
+    "quantbet/retrain.py": "2ef95c76ab7d054cc557c19213845e04cce924a5e726590c256f6c8477bf2406",
+    "quantbet/season_fit.py": "01464dd60eaab4931cdc9435e0ae7c7407577c8b7298a37e8258d9bcf53aa2ca",
+    "quantbet/season_ops.py": "14ae92d36a5ca70c74ca3d330e63c15bbda4f5e0f8020e922ba7ea95424525a3",
+    "quantbet/season_runner.py": "e28d5cbe36243dca7edcc0886ba3fee10276d09780a0e3395604b2ea9a188f4b",
+    "quantbet/settlement.py": "ae7bc2caaf5b11bd8a96f5e28d72cd9607763ed044e82fe5640fb24f6c917755",
+    "quantbet/slip.py": "e9c55e7fb44bd30b534056576dccc0e88b0bc1fc4fd5b54540eec4e5f206132c",
+    "quantbet/strategy.py": "82d4a72888b168f653dcc64477167ff13854f2c7e1442f9db809ca27a5fe9ac4",
+    "quantbet/support.py": "deefc34b211428fb5e2bf590965a25a6d6aafa3566591d4ea66161c884635cd6",
+    "quantbet/train.py": "e52505db24e15d453de44e50d2fdcceb6c55ce2c7dd772f7f0d07fb83be85ba5"
+  },
+  "policy": "quantdata-early-quarter-kelly-v3",
+  "runtime": "ff5e87efc1bca9ef8ee2a38bccf1e097ea7012eae9cae0ed35cdc7bcefd319fd",
+  "thresholds": {
+    "kelly_multiplier": 0.25,
+    "max_odds": 8.0,
+    "max_stake_pct": 0.025,
+    "min_ev": 0.15,
+    "min_odds": 1.2,
+    "min_prob": 0.25,
+    "name": "value",
+    "sort_key": "ev"
+  }
+}

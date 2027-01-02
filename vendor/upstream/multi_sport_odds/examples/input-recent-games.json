@@ -1,0 +1,8 @@
+{
+  "mode": "recent",
+  "sports": ["basketball", "baseball"],
+  "competitions": ["USA: NBA", "USA: MLB"],
+  "daysBack": 1,
+  "daysAhead": 1,
+  "oddsFormat": "american"
+}

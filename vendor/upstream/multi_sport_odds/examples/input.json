@@ -1,0 +1,10 @@
+{
+  "mode": "seasons",
+  "leagues": [
+    "NBA"
+  ],
+  "seasons": [
+    "2024-2025"
+  ],
+  "maxGames": 5
+}

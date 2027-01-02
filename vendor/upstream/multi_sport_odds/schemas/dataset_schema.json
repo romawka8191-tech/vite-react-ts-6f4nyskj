@@ -1,0 +1,80 @@
+{
+  "actorSpecification": 1,
+  "views": {
+    "overview": {
+      "title": "Games with odds",
+      "transformation": {
+        "fields": [
+          "startTime",
+          "sport",
+          "competition",
+          "season",
+          "seasonType",
+          "homeTeam",
+          "awayTeam",
+          "status",
+          "score",
+          "consensus"
+        ],
+        "flatten": [
+          "consensus"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "startTime": {
+            "label": "Start (UTC)",
+            "format": "date"
+          },
+          "sport": {
+            "label": "Sport"
+          },
+          "competition": {
+            "label": "Competition"
+          },
+          "season": {
+            "label": "Season"
+          },
+          "seasonType": {
+            "label": "Type"
+          },
+          "homeTeam": {
+            "label": "Home"
+          },
+          "awayTeam": {
+            "label": "Away"
+          },
+          "status": {
+            "label": "Status"
+          },
+          "score": {
+            "label": "Score"
+          },
+          "consensus.fairHomeOdds": {
+            "label": "Fair ML home"
+          },
+          "consensus.fairAwayOdds": {
+            "label": "Fair ML away"
+          },
+          "consensus.moveHomePts": {
+            "label": "Home move (pts)",
+            "format": "number"
+          },
+          "consensus.spreadLine": {
+            "label": "Spread",
+            "format": "number"
+          },
+          "consensus.totalLine": {
+            "label": "Total",
+            "format": "number"
+          },
+          "consensus.booksMoneyline": {
+            "label": "Books",
+            "format": "number"
+          }
+        }
+      }
+    }
+  }
+}

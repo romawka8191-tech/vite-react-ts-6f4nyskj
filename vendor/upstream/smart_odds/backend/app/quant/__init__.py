@@ -1,0 +1,1 @@
+"""Pure quantitative calculations."""

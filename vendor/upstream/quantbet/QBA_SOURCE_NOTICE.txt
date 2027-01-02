@@ -1,0 +1,4 @@
+Upstream: https://github.com/aykan2004/quantbet
+Pinned commit: a0c232493f9946d1795cca8af1bf8eff89180172
+Declared license: MIT
+Original license file retained where present.

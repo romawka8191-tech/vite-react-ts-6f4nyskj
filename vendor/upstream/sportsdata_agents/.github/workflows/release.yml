@@ -1,0 +1,147 @@
+name: Release (macOS)
+
+# Tag-triggered desktop release (P4 M4.3). On `vX.Y.Z` it builds the onedir
+# bundle, wraps it as sportsdata.app, and — WHEN the Apple signing secrets are
+# present — codesigns + notarizes + staples a DMG and attaches it to the GitHub
+# release. With no secrets it still builds and uploads an UNSIGNED .app zip, so
+# the pipeline is exercisable today and turns into a shippable DMG the moment the
+# Apple Developer ID + secrets exist. Nothing here needs the App Store.
+#
+# Secrets to add when the account is ready (Settings → Secrets → Actions):
+#   APPLE_CERT_P12_BASE64   base64 of the exported "Developer ID Application" .p12
+#   APPLE_CERT_PASSWORD     the .p12 export password
+#   APPLE_SIGNING_IDENTITY  "Developer ID Application: Your Name (TEAMID)"
+#   APPLE_ID + APPLE_APP_PASSWORD + APPLE_TEAM_ID   (or the APPLE_API_* trio)
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: {}   # manual unsigned test builds
+
+permissions:
+  contents: write          # attach assets to the release
+
+jobs:
+  build-macos:
+    runs-on: macos-14      # Apple silicon
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+
+      - name: Install (editable + build extra)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[build]"
+
+      - name: Fetch the data plane to bundle
+        # The app must be self-contained: without an embedded sportsdata-mcp the
+        # bundle needs one on PATH, which the download page's audience does not have.
+        # This used to be impossible in CI — build-desktop.sh looks for a SIBLING
+        # CHECKOUT and none exists here — so every CI build silently shipped without
+        # it. sportsdata-mcp is on PyPI now, so the venv can just be built here.
+        #
+        # Floated, not pinned: the app should ship the current data plane, and the
+        # runtime handshake (MIN_MCP_VERSION) is what enforces compatibility.
+        run: |
+          python -m venv ../sportsdata-mcp/.venv
+          ../sportsdata-mcp/.venv/bin/pip install --upgrade pip
+          ../sportsdata-mcp/.venv/bin/pip install sportsdata-mcp
+          ../sportsdata-mcp/.venv/bin/sportsdata-mcp --version || true
+          echo "bundling $(../sportsdata-mcp/.venv/bin/pip show sportsdata-mcp | sed -n 's/^Version: //p')"
+
+      - name: Build onedir bundle + .app
+        # SPORTSDATA_REQUIRE_DATAPLANE turns "warn and ship without it" into a hard
+        # failure. On a TAG that is the point: a release that quietly lacks its data
+        # plane is worse than no release, and until now only a comment stood between
+        # a tag push and exactly that. Manual runs stay lenient so the pipeline is
+        # still exercisable without the fetch above succeeding.
+        env:
+          SPORTSDATA_REQUIRE_DATAPLANE: ${{ startsWith(github.ref, 'refs/tags/') && '1' || '' }}
+        run: |
+          sh scripts/build-desktop.sh
+          sh scripts/make-macos-app.sh
+
+      - name: Import signing certificate (when configured)
+        env:
+          APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+        run: |
+          if [ -z "$APPLE_CERT_P12_BASE64" ]; then
+            echo "no APPLE_CERT_P12_BASE64 secret — this will be an UNSIGNED build"
+            exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/build.keychain"
+          security create-keychain -p actions "$KEYCHAIN"
+          security default-keychain -s "$KEYCHAIN"
+          security unlock-keychain -p actions "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          echo "$APPLE_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$APPLE_CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k actions "$KEYCHAIN"
+          rm -f "$RUNNER_TEMP/cert.p12"
+
+      - name: Sign + notarize (when configured), else zip unsigned
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          VERSION="$(.venv/bin/python -c 'import sportsdata_agents; print(sportsdata_agents.__version__)' 2>/dev/null \
+                     || python -c 'import sportsdata_agents; print(sportsdata_agents.__version__)')"
+          if [ -n "$APPLE_SIGNING_IDENTITY" ]; then
+            sh scripts/sign-and-notarize.sh
+          else
+            # ditto, NOT zip: zip drops the PyInstaller framework symlinks and breaks the
+            # nested ad-hoc signatures, which makes the downloaded .app read as "damaged".
+            ditto -c -k --sequesterRsrc --keepParent \
+              "dist/sportsdata.app" "dist/sportsdata-$VERSION-macos-unsigned.zip"
+            echo "built ditto-packaged dist/sportsdata-$VERSION-macos-unsigned.zip"
+          fi
+
+      - name: Publish OTA data bundle (when the data key is configured)
+        env:
+          SPORTSDATA_DATA_PRIVKEY: ${{ secrets.SPORTSDATA_DATA_PRIVKEY }}
+        run: |
+          if [ -z "$SPORTSDATA_DATA_PRIVKEY" ]; then
+            echo "no SPORTSDATA_DATA_PRIVKEY secret — skipping the data bundle"
+            exit 0
+          fi
+          .venv/bin/python scripts/publish-data-bundle.py || python scripts/publish-data-bundle.py
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sportsdata-macos
+          path: |
+            dist/*.dmg
+            dist/*-unsigned.zip
+            dist/data-bundle.json
+          if-no-files-found: error
+
+      # Belt and braces: the build above cannot succeed on a tag without the data
+      # plane, but an artifact that reaches this step unverified would be published
+      # to every user. Cheap to check, expensive to get wrong.
+      - name: Verify the release bundle embeds the data plane
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          if ! find dist -name 'sportsdata-mcp*' -print -quit | grep -q .; then
+            echo "REFUSING to publish: no sportsdata-mcp found in dist/." >&2
+            echo "The bundle would need an external data plane on the user's PATH." >&2
+            exit 1
+          fi
+          echo "data plane present in the bundle"
+
+      - name: Attach to the GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          files: |
+            dist/*.dmg
+            dist/*-unsigned.zip
+            dist/data-bundle.json
+          fail_on_unmatched_files: false
